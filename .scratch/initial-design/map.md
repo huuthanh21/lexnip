@@ -2,7 +2,7 @@
 
 ## Notes
 
-- October 11, 2026: [Ticket 01](issues/01-live-game-overlay.md) is ready-for-human, unresolved. Git baseline `98a3c1c`; integration branch `integration/initial-design`. Installed a local .NET 10 SDK, built a WinUI 3 shell/native Win32 overlay candidate, and passed 33 assertions plus the shell lifecycle smoke check (Release: zero warnings/errors). Ordinary WinUI transparent XAML remained black over a changing fixture; the native overlay showed the fixture clearly and live at 2560×1440/96 DPI. Commands, evidence, and the pending physical Disco Elysium checklist are in the ticket and [prototype README](../../prototypes/OverlayPrototype/README.md). No other ticket has started; the final overlay verdict remains pending the user's game checks.
+- October 11, 2026: [Ticket 01](issues/01-live-game-overlay.md) is resolved after the user confirmed all six physical-game checklist items passed and accepted the expected top-left sample layout. Git baseline `98a3c1c`; working prototype commit `514bed4` on `integration/initial-design`. Installed a local .NET 10 SDK and passed 33 assertions plus the shell lifecycle smoke check (Release: zero warnings/errors). Ordinary WinUI transparent XAML remained black over a changing fixture; the chosen native overlay showed the fixture clearly and live at 2560×1440/96 DPI. Exact game mode, scaling value, and optional additional-monitor coverage were not separately reported. Commands, evidence, and the game checklist are in the ticket and [prototype README](../../prototypes/OverlayPrototype/README.md). No other ticket has started.
 
 - October 11, 2026: User authorized an attended 01–03 phase followed by autonomous implementation. Updated the tickets and added [the execution strategy](implementation-strategy.md); implementation has not started.
 
@@ -14,6 +14,8 @@
 - The earlier direct-lookup restriction against whole-screen OCR has been replaced: complete context matters more than limiting OCR scope. Both hotkey paths now use monitor-wide OCR internally, while the direct-versus-selection presentation remains distinct.
 
 ## Decisions-so-far
+
+- [Ticket 01 resolved](issues/01-live-game-overlay.md): use a WinUI 3 shell with a native Win32 layered, color-keyed, topmost, nonactivating selection overlay. The visible sample panels occupy the top-left; the transparent window and selection interception span the cursor monitor. Agent checks and the user-confirmed Disco Elysium checklist passed. Preserve working code on `integration/initial-design`; OCR and ChatGPT gates remain pending, and the overall spec is incomplete.
 
 - Attend actual overlay/input, game OCR, and ChatGPT-account feasibility checks in tickets 01–03. Preserve working code and a reusable secure connection on the integration branch before autonomous implementation.
 - Resolve tickets 04–07 on implementation and agent verification; their physical game acceptance is consolidated in 08. Use implement-spec with the explicit scope override in [the strategy](implementation-strategy.md), prepare 08's build/checklist, and leave 08 unresolved for final human acceptance. The product requirements and eight-ticket dependency graph are unchanged.

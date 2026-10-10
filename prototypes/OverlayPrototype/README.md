@@ -34,11 +34,11 @@ Diagnostics are local in `%LOCALAPPDATA%\Lexnip\prototype\overlay.log`, with sum
 
 ## Overlay approach and limits
 
-Started with WinUI 3, Windows App SDK 1.8.260921001. On this machine, ordinary transparent XAML content remained black instead of revealing a changing underlying window. This tests the basic documented configuration, not every community compositor workaround. The candidate therefore keeps WinUI 3 for the launcher and uses a native Win32 layered, color-keyed, topmost, nonactivating window for the selection display. No WPF fallback was necessary.
+Started with WinUI 3, Windows App SDK 1.8.260921001. On this machine, ordinary transparent XAML content remained black instead of revealing a changing underlying window. This tests the basic documented configuration, not every community compositor workaround. The chosen approach keeps WinUI 3 for the launcher and uses a native Win32 layered, color-keyed, topmost, nonactivating window for the selection display. No WPF fallback was necessary.
 
 Fully transparent/color-keyed pixels normally let mouse input through ([Microsoft window features](https://learn.microsoft.com/en-us/windows/win32/winmsg/window-features)). A dedicated message-loop thread installs `WH_MOUSE_LL`/`WH_KEYBOARD_LL`, intercepts selection button pairs even in clear space, and posts activation/selection/dismissal messages. Drawing, logging, and other work happen outside the hook callbacks ([Microsoft mouse hook documentation](https://learn.microsoft.com/en-us/windows/win32/winmsg/lowlevelmouseproc)). Coordinates stay in physical virtual-screen pixels; target sizes derive from `GetDpiForWindow` after positioning on the selected monitor.
 
-Game compatibility is pending: desktop fixtures do not prove Disco Elysium input behavior, including input paths that bypass normal window messages. Exclusive fullscreen is outside scope. Run the game and prototype at the same ordinary user privilege level. No elevation or game injection is implemented. Actual OCR, capture exclusion, ChatGPT, settings, tray lifecycle, and deployment remain their own tickets.
+The user confirmed all six supplied physical-game checklist items passed on October 11, 2026. The visible panels and sample targets are intentionally near the top-left; the transparent input window spans the entire cursor monitor. Exact game mode, scaling value, and optional additional-monitor coverage were not separately reported; compatibility is established for the tested setup. Exclusive fullscreen is outside scope. Run the game and prototype at the same ordinary user privilege level. No elevation or game injection is implemented. Actual OCR, capture exclusion, ChatGPT, settings, tray lifecycle, and deployment remain their own tickets.
 
 ## Physical game checklist
 
@@ -49,4 +49,4 @@ Game compatibility is pending: desktop fixtures do not prove Disco Elysium input
 5. Esc removes the overlay and restores normal game clicks and ordinary Forward behavior. Repeat several activation/dismissal cycles, including holding a selection click while pressing Esc.
 6. Activate again and click **Quit prototype**. Overlays disappear, the process exits, and game input still works. Report results by checklist number, plus display scaling and game mode; failures need only the affected steps rechecked after a fix.
 
-Ticket 01 remains unresolved until the attended checks pass.
+Ticket 01 is resolved after the user's attended checklist pass. Agent evidence and the physical confirmation are recorded in [ticket 01](../../.scratch/initial-design/issues/01-live-game-overlay.md). No other ticket has started.

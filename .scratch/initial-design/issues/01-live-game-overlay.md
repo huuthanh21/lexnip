@@ -1,6 +1,6 @@
 # 01: Prove the live game overlay and activation shortcut
 
-Status: ready-for-human
+Status: resolved
 Type: prototype
 Blocked by: None (can start immediately)
 
@@ -8,12 +8,12 @@ Blocked by: None (can start immediately)
 
 ## Acceptance criteria
 
-- [ ] Start with WinUI 3 and verify clear transparency over the live game; evaluate a native Win32 overlay or WPF fallback only if needed.
-- [ ] Ctrl + Forward opens/refreshes the prototype, consumes the matched button down/up, and leaves ordinary Forward behavior available when not used for activation.
-- [ ] Selection clicks, including blank-space clicks, do not reach the game; Esc closes the overlay and restores game input.
-- [ ] Verify positioning and hit testing at the user's display scaling; Quit removes the overlay and hooks.
+- [x] Start with WinUI 3 and verify clear transparency over the live game; evaluate a native Win32 overlay or WPF fallback only if needed.
+- [x] Ctrl + Forward opens/refreshes the prototype, consumes the matched button down/up, and leaves ordinary Forward behavior available when not used for activation.
+- [x] Selection clicks, including blank-space clicks, do not reach the game; Esc closes the overlay and restores game input.
+- [x] Verify positioning and hit testing at the user's display scaling; Quit removes the overlay and hooks.
 - [x] Keep the mouse hook responsive by dispatching other work outside it.
-- [ ] Provide one-command run instructions and record the chosen overlay approach, evidence, and remaining game compatibility limits. Setup belongs to the prototype, not a separate tooling ticket.
+- [x] Provide one-command run instructions and record the chosen overlay approach, evidence, and remaining game compatibility limits. Setup belongs to the prototype, not a separate tooling ticket.
 
 ## Execution and human checkpoint
 
@@ -23,12 +23,12 @@ Complete the agent work and make the handoff runnable before requesting human va
 
 ## Agent evidence — October 11, 2026
 
-**State:** Runnable and agent-checked; awaiting the user's actual Disco Elysium pass. This is not a resolved gate. Tickets 02–08 were not implemented or started.
+**State:** Runnable and agent-checked; the user subsequently confirmed all six physical-game checklist items passed. Gate resolved; see the Answer below. Tickets 02–08 were not implemented or started.
 
 - Git baseline: `98a3c1c` on `main`; working prototype lives on `integration/initial-design`. The checkout previously had no Git repository or .NET SDK. Commits use the explicit agent identity `Lexnip Agent <lexnip-agent@localhost>` because no user Git identity was configured; global Git configuration was not changed.
 - Installed .NET SDK 10.0.401 locally at `%LOCALAPPDATA%\Lexnip\tooling\dotnet`. NuGet supplies Windows SDK references and the self-contained Windows App SDK 1.8.260921001 runtime. No administrator, global PATH change, or Visual Studio installation was needed. Unpackaged development is sufficient for ticket 01; OCR/package identity remains ticket 02's gate. SDK and generated output stay outside Git.
 - Started with a runnable WinUI 3 transparency probe. On the actual 2560×1440 desktop, DPI 96 (100%), its ordinary transparent XAML root showed `000000` then `000000` while an underlying own-process fixture changed from `CC6622` to `2299CC`. It did not provide clear live transparency. This does not rule out community compositor workarounds.
-- **Candidate approach:** WinUI 3 launcher plus a native Win32 layered/color-keyed, topmost, nonactivating selection window. The native window revealed both fixture colors without tint or freezing, and kept the existing foreground window. WPF was not needed. Actual game compatibility and final framework approval remain pending the user check.
+- **Chosen approach:** WinUI 3 launcher plus a native Win32 layered/color-keyed, topmost, nonactivating selection window. The native window revealed both fixture colors without tint or freezing, and kept the existing foreground window. WPF was not needed. The user subsequently confirmed the supplied physical-game checklist passed.
 - Release build passed with **0 warnings / 0 errors**. Agent checks passed **33 assertions**: ordinary Forward pass-through; activation down and matched up consumption even after Ctrl release/monitor crossing; selection clicks and delayed releases after Esc; other mouse buttons; preservation of a down already passed before activation; monitor boundaries; hit tests at 96/120/144/192 DPI with negative origins; hidden startup; native hook installation; actual monitor positioning; foreground preservation; clear live fixture repaint; all three word hits; explicit refresh only; dismissal; Quit while active; real removal of both hooks and window destruction.
 - Actual native fixture checks ran at **2560×1440, 96 DPI**. Other scaling/negative-origin checks are deterministic coordinate cases, not claims of physical multi-monitor testing.
 - The actual WinUI shell smoke check also passed: launch, native hooks installed, close through `Window.Closed`, `hooksRemoved=True`, `windowExists=False`.
@@ -53,18 +53,30 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\overlay.ps1 -WinUI
 
 The [prototype README](../../../prototypes/OverlayPrototype/README.md) includes the exact physical-game checklist. Sample targets are `volition`, `inland`, and `empire`. They alternate positions on explicit activation so refresh is observable without implementing OCR.
 
-### Pending physical acceptance
+### Physical acceptance — user-confirmed October 11, 2026
 
-- [ ] Windowed/borderless Disco Elysium stays live and clearly visible behind the overlay.
-- [ ] Physical Ctrl + Forward consumes both edges, including releasing Ctrl first; ordinary Forward behavior is preserved after dismissal.
-- [ ] Selecting multiple sample targets and blank space never advances game dialogue; hits align at the user's scaling.
-- [ ] Explicit activation alone refreshes the displayed snapshot and target layout, on the cursor's monitor.
-- [ ] Esc reliably restores input across repeated cycles, including dismissal during a held click.
-- [ ] Quit from the active overlay removes the prototype and leaves game input available.
+- [x] Windowed/borderless Disco Elysium stays live and clearly visible behind the overlay.
+- [x] Physical Ctrl + Forward consumes both edges, including releasing Ctrl first; ordinary Forward behavior is preserved after dismissal.
+- [x] Selecting multiple sample targets and blank space never advances game dialogue; hits align at the user's scaling.
+- [x] Explicit activation alone refreshes the displayed snapshot and target layout, on the cursor's monitor.
+- [x] Esc reliably restores input across repeated cycles, including dismissal during a held click.
+- [x] Quit from the active overlay removes the prototype and leaves game input available.
 
-Desktop fixtures do not prove game input paths or compositor behavior. Exclusive fullscreen remains outside scope. Record the user's actual results, game mode, display scaling, any failures and affected rechecks here; append an Answer and resolve only after this pass succeeds.
+Physical evidence is the user's report, "All checklist checked," followed by confirmation to continue after clarification of the expected top-left panels and sample targets. The exact windowed-versus-borderless mode, display scaling value, and optional additional-monitor coverage were not separately reported. The 2560×1440/96 DPI figure above belongs to the agent fixture check and is not asserted as the user's game configuration. No physical failures or rechecks were reported. Exclusive fullscreen remains outside scope.
+
+## Answer
+
+**Pass — live overlay/input feasibility verified by agent checks and the user's attended game checklist.** Keep the WinUI 3 shell with the native Win32 layered overlay on `integration/initial-design`; working code is committed in `514bed4`.
+
+The small panels and horizontal row of sample words near the top-left are intentional. The native transparent window spans the entire cursor monitor, enabling interception of selection clicks in clear areas while the underlying game remains live. These are fixed sample lookup targets, not OCR-positioned game words. Explicit activation changes the snapshot and alternates their row position; selection clicks use the current positions.
+
+All six supplied game checklist items were confirmed by the user. The agent evidence remains 33 passing assertions, a passing WinUI shell launch/Quit smoke check, and a Release build with zero warnings/errors. The initial WinUI transparent-background probe failed to reveal the changing desktop fixture, which justified the native overlay approach; the chosen combination passed the subsequent attended game check.
+
+Reproduce with the launch and verification commands above. Compatibility is established for the user's tested setup, not every display, privilege level, or game mode. Exclusive fullscreen is excluded. Monitor OCR/capture exclusion and ChatGPT feasibility remain unresolved separate gates; ticket 04 is still blocked by 02 and 03. This session implemented and resolved only 01.
 
 ## Comments
+
+- October 11, 2026: User reported "All checklist checked." Clarified that visible panels and the three sample words sit near the top-left while the transparent native window spans the cursor monitor. User replied "Ok that's settled then, continue." Recorded the supplied physical-game checklist as passed, appended the Answer, and set `Status: resolved`. No other ticket started.
 
 - October 11, 2026: Agent preparation completed, evidence and runnable instructions recorded, status changed to `ready-for-human`. All physical acceptance remains pending; no Answer/resolution claimed.
 
