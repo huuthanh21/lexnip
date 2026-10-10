@@ -1,0 +1,76 @@
+# Lexnip initial design
+
+## Notes
+
+- October 11, 2026: User authorized an attended 01–03 phase followed by autonomous implementation. Updated the tickets and added [the execution strategy](implementation-strategy.md); implementation has not started.
+
+- The user wants an application inspired by Lookupper, motivated by its free AI request limits and paid Anki integration.
+- The user confirmed shared understanding, approved the spec, and approved the eight-ticket breakdown on October 11, 2026. The design interview and ticket publication are complete. Implementation has not started.
+- Current official Lookupper Windows documentation says Anki file export became free in 2.0.5 on October 7, 2026; one-click sync remains Pro: https://lookupper.com/docs/changelog/windows/
+- Official OpenAI documentation describes ChatGPT plan usage through Sign in with ChatGPT for eligible Plus/Pro users, including local personal projects and open-source apps: https://developers.openai.com/siwc/token-sharing-open-source
+- The user has ChatGPT Plus and has agreed to pursue official ChatGPT sign-in, starting with a feasibility check of account access and lookup latency. Account capability has not been tested.
+- The earlier direct-lookup restriction against whole-screen OCR has been replaced: complete context matters more than limiting OCR scope. Both hotkey paths now use monitor-wide OCR internally, while the direct-versus-selection presentation remains distinct.
+
+## Decisions-so-far
+
+- Attend actual overlay/input, game OCR, and ChatGPT-account feasibility checks in tickets 01–03. Preserve working code and a reusable secure connection on the integration branch before autonomous implementation.
+- Resolve tickets 04–07 on implementation and agent verification; their physical game acceptance is consolidated in 08. Use implement-spec with the explicit scope override in [the strategy](implementation-strategy.md), prepare 08's build/checklist, and leave 08 unresolved for final human acceptance. The product requirements and eight-ticket dependency graph are unchanged.
+
+- The product is called Lexnip.
+- Build for the user's personal daily use first.
+- V1 supports Windows only.
+- V1 supports the lookup workflow: point at unfamiliar text, press a hotkey, and receive its meaning in context.
+- Look up English words and provide word definitions in English.
+- Support sentence translation into Vietnamese, primarily when the English definition is insufficient. A "Translate sentence" button translates the original English sentence containing the word only when clicked, showing the translation in the same overlay.
+- The definition overlay shows the word, part of speech, a short contextual English definition, and the original source sentence.
+- OCR runs locally. Only the lookup target and nearby recognized text are sent to ChatGPT; screenshots stay on the user's computer.
+- Disco Elysium is the primary application for v1 acceptance checks.
+- Anki integration is outside v1.
+- Lookup targets are single words in v1; phrase selection and dragging across multiple words are outside scope.
+- On each hotkey press, recognize the monitor containing the cursor. If the cursor is over a recognized word, perform a direct lookup and show only that word's definition overlay. This path does not enter selection mode.
+- A direct-lookup definition overlay closes on Esc or a click outside it.
+- If the cursor is not over text, recognize the entire screen and enter selection mode, allowing the learner to choose a word. Selection mode remains available after a result so another word can be selected, until Esc dismisses the mode.
+- Clicking another recognized word in selection mode replaces the definition; Esc closes the selection mode and its definition overlay together.
+- Do not freeze the displayed screen during selection mode.
+- Selection mode intercepts mouse clicks, including blank-space clicks, so selecting words cannot advance the game dialogue. Esc returns control to the game.
+- "Entire screen" means the monitor containing the cursor.
+- Recognize that monitor once when selection mode opens. The underlying screen stays live; recognized word positions and context refresh only on another hotkey press. Clicking uses the captured word and context directly, with no local recapture, text-change detection, or automatic validation.
+- Use ChatGPT as the only source of word definitions in v1. Conventional offline dictionaries are deferred.
+- Saved vocabulary and lookup history are outside v1.
+- Editing/correcting OCR output is outside v1; reconsider it if recognition errors become a practical problem.
+- Selecting another word replaces the current lookup immediately, discarding any late result for a previous selection.
+- Windowed/borderless Disco Elysium is sufficient for v1. Exclusive fullscreen is outside the initial compatibility target.
+- Initial performance targets are OCR within one second and first definition text within three seconds, with an immediate loading indicator. Measure these during feasibility checks; they are targets rather than guarantees.
+- If ChatGPT is unavailable because of connectivity or subscription limits, show the reason and offer Retry, keeping selection mode available.
+- The default configurable activation shortcut is Ctrl + the mouse Forward button (Button 5), replacing the proposed Alt+Q default.
+- Pursue official ChatGPT sign-in for the initial AI integration, subject to a feasibility check. Do not impose Lexnip's own daily lookup quota; provider limits still apply.
+- Evaluate WinUI 3 first with a small game-overlay prototype before selecting the final UI framework. Keep WPF available if it makes the required overlay substantially simpler.
+- Launch manually and run in the system tray, with settings and Quit; automatic startup is deferred.
+- Use the nearby text block containing the lookup target as ChatGPT context. Vietnamese translation covers the containing sentence, or the captured dialogue block when punctuation does not clearly separate sentences.
+- The approved v1 specification is [spec.md](spec.md). The AI integration decision is recorded in [ADR 0001](../../docs/adr/0001-chatgpt-plan-for-v1.md).
+- Consume the activation chord and its matching release, while passing ordinary Forward input through normally.
+- Published [eight local tickets](tickets.md) with the approved dependency edges and explicit agent-work versus human-verification responsibilities. All start ready-for-agent; none is claimed or resolved. The initial frontier is 01, 02, and 03.
+
+## Fog
+
+- After the attended feasibility phase, fresh browser consent is an exceptional blocker if the working grant expires or is revoked. Agents cannot guarantee an indefinitely unattended account connection. Routine game checks for 04–07 are deferred to 08; final acceptance still requires the user.
+
+- Agents can build the prototypes and workflows. The user completes official browser sign-in/consent and verifies physical input, capture, and overlay behavior in Disco Elysium using a runnable handoff. Native desktop/game control is not available in this chat.
+- Overlay transparency/input, real game OCR quality/latency, and actual Plus-account access are feasibility gates rather than unresolved product preferences. Choose the final UI framework and accessible model after those checks.
+
+## Technical findings (not decisions)
+
+- The read-only environment check found Node 24.19.0 and .NET/Windows Desktop runtimes, but no .NET SDK; Rust tooling was not found on PATH.
+- Windows.Media.Ocr supports recognized word bounds and arbitrary bitmap inputs, allowing cursor-local OCR. Desktop use requires package identity according to Microsoft: https://learn.microsoft.com/en-us/uwp/api/windows.media.ocr
+- English OCR availability and maximum supported image dimensions need runtime checks: https://learn.microsoft.com/en-us/uwp/api/windows.media.ocr.ocrengine
+- A native transparent topmost overlay is a candidate for the live selection display. Input routing needs deliberate hit testing so word clicks do not activate the game beneath: https://learn.microsoft.com/en-us/windows/win32/winmsg/window-features
+- Capture support does not establish ordinary overlay visibility over exclusive full-screen games. Windowed/borderless is the agreed initial compatibility target; Disco Elysium behavior still needs validation.
+- Microsoft documents WPF MSIX packaging and WinRT access from desktop .NET apps; native C#/.NET 10 WPF with MSIX is a supported candidate for Windows.Media.Ocr: https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/dotnet/package-app and https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/winrt-apis-desktop-apps
+- .NET 10 is LTS through November 2028: https://learn.microsoft.com/en-us/dotnet/core/releases-and-support
+- Official ChatGPT sign-in is a documented OAuth protocol, with raw HTTP inference examples; a C# implementation is a viable inference from the protocol, not a requirement to use Electron: https://developers.openai.com/siwc/token-sharing-open-source/sign-in and https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference
+- WPF remains actively updated in .NET 10, including performance and Fluent styling work: https://learn.microsoft.com/en-us/dotnet/desktop/wpf/whats-new/net100
+- Microsoft recommends WinUI 3 for new native Windows desktop apps: https://learn.microsoft.com/en-us/windows/apps/winui/winui3/
+- Windows.Media.Ocr is a Windows Runtime API rather than a WPF feature. Supported desktop usage depends on package identity; the UI-framework choice is separate.
+- WPF explicitly exposes transparent borderless windows through AllowsTransparency, which motivated the overlay-focused recommendation: https://learn.microsoft.com/en-us/dotnet/api/system.windows.window.allowstransparency?view=windowsdesktop-10.0
+- Ctrl + Forward can be implemented with WH_MOUSE_LL. RegisterHotKey is keyboard-only; a native mouse hook can consume the activation chord and pass ordinary Forward events through. The user accepted that input-consumption behavior with the spec: https://learn.microsoft.com/en-us/windows/win32/winmsg/lowlevelmouseproc
+- WinUI topmost/HWND support does not establish true-transparent XAML rendering. The official repository still tracks transparency proposals, reinforcing the agreed overlay-first feasibility gate: https://github.com/microsoft/microsoft-ui-xaml/issues/1247 and https://github.com/microsoft/microsoft-ui-xaml/issues/11134

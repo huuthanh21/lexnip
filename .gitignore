@@ -1,0 +1,11 @@
+**/bin/
+**/obj/
+.artifacts/
+.vs/
+*.user
+*.log
+*.png
+*.jpg
+*.pfx
+*.p12
+.env*
