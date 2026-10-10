@@ -2,6 +2,8 @@
 
 ## Notes
 
+- October 11, 2026: [Ticket 01](issues/01-live-game-overlay.md) is ready-for-human, unresolved. Git baseline `98a3c1c`; integration branch `integration/initial-design`. Installed a local .NET 10 SDK, built a WinUI 3 shell/native Win32 overlay candidate, and passed 33 assertions plus the shell lifecycle smoke check (Release: zero warnings/errors). Ordinary WinUI transparent XAML remained black over a changing fixture; the native overlay showed the fixture clearly and live at 2560×1440/96 DPI. Commands, evidence, and the pending physical Disco Elysium checklist are in the ticket and [prototype README](../../prototypes/OverlayPrototype/README.md). No other ticket has started; the final overlay verdict remains pending the user's game checks.
+
 - October 11, 2026: User authorized an attended 01–03 phase followed by autonomous implementation. Updated the tickets and added [the execution strategy](implementation-strategy.md); implementation has not started.
 
 - The user wants an application inspired by Lookupper, motivated by its free AI request limits and paid Anki integration.

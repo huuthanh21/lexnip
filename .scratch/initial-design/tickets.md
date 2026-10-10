@@ -1,6 +1,6 @@
 # Lexnip v1 tickets
 
-Approved and published on October 11, 2026. Execution ownership was revised with the user's authorization on the same date: attend 01–03, implement 04–07 autonomously, and consolidate final human acceptance in 08. All eight tickets remain `Status: ready-for-agent`; none has been claimed or resolved.
+Approved and published on October 11, 2026. Execution ownership was revised with the user's authorization on the same date: attend 01–03, implement 04–07 autonomously, and consolidate final human acceptance in 08. Ticket 01 has a runnable, agent-checked prototype on `integration/initial-design` and is `Status: ready-for-human`, awaiting actual game acceptance. Tickets 02–08 remain `Status: ready-for-agent` and have not started. No ticket is resolved.
 
 Follow the [step-by-step execution strategy and implement-spec prompt](implementation-strategy.md). Agents implement prototypes, workflows, instrumentation, and automated checks. Actual feasibility checks in 01–03 require the user. Tickets 04–07 close on agent acceptance criteria; 08 contains agent preparation and the complete final human game pass.
 
@@ -17,7 +17,7 @@ Follow the [step-by-step execution strategy and implement-spec prompt](implement
 
 ## Frontier
 
-01, 02, and 03 have no blocking tickets. The default lowest-numbered unclaimed frontier ticket is 01. Publishing the tickets has not started implementation.
+01, 02, and 03 have no blocking tickets. Ticket 01 awaits the attended game checks documented in its ticket. This implementation session is scoped only to 01; no other frontier ticket has been started.
 
 04 starts after all three feasibility gates are verified and resolved. 05, 06, and 07 then become available; 08 requires all three of those workflows.
 

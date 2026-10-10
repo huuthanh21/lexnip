@@ -1,0 +1,95 @@
+using System.Runtime.InteropServices;
+
+namespace Lexnip.OverlayPrototype;
+
+internal static class Native
+{
+    internal delegate nint WindowProc(nint hwnd, uint msg, nint wp, nint lp);
+    internal delegate nint HookProc(int code, nint wp, nint lp);
+    [StructLayout(LayoutKind.Sequential)] internal struct Point { internal int X, Y; internal Point(int x, int y) { X = x; Y = y; } }
+    [StructLayout(LayoutKind.Sequential)] internal struct Rect
+    {
+        internal int Left, Top, Right, Bottom;
+        internal Rect(int l, int t, int r, int b) { Left = l; Top = t; Right = r; Bottom = b; }
+        internal readonly int Width => Right - Left;
+        internal readonly int Height => Bottom - Top;
+        internal readonly bool Contains(Point p) => p.X >= Left && p.X < Right && p.Y >= Top && p.Y < Bottom;
+    }
+    [StructLayout(LayoutKind.Sequential)] internal struct MonitorInfo { internal int Size; internal Rect Monitor, Work; internal uint Flags; }
+    [StructLayout(LayoutKind.Sequential)] internal struct MouseData { internal Point Point; internal uint Data, Flags, Time; internal nuint Extra; }
+    [StructLayout(LayoutKind.Sequential)] internal struct KeyData { internal uint Vk, Scan, Flags, Time; internal nuint Extra; }
+    [StructLayout(LayoutKind.Sequential)] internal struct Message { internal nint Hwnd; internal uint Msg; internal nuint Wp; internal nint Lp; internal uint Time; internal Point Point; internal uint Private; }
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] internal struct WindowClass
+    {
+        internal uint Size, Style;
+        internal WindowProc Proc;
+        internal int ClassExtra, WindowExtra;
+        internal nint Instance, Icon, Cursor, Background;
+        internal string? MenuName, ClassName;
+        internal nint SmallIcon;
+    }
+    [StructLayout(LayoutKind.Sequential)] internal struct PaintStruct
+    {
+        internal nint Dc;
+        internal int Erase;
+        internal Rect Paint;
+        internal int Restore, Update;
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 32)] internal byte[] Reserved;
+    }
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] internal static extern ushort RegisterClassEx(ref WindowClass wc);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] internal static extern nint CreateWindowEx(uint ex, string cls, string title, uint style, int x, int y, int width, int height, nint parent, nint menu, nint instance, nint param);
+    [DllImport("user32.dll")] internal static extern nint DefWindowProc(nint hwnd, uint msg, nint wp, nint lp);
+    [DllImport("user32.dll")] internal static extern bool DestroyWindow(nint hwnd);
+    [DllImport("user32.dll")] internal static extern bool IsWindow(nint hwnd);
+    [DllImport("user32.dll")] internal static extern bool IsWindowVisible(nint hwnd);
+    [DllImport("user32.dll")] internal static extern bool ShowWindow(nint hwnd, int command);
+    [DllImport("user32.dll", SetLastError = true)] internal static extern bool SetWindowPos(nint hwnd, nint after, int x, int y, int width, int height, uint flags);
+    [DllImport("user32.dll", SetLastError = true)] internal static extern bool SetLayeredWindowAttributes(nint hwnd, uint key, byte alpha, uint flags);
+    [DllImport("user32.dll", SetLastError = true)] internal static extern nint SetWindowsHookEx(int id, HookProc proc, nint module, uint thread);
+    [DllImport("user32.dll", SetLastError = true)] internal static extern bool UnhookWindowsHookEx(nint hook);
+    [DllImport("user32.dll")] internal static extern nint CallNextHookEx(nint hook, int code, nint wp, nint lp);
+    [DllImport("user32.dll")] internal static extern short GetAsyncKeyState(int key);
+    [DllImport("user32.dll")] internal static extern bool GetCursorPos(out Point point);
+    [DllImport("user32.dll")] internal static extern nint MonitorFromPoint(Point point, uint flags);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] internal static extern bool GetMonitorInfo(nint monitor, ref MonitorInfo info);
+    [DllImport("user32.dll")] internal static extern uint GetDpiForWindow(nint hwnd);
+    [DllImport("user32.dll")] internal static extern nint SetThreadDpiAwarenessContext(nint context);
+    [DllImport("user32.dll")] internal static extern int GetMessage(out Message msg, nint hwnd, uint min, uint max);
+    [DllImport("user32.dll")] internal static extern bool TranslateMessage(ref Message msg);
+    [DllImport("user32.dll")] internal static extern nint DispatchMessage(ref Message msg);
+    [DllImport("user32.dll")] internal static extern void PostQuitMessage(int code);
+    [DllImport("user32.dll", SetLastError = true)] internal static extern bool PostMessage(nint hwnd, uint msg, nint wp, nint lp);
+    [DllImport("user32.dll")] internal static extern nint SendMessage(nint hwnd, uint msg, nint wp, nint lp);
+    [DllImport("user32.dll")] internal static extern bool InvalidateRect(nint hwnd, nint rect, bool erase);
+    [DllImport("user32.dll")] internal static extern bool UpdateWindow(nint hwnd);
+    [DllImport("user32.dll")] internal static extern nint BeginPaint(nint hwnd, out PaintStruct ps);
+    [DllImport("user32.dll")] internal static extern bool EndPaint(nint hwnd, ref PaintStruct ps);
+    [DllImport("user32.dll")] internal static extern int FillRect(nint dc, ref Rect rect, nint brush);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] internal static extern int DrawText(nint dc, string text, int count, ref Rect rect, uint format);
+    [DllImport("user32.dll")] internal static extern nint GetDC(nint hwnd);
+    [DllImport("user32.dll")] internal static extern int ReleaseDC(nint hwnd, nint dc);
+    [DllImport("user32.dll")] internal static extern bool GetWindowRect(nint hwnd, out Rect rect);
+    [DllImport("user32.dll")] internal static extern nint GetForegroundWindow();
+    [DllImport("user32.dll")] internal static extern nuint SetTimer(nint hwnd, nuint id, uint ms, nint proc);
+    [DllImport("user32.dll")] internal static extern bool KillTimer(nint hwnd, nuint id);
+    [DllImport("gdi32.dll")] internal static extern nint CreateSolidBrush(uint color);
+    [DllImport("gdi32.dll")] internal static extern bool DeleteObject(nint obj);
+    [DllImport("gdi32.dll")] internal static extern uint SetTextColor(nint dc, uint color);
+    [DllImport("gdi32.dll")] internal static extern int SetBkMode(nint dc, int mode);
+    [DllImport("gdi32.dll")] internal static extern nint SelectObject(nint dc, nint obj);
+    [DllImport("gdi32.dll", CharSet = CharSet.Unicode)] internal static extern nint CreateFont(int height, int width, int escape, int orientation, int weight, uint italic, uint underline, uint strike, uint charset, uint outPrecision, uint clipPrecision, uint quality, uint pitch, string face);
+    [DllImport("gdi32.dll")] internal static extern uint GetPixel(nint dc, int x, int y);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] internal static extern nint GetModuleHandle(string? name);
+    [DllImport("dwmapi.dll")] internal static extern int DwmFlush();
+
+    internal static Rect MonitorBounds(Point point)
+    {
+        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        Require(GetMonitorInfo(MonitorFromPoint(point, 2), ref info), "GetMonitorInfo");
+        return info.Monitor;
+    }
+    internal static void Require(bool ok, string action)
+    {
+        if (!ok) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error(), action);
+    }
+}
