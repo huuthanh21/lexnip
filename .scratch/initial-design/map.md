@@ -2,7 +2,7 @@
 
 ## Notes
 
-- October 11, 2026: [Ticket 02](issues/02-monitor-ocr-context.md) is ready-for-human on `integration/initial-design`. Signed sparse identity, English Windows OCR, capture, physical word bounds and captured context are runnable. Agent checks passed: 35 OCR assertions, 33 overlay/input regressions, and visible WinUI launcher exclusion/lifecycle smoke. Own-process 2560×1440/96-DPI fixture measured 136.5 ms initial and 102.5 ms refresh total; actual game recognition/context/timing remain pending. User approved the dedicated certificate's UAC trust setup. Captures/text stay in memory. Tickets 03–08 remain untouched.
+- October 11, 2026: [Ticket 02](issues/02-monitor-ocr-context.md) is resolved on `integration/initial-design`, with prototype code preserved in `d831717`. The user completed the supplied game checklist: “Done. I think it works pretty well.” Ten actual game activations at 2560×1440/96 DPI measured 230.7–298.4 ms capture-plus-OCR total, averaging 247.0 ms; each captured once, hid Lexnip UI during capture, and met the one-second target. Quit removed hooks and destroyed the overlay. Agent checks passed 35 OCR assertions, 33 overlay/input regressions, and visible WinUI launcher exclusion/lifecycle smoke. Exact game mode and optional additional-monitor coverage were not separately reported. The user approved the dedicated certificate's UAC trust setup. Captures/text stay in memory; no game screenshots were retained. Tickets 03–08 remain untouched.
 
 - October 11, 2026: [Ticket 01](issues/01-live-game-overlay.md) is resolved after the user confirmed all six physical-game checklist items passed and accepted the expected top-left sample layout. Git baseline `98a3c1c`; working prototype commit `514bed4` on `integration/initial-design`. Installed a local .NET 10 SDK and passed 33 assertions plus the shell lifecycle smoke check (Release: zero warnings/errors). Ordinary WinUI transparent XAML remained black over a changing fixture; the chosen native overlay showed the fixture clearly and live at 2560×1440/96 DPI. Exact game mode, scaling value, and optional additional-monitor coverage were not separately reported. Commands, evidence, and the game checklist are in the ticket and [prototype README](../../prototypes/OverlayPrototype/README.md). No other ticket has started.
 
@@ -17,7 +17,9 @@
 
 ## Decisions-so-far
 
-- [Ticket 01 resolved](issues/01-live-game-overlay.md): use a WinUI 3 shell with a native Win32 layered, color-keyed, topmost, nonactivating selection overlay. The visible sample panels occupy the top-left; the transparent window and selection interception span the cursor monitor. Agent checks and the user-confirmed Disco Elysium checklist passed. Preserve working code on `integration/initial-design`; OCR and ChatGPT gates remain pending, and the overall spec is incomplete.
+- [Ticket 02 resolved](issues/02-monitor-ocr-context.md): use local English Windows.Media.Ocr with signed sparse package identity, physical monitor coordinates, and captured-line geometry/punctuation to reconstruct sentence and nearby block context. The user accepted recognition, alignment and context in the tested game scenes; ten activations met the one-second capture-plus-OCR target. Preserve the runnable prototype on the integration branch. The context heuristic is accepted for the tested scenes, not a guarantee for every layout. Ticket 03's ChatGPT gate remains pending; the overall spec is incomplete.
+
+- [Ticket 01 resolved](issues/01-live-game-overlay.md): use a WinUI 3 shell with a native Win32 layered, color-keyed, topmost, nonactivating selection overlay. The visible sample panels occupy the top-left; the transparent window and selection interception span the cursor monitor. Agent checks and the user-confirmed Disco Elysium checklist passed. Preserve working code on `integration/initial-design`; the ChatGPT gate remains pending, and the overall spec is incomplete.
 
 - Attend actual overlay/input, game OCR, and ChatGPT-account feasibility checks in tickets 01–03. Preserve working code and a reusable secure connection on the integration branch before autonomous implementation.
 - Resolve tickets 04–07 on implementation and agent verification; their physical game acceptance is consolidated in 08. Use implement-spec with the explicit scope override in [the strategy](implementation-strategy.md), prepare 08's build/checklist, and leave 08 unresolved for final human acceptance. The product requirements and eight-ticket dependency graph are unchanged.
@@ -62,7 +64,7 @@
 - After the attended feasibility phase, fresh browser consent is an exceptional blocker if the working grant expires or is revoked. Agents cannot guarantee an indefinitely unattended account connection. Routine game checks for 04–07 are deferred to 08; final acceptance still requires the user.
 
 - Agents can build the prototypes and workflows. The user completes official browser sign-in/consent and verifies physical input, capture, and overlay behavior in Disco Elysium using a runnable handoff. Native desktop/game control is not available in this chat.
-- Overlay transparency/input, real game OCR quality/latency, and actual Plus-account access are feasibility gates rather than unresolved product preferences. Choose the final UI framework and accessible model after those checks.
+- Overlay transparency/input and real game OCR quality/latency passed their feasibility gates in 01–02. Actual Plus-account access and the accessible model remain ticket 03's feasibility gate. WinUI 3 with the native Win32 overlay is the verified UI approach.
 
 ## Technical findings (not decisions)
 

@@ -1,13 +1,13 @@
 # Lexnip v1 tickets
 
-Approved and published on October 11, 2026. Execution ownership was revised with the user's authorization on the same date: attend 01–03, implement 04–07 autonomously, and consolidate final human acceptance in 08. Ticket 01 is `Status: resolved`: its runnable prototype on `integration/initial-design` passed agent checks and the user-confirmed physical-game checklist. Ticket 02 is `Status: ready-for-human`: its runnable OCR/context prototype and agent checks are prepared. Tickets 03–08 remain `Status: ready-for-agent` and have not started. The overall spec remains incomplete.
+Approved and published on October 11, 2026. Execution ownership was revised with the user's authorization on the same date: attend 01–03, implement 04–07 autonomously, and consolidate final human acceptance in 08. Tickets 01 and 02 are `Status: resolved`: their runnable prototypes on `integration/initial-design` passed agent checks and user-confirmed physical-game acceptance. Ticket 02's ten game activations took 230.7–298.4 ms for capture plus OCR, averaging 247.0 ms. Tickets 03–08 remain `Status: ready-for-agent` and have not started. The overall spec remains incomplete.
 
 Follow the [step-by-step execution strategy and implement-spec prompt](implementation-strategy.md). Agents implement prototypes, workflows, instrumentation, and automated checks. Actual feasibility checks in 01–03 require the user. Tickets 04–07 close on agent acceptance criteria; 08 contains agent preparation and the complete final human game pass.
 
 | Ticket | Blocked by | Human checkpoint |
 | --- | --- | --- |
 | [01: Prove the live game overlay and activation shortcut](issues/01-live-game-overlay.md) | None | Passed; resolved |
-| [02: Prove monitor OCR and reconstruct lookup context](issues/02-monitor-ocr-context.md) | None | Ready for attended game dialogue/capture pass |
+| [02: Prove monitor OCR and reconstruct lookup context](issues/02-monitor-ocr-context.md) | None | Passed; resolved |
 | [03: Prove Plus-backed definitions and sentence translation](issues/03-chatgpt-plus-feasibility.md) | None | Browser sign-in and consent |
 | [04: Deliver direct lookup from game text to English definition](issues/04-direct-lookup.md) | 01, 02, 03 | None routinely; game acceptance in 08 |
 | [05: Deliver selection mode using the last OCR snapshot](issues/05-selection-mode.md) | 04 | None; game acceptance in 08 |
@@ -17,7 +17,7 @@ Follow the [step-by-step execution strategy and implement-spec prompt](implement
 
 ## Frontier
 
-01 is resolved. 02 is ready-for-human: the monitor OCR/context prototype and agent checks are prepared on the same integration branch; its attended game gate remains open. 03 remains ready-for-agent and has not started. This session is scoped to 02; tickets 03–08 are untouched.
+01 and 02 are resolved. The monitor OCR/context prototype passed agent checks and the user's attended game acceptance on the same integration branch. 03 is the next feasibility gate; it remains ready-for-agent and has not started. This session is scoped to 02; tickets 03–08 are untouched.
 
 04 starts after all three feasibility gates are verified and resolved. 05, 06, and 07 then become available; 08 requires all three of those workflows.
 
