@@ -2,6 +2,8 @@
 
 ## Notes
 
+- October 11, 2026: [Ticket 02](issues/02-monitor-ocr-context.md) is ready-for-human on `integration/initial-design`. Signed sparse identity, English Windows OCR, capture, physical word bounds and captured context are runnable. Agent checks passed: 35 OCR assertions, 33 overlay/input regressions, and visible WinUI launcher exclusion/lifecycle smoke. Own-process 2560×1440/96-DPI fixture measured 136.5 ms initial and 102.5 ms refresh total; actual game recognition/context/timing remain pending. User approved the dedicated certificate's UAC trust setup. Captures/text stay in memory. Tickets 03–08 remain untouched.
+
 - October 11, 2026: [Ticket 01](issues/01-live-game-overlay.md) is resolved after the user confirmed all six physical-game checklist items passed and accepted the expected top-left sample layout. Git baseline `98a3c1c`; working prototype commit `514bed4` on `integration/initial-design`. Installed a local .NET 10 SDK and passed 33 assertions plus the shell lifecycle smoke check (Release: zero warnings/errors). Ordinary WinUI transparent XAML remained black over a changing fixture; the chosen native overlay showed the fixture clearly and live at 2560×1440/96 DPI. Exact game mode, scaling value, and optional additional-monitor coverage were not separately reported. Commands, evidence, and the game checklist are in the ticket and [prototype README](../../prototypes/OverlayPrototype/README.md). No other ticket has started.
 
 - October 11, 2026: User authorized an attended 01–03 phase followed by autonomous implementation. Updated the tickets and added [the execution strategy](implementation-strategy.md); implementation has not started.

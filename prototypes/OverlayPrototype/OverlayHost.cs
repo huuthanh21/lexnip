@@ -7,6 +7,17 @@ namespace Lexnip.OverlayPrototype;
 internal sealed class OverlayHost : IDisposable
 {
     internal const uint ActivateMessage = 0x8001, SelectMessage = 0x8002, DismissMessage = 0x8003;
+    internal const uint CaptureHideMessage = 0x8004, CaptureRestoreMessage = 0x8005, OcrCompleteMessage = 0x8006;
+    readonly MonitorOcr? ocr;
+    readonly System.Collections.Concurrent.ConcurrentQueue<(int Generation, OcrSnapshot? Snapshot, string? Error, Point Cursor)> completed = new();
+    readonly SemaphoreSlim captureGate = new(1);
+    OcrSnapshot? snapshot;
+    int captureCount;
+    internal int CaptureCount => Volatile.Read(ref captureCount);
+    internal OcrSnapshot? Snapshot => snapshot;
+    internal Action<string>? DetailsChanged;
+    internal nint LauncherHwnd;
+    Rect detailsBounds, headerBounds;
     readonly Thread thread;
     readonly ManualResetEventSlim ready = new();
     readonly WindowProc windowProc;
@@ -29,8 +40,9 @@ internal sealed class OverlayHost : IDisposable
     internal int Selected => selected;
     internal Rect Bounds => bounds;
 
-    internal OverlayHost()
+    internal OverlayHost(MonitorOcr? ocr = null)
     {
+        this.ocr = ocr;
         windowProc = WndProc; mouseProc = MouseHook; keyProc = KeyHook;
         thread = new Thread(Run) { IsBackground = true, Name = "Lexnip overlay/input" };
         thread.SetApartmentState(ApartmentState.STA);
@@ -53,6 +65,8 @@ internal sealed class OverlayHost : IDisposable
             Hwnd = CreateWindowEx(0x08080088, wc.ClassName!, "Lexnip sample selection", 0x80000000, 0, 0, 1, 1, 0, 0, instance, 0);
             Require(Hwnd != 0, "CreateWindowEx");
             Require(SetLayeredWindowAttributes(Hwnd, 0x00FF00FF, 255, 1), "SetLayeredWindowAttributes");
+            // Defense in depth; capture also temporarily hides our own visible UI.
+            SetWindowDisplayAffinity(Hwnd, 0x11);
             mouseHook = SetWindowsHookEx(14, mouseProc, instance, 0);
             Require(mouseHook != 0, "mouse hook");
             keyHook = SetWindowsHookEx(13, keyProc, instance, 0);
@@ -111,7 +125,15 @@ internal sealed class OverlayHost : IDisposable
             {
                 case ActivateMessage: Activate(new((int)wp, (int)lp)); return 0;
                 case SelectMessage: Select(new((int)wp, (int)lp)); return 0;
-                case DismissMessage: router.Active = false; ShowWindow(hwnd, 0); Evidence.Write("dismiss", "Esc; selection closed"); return 0;
+                case DismissMessage: router.Active = false; snapshot = null; ShowWindow(hwnd, 0); Evidence.Write("dismiss", "Esc; selection closed"); return 0;
+                case CaptureHideMessage:
+                    if (!router.Active || (int)wp != generation) return 0;
+                    ShowWindow(hwnd, 0);
+                    DwmFlush(); return 1;
+                case CaptureRestoreMessage:
+                    if (router.Active) ShowWindow(hwnd, 8);
+                    return 0;
+                case OcrCompleteMessage: ApplyOcr(); return 0;
                 case 0x000F: Paint(hwnd); return 0;
                 case 0x0014: return 1;
                 case 0x0021: return 3; // MA_NOACTIVATE: keep game foreground and live.
@@ -136,14 +158,105 @@ internal sealed class OverlayHost : IDisposable
         scale = dpi > 0 ? dpi / 96.0 : 1;
         router.Bounds = bounds; router.Active = true;
         generation++; selected = -1;
+        snapshot = null;
         // Alternate two layouts so explicit refresh is physically observable without OCR.
         int offset = generation % 2 == 1 ? 100 : 150;
         Targets = Enumerable.Range(0, Words.Length).Select(i => Local(90 + i * 150, offset + 85, 135, 48)).ToArray();
         QuitBounds = Local(420, 24, 135, 42);
         status = "Click a sample word; blank-space clicks are blocked.";
+        if (ocr != null)
+        {
+            Words = []; Targets = [];
+            int logicalWidth = (int)(bounds.Width / scale), logicalHeight = (int)(bounds.Height / scale);
+            int headerWidth = Math.Max(120, Math.Min(620, logicalWidth - 205));
+            int detailsHeight = Math.Max(100, Math.Min(400, logicalHeight - 170));
+            headerBounds = Local(24, 24, headerWidth, 110);
+            QuitBounds = Local(headerWidth + 40, 24, 135, 42);
+            detailsBounds = Local(24, Math.Max(145, logicalHeight - detailsHeight - 25), Math.Min(640, logicalWidth - 48), detailsHeight);
+            status = "Capturing cursor monitor once…\nEnglish OCR loading. Game stays live. Esc cancels display.";
+            DetailsChanged?.Invoke(status);
+        }
         Require(SetWindowPos(Hwnd, -1, bounds.Left, bounds.Top, bounds.Width, bounds.Height, 0x0050), "SetWindowPos");
         InvalidateRect(Hwnd, 0, false);
         Evidence.Write("activation", $"snapshot={generation}; monitor=({bounds.Left},{bounds.Top},{bounds.Width},{bounds.Height}); dpi={dpi}; targets=" + string.Join(";", Targets.Select(r => $"({bounds.Left+r.Left},{bounds.Top+r.Top},{r.Width},{r.Height})")));
+        if (ocr != null) _ = CaptureAsync(generation, bounds, point, Stopwatch.StartNew());
+    }
+    async Task CaptureAsync(int request, Rect monitor, Point cursor, Stopwatch total)
+    {
+        await captureGate.WaitAsync();
+        try
+        {
+            // Run capture and OCR off the input/message-loop thread. Only the short
+            // hide/restore handshake uses that thread; no game input is synthesized.
+            await Task.Run(async () =>
+            {
+                if (SendMessage(Hwnd, CaptureHideMessage, request, 0) == 0) return;
+                Windows.Graphics.Imaging.SoftwareBitmap? image = null;
+                var capture = Stopwatch.StartNew();
+                bool hideLauncher = IsWindowVisible(LauncherHwnd) && !IsIconic(LauncherHwnd);
+                try
+                {
+                    // Async show avoids cross-thread window-message deadlocks if Quit
+                    // runs while capture is starting. Never capture visible own UI.
+                    if (hideLauncher)
+                    {
+                        ShowWindowAsync(LauncherHwnd, 0);
+                        var hiding = Stopwatch.StartNew();
+                        while (IsWindowVisible(LauncherHwnd) && hiding.ElapsedMilliseconds < 500) await Task.Delay(5);
+                        if (IsWindowVisible(LauncherHwnd)) throw new InvalidOperationException("Cannot hide launcher for clean capture. Minimize the launcher and activate again.");
+                        DwmFlush();
+                    }
+                    Interlocked.Increment(ref captureCount);
+                    image = MonitorOcr.Capture(monitor, ocr!.MaximumDimension);
+                }
+                finally
+                {
+                    if (hideLauncher && IsWindow(LauncherHwnd)) ShowWindowAsync(LauncherHwnd, 8);
+                    SendMessage(Hwnd, CaptureRestoreMessage, request, 0);
+                }
+                capture.Stop();
+                using (image)
+                {
+                    var result = await ocr!.RecognizeAsync(image!, monitor, capture.Elapsed.TotalMilliseconds, total);
+                    completed.Enqueue((request, result, null, cursor));
+                }
+                PostMessage(Hwnd, OcrCompleteMessage, 0, 0);
+            });
+        }
+        catch (Exception e)
+        {
+            completed.Enqueue((request, null, e.Message, cursor));
+            PostMessage(Hwnd, OcrCompleteMessage, 0, 0);
+            Evidence.Write("ocr-failure", $"snapshot={request}; error={e.Message}");
+        }
+        finally { captureGate.Release(); }
+    }
+    void ApplyOcr()
+    {
+        while (completed.TryDequeue(out var item))
+        {
+            if (!router.Active || item.Generation != generation) { Evidence.Write("ocr-discard", $"snapshot={item.Generation}; stale or closed"); continue; }
+            if (item.Error != null) { status = "OCR failed: " + item.Error + "\nCtrl + Forward retries; Esc returns game control."; }
+            else
+            {
+                snapshot = item.Snapshot!;
+                var recognized = snapshot.Words.Where(w => OcrSnapshot.CleanWord(w.Text).Any(char.IsLetter)).ToArray();
+                Words = recognized.Select(w => w.Text).ToArray();
+                Targets = recognized.Select(w => new Rect(w.Bounds.Left - bounds.Left, w.Bounds.Top - bounds.Top, w.Bounds.Right - bounds.Left, w.Bounds.Bottom - bounds.Top)).ToArray();
+                status = $"{Words.Length} words, {snapshot.Lines.Length} lines. Capture {snapshot.CaptureMs:F0} ms; OCR {snapshot.OcrMs:F0} ms; total {snapshot.TotalMs:F0} ms.\nClick an outlined word for captured context. Ctrl + Forward refreshes. No AI.";
+                Evidence.Write("ocr-result", $"snapshot={generation}; captureCount={CaptureCount}; monitor=({bounds.Left},{bounds.Top},{bounds.Width},{bounds.Height}); image={snapshot.ImageWidth}x{snapshot.ImageHeight}; words={Words.Length}; lines={snapshot.Lines.Length}; captureMs={snapshot.CaptureMs:F1}; ocrMs={snapshot.OcrMs:F1}; totalMs={snapshot.TotalMs:F1}; targetMet={snapshot.TotalMs <= 1000}; ownUiHiddenDuringCapture=true");
+                var hit = Array.FindIndex(recognized, w => w.Bounds.Contains(item.Cursor));
+                if (hit >= 0) SetContext(hit);
+            }
+            DetailsChanged?.Invoke(status); InvalidateRect(Hwnd, 0, false);
+        }
+    }
+    void SetContext(int index)
+    {
+        selected = index;
+        var word = snapshot!.Words.Where(w => OcrSnapshot.CleanWord(w.Text).Any(char.IsLetter)).ElementAt(index);
+        var context = snapshot.Context(word);
+        status = $"Snapshot {generation} · {context.Word}\nCapture {snapshot.CaptureMs:F0} ms / OCR {snapshot.OcrMs:F0} ms / total {snapshot.TotalMs:F0} ms\n\n{(context.BlockFallback ? "Sentence unclear; captured block:" : "Captured sentence:")}\n{context.Sentence}\n\nNearby captured block:\n{context.Block}";
     }
     Rect Local(int x, int y, int width, int height) => new((int)Math.Round(x * scale), (int)Math.Round(y * scale), (int)Math.Round((x + width) * scale), (int)Math.Round((y + height) * scale));
     void Select(Point screenPoint)
@@ -151,10 +264,13 @@ internal sealed class OverlayHost : IDisposable
         if (!router.Active) return;
         var point = new Point(screenPoint.X - bounds.Left, screenPoint.Y - bounds.Top);
         if (QuitBounds.Contains(point)) { router.Active = false; ShowWindow(Hwnd, 0); QuitRequested?.Invoke(); return; }
+        if (ocr != null && (detailsBounds.Contains(point) || headerBounds.Contains(point))) return;
         selected = Array.FindIndex(Targets, r => r.Contains(point));
         if (selected < 0) { router.BlankClicks++; status = "Blank-space click intercepted. Game received no click."; }
+        else if (ocr != null) SetContext(selected);
         else status = $"Selected sample word: {Words[selected]}. No OCR or AI request.";
-        Evidence.Write("selection", $"snapshot={generation}; screen=({screenPoint.X},{screenPoint.Y}); target={(selected < 0 ? "blank" : Words[selected])}");
+        Evidence.Write("selection", $"snapshot={generation}; screen=({screenPoint.X},{screenPoint.Y}); targetIndex={selected}");
+        DetailsChanged?.Invoke(status);
         InvalidateRect(Hwnd, 0, false);
     }
     void Paint(nint hwnd)
@@ -169,10 +285,26 @@ internal sealed class OverlayHost : IDisposable
             try
             {
                 SetBkMode(dc, 1); SetTextColor(dc, 0x00FFFFFF);
-                Box(dc, Local(24, 24, 380, 90), $"Lexnip sample selection — snapshot {generation}\nCtrl + Forward: refresh    Esc: close", 0x00302016);
+                if (ocr != null)
+                {
+                    var pen = CreatePen(0, Math.Max(1, (int)scale), 0x0066DD88);
+                    var oldPen = SelectObject(dc, pen); var oldBrush = SelectObject(dc, GetStockObject(5));
+                    try
+                    {
+                        foreach (var r in Targets) Rectangle(dc, r.Left, r.Top, r.Right, r.Bottom);
+                        if (selected >= 0) { var r = Targets[selected]; Rectangle(dc, r.Left - 2, r.Top - 2, r.Right + 2, r.Bottom + 2); }
+                    }
+                    finally { SelectObject(dc, oldPen); SelectObject(dc, oldBrush); DeleteObject(pen); }
+                    Box(dc, headerBounds, $"Lexnip OCR — snapshot {generation} · {Words.Length} words\nCtrl + Forward: capture once    Esc: close\nUI hidden briefly during capture; full text also in launcher", 0x00302016);
+                    Box(dc, detailsBounds, status, 0x00302016);
+                }
+                else Box(dc, Local(24, 24, 380, 90), $"Lexnip sample selection — snapshot {generation}\nCtrl + Forward: refresh    Esc: close", 0x00302016);
                 Box(dc, QuitBounds, "Quit prototype", 0x00365090);
-                for (int i = 0; i < Targets.Length; i++) Box(dc, Targets[i], Words[i], i == selected ? 0x00665016u : 0x00403020u);
-                Box(dc, Local(24, 310, 550, 86), status, 0x00302016);
+                if (ocr == null)
+                {
+                    for (int i = 0; i < Targets.Length; i++) Box(dc, Targets[i], Words[i], i == selected ? 0x00665016u : 0x00403020u);
+                    Box(dc, Local(24, 310, 550, 86), status, 0x00302016);
+                }
             }
             finally { SelectObject(dc, old); DeleteObject(font); }
         }

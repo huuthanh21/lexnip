@@ -43,6 +43,7 @@ internal static class Native
     [DllImport("user32.dll")] internal static extern bool IsWindow(nint hwnd);
     [DllImport("user32.dll")] internal static extern bool IsWindowVisible(nint hwnd);
     [DllImport("user32.dll")] internal static extern bool ShowWindow(nint hwnd, int command);
+    [DllImport("user32.dll")] internal static extern bool ShowWindowAsync(nint hwnd, int command);
     [DllImport("user32.dll", SetLastError = true)] internal static extern bool SetWindowPos(nint hwnd, nint after, int x, int y, int width, int height, uint flags);
     [DllImport("user32.dll", SetLastError = true)] internal static extern bool SetLayeredWindowAttributes(nint hwnd, uint key, byte alpha, uint flags);
     [DllImport("user32.dll", SetLastError = true)] internal static extern nint SetWindowsHookEx(int id, HookProc proc, nint module, uint thread);
@@ -81,6 +82,22 @@ internal static class Native
     [DllImport("gdi32.dll")] internal static extern uint GetPixel(nint dc, int x, int y);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] internal static extern nint GetModuleHandle(string? name);
     [DllImport("dwmapi.dll")] internal static extern int DwmFlush();
+    [DllImport("user32.dll")] internal static extern bool IsIconic(nint hwnd);
+    [DllImport("user32.dll", SetLastError = true)] internal static extern bool SetWindowDisplayAffinity(nint hwnd, uint affinity);
+    [DllImport("gdi32.dll", SetLastError = true)] internal static extern nint CreateCompatibleDC(nint dc);
+    [DllImport("gdi32.dll")] internal static extern bool DeleteDC(nint dc);
+    [DllImport("gdi32.dll", SetLastError = true)] internal static extern nint CreateDIBSection(nint dc, ref BitmapInfo info, uint usage, out nint bits, nint section, uint offset);
+    [DllImport("gdi32.dll", SetLastError = true)] internal static extern bool StretchBlt(nint dest, int x, int y, int w, int h, nint src, int sx, int sy, int sw, int sh, uint op);
+    [DllImport("gdi32.dll")] internal static extern int SetStretchBltMode(nint dc, int mode);
+    [DllImport("gdi32.dll")] internal static extern bool GdiFlush();
+    [DllImport("gdi32.dll")] internal static extern bool Rectangle(nint dc, int left, int top, int right, int bottom);
+    [DllImport("gdi32.dll")] internal static extern nint CreatePen(int style, int width, uint color);
+    [DllImport("gdi32.dll")] internal static extern nint GetStockObject(int index);
+    [StructLayout(LayoutKind.Sequential)] internal struct BitmapInfo
+    {
+        internal uint Size; internal int Width, Height; internal ushort Planes, BitCount;
+        internal uint Compression, SizeImage; internal int XPels, YPels; internal uint Used, Important, Color;
+    }
 
     internal static Rect MonitorBounds(Point point)
     {

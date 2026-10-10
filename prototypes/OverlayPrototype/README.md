@@ -1,6 +1,6 @@
-# Ticket 01: live overlay/input prototype
+# Tickets 01–02: live overlay and monitor OCR prototype
 
-This feasibility prototype tests whether a live, clear overlay and Ctrl + Forward input interception work over windowed/borderless Disco Elysium. It uses three sample single-word targets, **not game OCR or AI definitions**. It is not the v1 app. Only ticket 01 is implemented.
+This native feasibility prototype preserves ticket 01's verified overlay/input mode and adds ticket 02's local OCR/context mode. Ticket 01 is resolved; ticket 02 awaits its actual game pass. It is not the v1 app and makes no AI requests. Tickets 03–08 have not started. The default mode still uses three fixed sample targets; use `-Ocr` for recognized game words.
 
 ## Run
 
@@ -30,7 +30,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\overlay.ps1 -WinUI
 
 `-Smoke` launches the actual WinUI shell, installs hooks, and closes through the normal lifecycle. `-WinUIProbe` starts a borderless WinUI window with ordinary transparent XAML content over a changing own-process fixture and records whether blank areas reveal it live; a false transparency result is a feasibility finding rather than a tool failure.
 
-Diagnostics are local in `%LOCALAPPDATA%\Lexnip\prototype\overlay.log`, with summary files `agent-checks.txt` and `winui-probe.txt`. They record only prototype actions, coordinates, DPI, routing counts, callback timing, and cleanup. No credentials, screenshots, or game text are stored. Raw logs and generated build output are excluded from Git.
+Diagnostics are beside the executable in `bin/Release/net10.0-windows10.0.19041.0/win-x64/`: `prototype-diagnostics.log`, `agent-checks.txt`, `ocr-checks.txt`, and `winui-probe.txt`. The launcher/script displays the exact path. They record prototype actions, coordinates, DPI, counts, timing and cleanup. No credentials, screenshots, or recognized game text are stored. This development-output location avoids inherited parent-package AppData virtualization observed during agent launches. Logs/build output are excluded from Git.
 
 ## Overlay approach and limits
 
@@ -49,4 +49,39 @@ The user confirmed all six supplied physical-game checklist items passed on Octo
 5. Esc removes the overlay and restores normal game clicks and ordinary Forward behavior. Repeat several activation/dismissal cycles, including holding a selection click while pressing Esc.
 6. Activate again and click **Quit prototype**. Overlays disappear, the process exits, and game input still works. Report results by checklist number, plus display scaling and game mode; failures need only the affected steps rechecked after a fix.
 
-Ticket 01 is resolved after the user's attended checklist pass. Agent evidence and the physical confirmation are recorded in [ticket 01](../../.scratch/initial-design/issues/01-live-game-overlay.md). No other ticket has started.
+Ticket 01 is resolved after the user's attended checklist pass. Agent evidence and the physical confirmation are recorded in [ticket 01](../../.scratch/initial-design/issues/01-live-game-overlay.md).
+
+## Ticket 02: launch and game acceptance
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\Repos\lexnip\scripts\overlay.ps1 -Ocr
+```
+
+The development identity is already registered on this PC. The build bundles .NET and Windows App SDK runtimes. English `en-US` Windows OCR is installed; its reported maximum image dimension is 10,000. Missing identity or English support produces an actionable prerequisite message.
+
+Minimize the launcher and return to the game. Ctrl + Forward shows loading, captures the cursor monitor once, briefly hides Lexnip's visible UI for clean capture, then restores the live overlay while OCR finishes. Green outlines now appear at **actual recognized word positions**, rather than ticket 01's fixed top-left samples. The header remains at the top-left, and a captured-context panel appears at the bottom-left. A cursor hit selects that word immediately; otherwise click an outlined word. The selected word, sentence/block and capture/OCR/total timings appear in the panel and launcher. Long text may overflow the small overlay panel; press Esc and restore the scrollable launcher to read it fully.
+
+Clicking does not recapture. Ctrl + Forward explicitly refreshes; Esc dismisses and prevents late results from reopening the display. Quit restores input and removes hooks. This is an OCR inspection prototype: the full selection surface stays available even when activation hits a word. Direct-definition presentation belongs to later tickets.
+
+Word coordinates stay in physical monitor pixels, with proportional image resizing only when needed. Text blocks use adjacent-line geometry and punctuation, with separation at large gaps, columns and numbered responses. Unclear ending punctuation falls back to the captured block. This heuristic needs game validation, particularly for speaker labels and response choices. Only captured visible text is used; no missing off-screen sentence completion is added. Rotation beyond two degrees reports an error instead of inaccurate hit boxes.
+
+Captures and recognized source text remain in memory. No screenshot/lookup history or network requests are added. Own-window exclusion combines [Windows display affinity](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowdisplayaffinity) with short hide/restore and compositor synchronization. [Windows OCR requires desktop package identity](https://learn.microsoft.com/en-us/uwp/api/windows.media.ocr); [sparse identity packaging](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/grant-identity-to-nonpackaged-apps) keeps binaries in the development folder. The package is registered per user. The dedicated `CN=Lexnip Development` public certificate was trusted in LocalMachine/TrustedPeople through the user-approved UAC prompt; its non-exportable signing key stays in CurrentUser/My. A fresh PC needs explicit certificate trust before signed MSIX installation; `scripts/identity.ps1 -TrustCertificate` performs that narrow trust step from an elevated PowerShell after the registration script has generated the certificate. No certificate/key/package output is committed.
+
+Reproduce agent checks with another prototype closed:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\Repos\lexnip\scripts\overlay.ps1 -OcrChecks
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\Repos\lexnip\scripts\overlay.ps1 -AgentChecks -NoBuild
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\Repos\lexnip\scripts\overlay.ps1 -Ocr -Smoke -NoBuild
+```
+
+Agent preparation passed 35 OCR assertions, the 33 original overlay/input assertions, and an actual packaged WinUI shell check that excludes the visible launcher and overlay from capture and quits with capture pending. A 2560×1440/96-DPI own-process text fixture measured 136.5 ms initial total and 102.5 ms refresh total; visible-launcher shell capture measured 187.8 ms. Actual game OCR quality and timing remain pending. Synthetic fixtures are in source; no game screenshot fixtures have been retained.
+
+1. Open a dialogue paragraph in windowed/borderless Disco Elysium at your usual scaling. Activate away from text. Check live game visibility and green boxes at actual words, including line ends.
+2. Click three words across wrapped lines, including centers/edges. Check target, sentence and nearby paragraph against visible source, with no unrelated UI/response text or dialogue advance. Use the launcher for long text.
+3. Try a second scene with multiple sentences and, if available, unclear punctuation/a visible fragment. Check sentence boundaries and block fallback; report recognition/context errors. No off-screen text should appear.
+4. Refresh while Lexnip is visible. No Lexnip header/context/launcher words should become targets. Word/blank clicks retain the snapshot. Esc permits advancing dialogue; the next activation reflects the changed source.
+5. Note capture/OCR/total timings for three activations, game mode and scaling; repeat on another monitor if normally used. The total target is one second, subject to measured game results.
+6. Esc during loading, then test Quit. Input returns and no late overlay reopens.
+
+[Ticket 02](../../.scratch/initial-design/issues/02-monitor-ocr-context.md) is ready-for-human and remains unresolved until this game pass succeeds. Report checklist numbers and observations; only affected checks need repeating after fixes.

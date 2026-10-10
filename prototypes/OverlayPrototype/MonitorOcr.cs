@@ -1,0 +1,65 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.WindowsRuntime;
+using Windows.ApplicationModel;
+using Windows.Globalization;
+using Windows.Graphics.Imaging;
+using Windows.Media.Ocr;
+using static Lexnip.OverlayPrototype.Native;
+
+namespace Lexnip.OverlayPrototype;
+
+internal sealed class MonitorOcr
+{
+    readonly OcrEngine engine;
+    internal string Identity { get; }
+    internal int MaximumDimension { get; }
+    internal string Languages { get; }
+    internal MonitorOcr()
+    {
+        try { Identity = Package.Current.Id.FullName; }
+        catch (Exception e) { throw new InvalidOperationException("Windows OCR needs package identity. Run scripts/overlay.ps1 -Ocr to register the development identity.", e); }
+        Languages = string.Join(", ", OcrEngine.AvailableRecognizerLanguages.Select(l => l.LanguageTag));
+        MaximumDimension = (int)OcrEngine.MaxImageDimension;
+        var english = OcrEngine.AvailableRecognizerLanguages.FirstOrDefault(l => l.LanguageTag == "en-US") ??
+            OcrEngine.AvailableRecognizerLanguages.FirstOrDefault(l => l.LanguageTag.StartsWith("en-", StringComparison.OrdinalIgnoreCase));
+        engine = english == null ? throw new InvalidOperationException("English Windows OCR is missing. Install English language OCR in Windows Settings > Time & language > Language & region. Installed OCR: " + Languages)
+            : OcrEngine.TryCreateFromLanguage(new Language(english.LanguageTag)) ?? throw new InvalidOperationException("Cannot create English Windows OCR engine.");
+        Evidence.Write("ocr-prerequisites", $"identity={Identity}; languages={Languages}; chosen={english.LanguageTag}; maxImageDimension={MaximumDimension}");
+    }
+    internal static (int Width, int Height) ImageSize(Rect monitor, int max)
+    {
+        double ratio = Math.Min(1, (double)max / Math.Max(monitor.Width, monitor.Height));
+        return (Math.Max(1, (int)Math.Floor(monitor.Width * ratio)), Math.Max(1, (int)Math.Floor(monitor.Height * ratio)));
+    }
+    internal static SoftwareBitmap Capture(Rect monitor, int maximum)
+    {
+        var size = ImageSize(monitor, maximum);
+        var desktop = GetDC(0); Require(desktop != 0, "desktop DC");
+        nint dc = 0, bitmap = 0, old = 0;
+        try
+        {
+            dc = CreateCompatibleDC(desktop); Require(dc != 0, "capture DC");
+            var info = new BitmapInfo { Size = 40, Width = size.Width, Height = -size.Height, Planes = 1, BitCount = 32 };
+            bitmap = CreateDIBSection(desktop, ref info, 0, out var bits, 0, 0); Require(bitmap != 0, "capture DIB");
+            old = SelectObject(dc, bitmap);
+            SetStretchBltMode(dc, 4); // HALFTONE when a monitor exceeds the OCR image limit.
+            Require(StretchBlt(dc, 0, 0, size.Width, size.Height, desktop, monitor.Left, monitor.Top, monitor.Width, monitor.Height, 0x40CC0020), "monitor StretchBlt");
+            Require(GdiFlush(), "capture GDI flush before CPU readback");
+            var bytes = new byte[checked(size.Width * size.Height * 4)];
+            Marshal.Copy(bits, bytes, 0, bytes.Length);
+            return SoftwareBitmap.CreateCopyFromBuffer(bytes.AsBuffer(), BitmapPixelFormat.Bgra8, size.Width, size.Height, BitmapAlphaMode.Ignore);
+        }
+        finally { if (old != 0) SelectObject(dc, old); if (bitmap != 0) DeleteObject(bitmap); if (dc != 0) DeleteDC(dc); ReleaseDC(0, desktop); }
+    }
+    internal async Task<OcrSnapshot> RecognizeAsync(SoftwareBitmap bitmap, Rect monitor, double captureMs, Stopwatch total)
+    {
+        var watch = Stopwatch.StartNew();
+        var result = await engine.RecognizeAsync(bitmap);
+        watch.Stop();
+        if (result.TextAngle is double angle && Math.Abs(angle) > 2)
+            throw new InvalidOperationException($"Rotated OCR text ({angle:F1} degrees) is outside this horizontal-dialogue prototype; capture again on horizontal dialogue.");
+        var lines = result.Lines.Where(l => l.Words.Count > 0).Select(l => new CapturedLine(l.Words.Select(w => new CapturedWord(w.Text, OcrSnapshot.Map(w.BoundingRect, monitor, bitmap.PixelWidth, bitmap.PixelHeight))).ToArray())).ToArray();
+        return new(lines, bitmap.PixelWidth, bitmap.PixelHeight, captureMs, watch.Elapsed.TotalMilliseconds, total.Elapsed.TotalMilliseconds);
+    }
+}
