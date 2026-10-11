@@ -28,7 +28,7 @@ internal sealed class AppInputRouter
             activationReleases &= ~bit;
             return new(true, Click: !activationRelease && button == 1 && Active);
         }
-        if (up && (passed & bit) != 0) { passed &= ~bit; return new(false); }
+        if (up && (passed & bit) != 0) { passed &= ~bit; return new(false, Click: Active && button == 1 && !Bounds.Contains(point)); }
         var s = Shortcut;
         if (down && button == s.Button && ctrl == s.Control && alt == s.Alt && shift == s.Shift && win == s.Windows)
         { swallowed |= bit; activationReleases |= bit; Active = true; return new(true, Activate: true); }

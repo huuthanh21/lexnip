@@ -111,7 +111,11 @@ internal sealed partial class DefinitionOverlay : IDisposable
                     ShowWindow(hwnd, router.Active && !captureHidden ? 8 : 0);
                     InvalidateRect(hwnd, 0, false); return 0;
                 case HideMessage: captureHidden = true; ShowWindow(hwnd, 0); DwmFlush(); return 0;
-                case RestoreMessage: captureHidden = false; if (ViewState.IsOpen) ShowWindow(hwnd, 8); return 0;
+                case RestoreMessage:
+                    captureHidden = false;
+                    var current = controller.State;
+                    if (current.IsOpen && current.Generation == ViewState.Generation) ShowWindow(hwnd, 8);
+                    return 0;
                 case 0x000F: Paint(hwnd); return 0;
                 case 0x0014: return 1;
                 case 0x0021: return 3;
