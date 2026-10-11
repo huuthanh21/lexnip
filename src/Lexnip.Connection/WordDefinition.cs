@@ -10,7 +10,7 @@ public sealed record WordDefinition(string Word, string PartOfSpeech, string Def
     {
         var details = new List<string> { PartOfSpeech };
         if (Ipa is not null) details.Add("/" + Ipa.Trim('/') + "/");
-        if (CefrLevel is not null) details.Add(CefrLevel);
+        if (CefrLevel is not null) details.Add("Estimated CEFR: " + CefrLevel);
         details.AddRange(UsageLabels);
         return Word + "\n" + string.Join(" · ", details) + "\n\n" + Definition +
             (Synonyms.Length > 0 ? "\n\nSynonyms: " + string.Join(", ", Synonyms) : "");

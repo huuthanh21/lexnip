@@ -1,6 +1,6 @@
 # Tickets 01–02: live overlay and monitor OCR prototype
 
-This native feasibility prototype preserves ticket 01's verified overlay/input mode and adds ticket 02's local OCR/context mode. Both tickets are resolved after agent checks and the user's actual game acceptance. It is not the v1 app and makes no AI requests. Tickets 03–08 have not started. The default mode still uses three fixed sample targets; use `-Ocr` for recognized game words.
+This retained native feasibility prototype preserves ticket 01's verified overlay/input mode and adds ticket 02's local OCR/context mode. Both tickets are resolved after agent checks and the user's actual game acceptance. It makes no AI requests. The integrated V1 app is now complete and accepted; start with the [root README](../../README.md) to run it. The prototype's default mode still uses three fixed sample targets; use `-Ocr` for recognized game words.
 
 ## Run
 
@@ -86,4 +86,4 @@ On October 11, 2026, the user completed the following game checklist and reporte
 5. Note capture/OCR/total timings for three activations, game mode and scaling; repeat on another monitor if normally used. The total target is one second, subject to measured game results.
 6. Esc during loading, then test Quit. Input returns and no late overlay reopens.
 
-[Ticket 02](../../.scratch/initial-design/issues/02-monitor-ocr-context.md) is resolved after the user's game acceptance. The ticket records the agent checks, physical confirmation and all ten measured game activations. Tickets 03–08 remain unstarted.
+[Ticket 02](../../.scratch/initial-design/issues/02-monitor-ocr-context.md) is resolved after the user's game acceptance. The ticket records the agent checks, physical confirmation and all ten measured game activations. Tickets 03–08 were subsequently implemented, verified and resolved; their evidence remains in the tracker.

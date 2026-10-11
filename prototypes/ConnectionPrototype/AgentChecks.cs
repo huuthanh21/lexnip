@@ -128,8 +128,8 @@ internal static class AgentChecks
             Check(handler.SafeBody, "store false, stream true, only public Responses route");
             Check(handler.SafeDefinitionSchema, "strict schema with every field and no extra properties; translation remains plain text");
             Check(result.Definition!.Synonyms.Length == 2 && result.Definition.CefrLevel == "C1" &&
-                result.Definition.DisplayText().Contains("C1") && !result.Definition.DisplayText().Contains("Estimated"),
-                "typed richer fields and CEFR display without Estimated label");
+                result.Definition.DisplayText().Contains("Estimated CEFR: C1"),
+                "typed richer fields and explicit estimated CEFR label in prototype display");
             var partial = new DefinitionStream();
             Check(partial.Append("{\"definition\":\"Human-made, with ") == "Human-made, with ", "meaning streams before complete JSON");
             Check(partial.Append("\\\"") == "Human-made, with \"", "escaped quote split across stream chunks");
