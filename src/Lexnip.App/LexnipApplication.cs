@@ -53,14 +53,18 @@ internal sealed partial class LexnipApplication(bool smoke) : Application
             using var fixture = new LiveFixture(monitor) { OcrText = "Harbor lamps flickered in the rain.\nA weary detective watched the empty street." };
             fixture.ChangeColor(0x00FFFFFF);
             // Fixed synthetic target center from fixture font. No synthetic mouse/game input.
-            var point = new Point(monitor.Left + 189, monitor.Top + 89);
+            var point = new Point(monitor.Left + 200, monitor.Top + 104);
             SendMessage(Overlay.Hwnd, DefinitionOverlay.ActivateMessage, point.X, point.Y);
             var timer = System.Diagnostics.Stopwatch.StartNew();
             while (Controller.State.IsLoading && timer.Elapsed < TimeSpan.FromSeconds(100)) await Task.Delay(25);
             var state = Controller.State;
             if (state.Error is not null) throw new InvalidOperationException("Integrated lookup failed; consult safe diagnostic category.");
             if (state.Mode != LookupMode.Direct || state.Context?.Word != "detective" || state.Definition is null || Capture.Count != 1)
+            {
+                var fixtureWord = state.Snapshot?.Words.FirstOrDefault(w => w.Text.Equals("detective", StringComparison.OrdinalIgnoreCase));
+                AppEvidence.Write("synthetic-fixture-target", fixtureWord is null ? "targetNotRecognized" : $"left={fixtureWord.Bounds.Left}; top={fixtureWord.Bounds.Top}; right={fixtureWord.Bounds.Right}; bottom={fixtureWord.Bounds.Bottom}; requested=({point.X},{point.Y}); mode={state.Mode}");
                 throw new InvalidOperationException("Integrated fixture did not complete one direct detective lookup.");
+            }
             if (state.Snapshot!.Words.Any(w => w.Text.Contains("Lexnip", StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidOperationException("Own UI contaminated capture.");
             await Task.Delay(100);
