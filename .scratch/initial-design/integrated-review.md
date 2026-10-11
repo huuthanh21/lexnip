@@ -10,9 +10,9 @@ No documented standards violations found. Lookup vocabulary and ADR 0001's ChatG
 
 ## Spec
 
-- **P2, cancelled translation remains loading after definition Retry:** `RetryAsync` advances the lookup generation and cancels translation while copying its loading state. Its late completion cannot publish; subsequent translation requests are rejected indefinitely. Violates ticket 06's useful translation loading/failure/Retry behavior.
-- **P2, simultaneous failures hide definition Retry:** translation Retry overlaps the definition Retry rectangle, paints last and handles clicks first. Definition Retry becomes inaccessible when both requests fail. Violates ticket 04's requirement to display connection/provider failures with Retry.
-- **P2, long text can become inaccessible:** panel height is capped by the monitor while text regions use fixed allocations with clipped wrapping and no overflow control. Long source blocks/translations and larger display scaling can lose content. Violates ticket 06's requirement to keep the English definition/source text visible alongside translation.
+- **P2, cancelled translation remains loading after definition Retry:** `RetryAsync` advances the lookup generation and cancels translation while copying its loading state. Its late completion cannot publish; subsequent translation requests are rejected indefinitely. Ticket 06: "Display translation loading, the Vietnamese result, and useful failure/Retry behavior without replacing the English definition."
+- **P2, simultaneous failures hide definition Retry:** translation Retry overlaps the definition Retry rectangle, paints last and handles clicks first. Definition Retry becomes inaccessible when both requests fail. Ticket 04: "Display connection/provider failures with Retry and impose no Lexnip daily quota."
+- **P2, long text can become inaccessible:** panel height is capped by the monitor while text regions use fixed allocations with clipped wrapping and no overflow control. Long source blocks/translations and larger display scaling can lose content. Ticket 06: "Issue no translation request until the button is clicked; keep the English definition and source text visible."
 
 No scope creep found. Final physical acceptance in ticket 08 remains intentionally pending. Settings' selected mouse button also needs native verification because `SelectedIndex` is assigned before the ComboBox items are populated.
 
