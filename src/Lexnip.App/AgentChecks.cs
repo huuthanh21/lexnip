@@ -12,6 +12,7 @@ internal static partial class AgentChecks
     { if (!value) throw new InvalidOperationException(message); count++; assertions.Add("PASS " + message); }
     internal static async Task<int> RunAsync()
     {
+        RunOcrChecks();
         await RunTranslationChecksAsync();
         var line = new CapturedLine([
             new("A", new(10, 10, 30, 35)), new("weary", new(35, 10, 100, 35)),

@@ -29,7 +29,8 @@ internal sealed class MonitorOcr
     }
     internal static (int Width, int Height) ImageSize(Rect monitor, int max)
     {
-        double ratio = Math.Min(1, (double)max / Math.Max(monitor.Width, monitor.Height));
+        // Larger glyphs improve small-text recognition; keep both dimensions within the engine limit.
+        double ratio = Math.Min(2, (double)max / Math.Max(monitor.Width, monitor.Height));
         return (Math.Max(1, (int)Math.Floor(monitor.Width * ratio)), Math.Max(1, (int)Math.Floor(monitor.Height * ratio)));
     }
     internal static SoftwareBitmap Capture(Rect monitor, int maximum)
@@ -52,13 +53,13 @@ internal sealed class MonitorOcr
             captured = new(original, monitor.Width, monitor.Height);
             if (size.Width == monitor.Width && size.Height == monitor.Height)
                 return SoftwareBitmap.CreateCopyFromBuffer(original.AsBuffer(), BitmapPixelFormat.Bgra8, size.Width, size.Height, BitmapAlphaMode.Ignore);
-            // Keep the selection backdrop at native resolution even when OCR must downsample.
+            // Keep the selection backdrop at native resolution while scaling only the OCR input.
             scaledDc = CreateCompatibleDC(desktop); Require(scaledDc != 0, "scaled capture DC");
             info.Width = size.Width; info.Height = -size.Height;
             scaledBitmap = CreateDIBSection(desktop, ref info, 0, out var scaledBits, 0, 0); Require(scaledBitmap != 0, "scaled capture DIB");
             scaledOld = SelectObject(scaledDc, scaledBitmap);
-            SetStretchBltMode(scaledDc, 4);
-            Require(StretchBlt(scaledDc, 0, 0, size.Width, size.Height, dc, 0, 0, monitor.Width, monitor.Height, 0x00CC0020), "OCR downsample");
+            SetStretchBltMode(scaledDc, 4); // HALFTONE for enlargement or size-limit downsampling.
+            Require(StretchBlt(scaledDc, 0, 0, size.Width, size.Height, dc, 0, 0, monitor.Width, monitor.Height, 0x00CC0020), "OCR rescale");
             Require(GdiFlush(), "scaled capture flush");
             var bytes = new byte[checked(size.Width * size.Height * 4)];
             Marshal.Copy(scaledBits, bytes, 0, bytes.Length);
