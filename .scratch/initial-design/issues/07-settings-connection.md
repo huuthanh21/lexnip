@@ -1,6 +1,6 @@
 # 07: Configure the shortcut and manage the ChatGPT connection
 
-Status: ready-for-agent
+Status: claimed
 Type: task
 Blocked by: 04
 
@@ -28,3 +28,4 @@ Resolve when the agent acceptance criteria pass. Record the final-game binding, 
 - October 11, 2026: User approved the eight-ticket breakdown. Published to the local tracker with the approved blocking edges. Human checkpoints clarify execution responsibilities without changing ticket scope or dependencies.
 
 - October 11, 2026: User authorized autonomous implementation after the feasibility phase. Routine physical binding and final reconnection checks move to ticket 08; tests must preserve the working grant established in ticket 03. See [execution strategy](../implementation-strategy.md).
+
