@@ -86,7 +86,7 @@ internal sealed class SecureStore
                 try { leases.Add(new FileStream(Path.Combine(directory, "session.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None)); }
                 catch (IOException)
                 {
-                    throw new ConnectionFailure("connection", "legacy_connection_busy", "Close the old Lexnip prototype, then retry connection migration.");
+                    throw new ConnectionFailure("connection", "legacy_connection_busy", "Close the older Lexnip instance, then retry connection migration.");
                 }
                 var candidate = Read(path);
                 seenEncryptedFiles.Add(File.ReadAllBytes(path));

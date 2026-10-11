@@ -21,10 +21,10 @@ try {
     Copy-Item -LiteralPath (Join-Path $env:USERPROFILE '.lexnip/tooling/identity/Lexnip.msix') -Destination $OutputDirectory
     Copy-Item -LiteralPath (Join-Path $env:USERPROFILE '.lexnip/tooling/identity/Lexnip-development.cer') -Destination $OutputDirectory
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'launch-package.ps1') -Destination (Join-Path $OutputDirectory 'Launch.ps1')
-    [ordered]@{ revision = $revision; builtAt = [DateTimeOffset]::Now.ToString('O');
+    [ordered]@{ application = 'Lexnip'; version = '1.0.0'; revision = $revision; builtAt = [DateTimeOffset]::Now.ToString('O');
         packageIdentity = 'Lexnip.Prototype_0.2.0.0'; definitionModel = 'gpt-6-luna';
-        definitionEffort = 'none'; translationModel = 'gpt-6.1-sol'; translationEffort = 'low';
-        finalHumanAcceptance = 'pending' } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $OutputDirectory 'build-info.json') -Encoding UTF8
+        definitionEffort = 'none'; translationModel = 'gpt-6.1-sol'; translationEffort = 'low' } |
+        ConvertTo-Json | Set-Content -LiteralPath (Join-Path $OutputDirectory 'build-info.json') -Encoding UTF8
     Write-Host "Prepared runtime bundle: $OutputDirectory"
     Write-Host 'Launch with: powershell -NoProfile -ExecutionPolicy Bypass -File <bundle>/Launch.ps1'
 } finally { Pop-Location }

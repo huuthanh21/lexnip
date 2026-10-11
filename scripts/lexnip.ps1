@@ -21,6 +21,6 @@ try {
     $process = Start-Process @startArgs
     $null = $process.Handle
     $process.WaitForExit()
-    if ($process.ExitCode -eq 2) { throw 'Lexnip or its prototype is already running. Quit that instance first.' }
+    if ($process.ExitCode -eq 2) { throw 'Lexnip is already running. Quit that instance first.' }
     if ($process.ExitCode -ne 0) { throw 'Lexnip failed; read lexnip-diagnostics.log and the diagnostic report in the build directory.' }
 } finally { Pop-Location }
