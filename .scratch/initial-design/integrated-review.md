@@ -26,4 +26,4 @@ Meaningful red/green checks reproduced the stuck loading and overlapping native 
 
 Both independent reviewers re-reviewed `439af7d...258bff7`: all prior findings addressed, no new concrete issue identified. The final signed bundle `b2b703b8cf6f77d66696e5e701fb4bf9ad14ea4e` passed its bundled checks and full real direct/selection translation smoke using the existing grant, with exactly two captures and four requests. The final smoke reports separate direct completion timing; earlier raw `completedMs=19853.7` represented the whole workflow and is retained with that caveat.
 
-Closed findings: Standards 1/1 (worst original P3); Spec 3/3 (worst original P2). [Ticket 08's handoff](final-acceptance.md) retains pending physical game/display/input acceptance; the overall spec remains incomplete.
+Closed findings: Standards 1/1 (worst original P3); Spec 3/3 (worst original P2). The user subsequently gave the final pass on October 11, 2026; [ticket 08's acceptance record](final-acceptance.md) records overall acceptance, and the v1 spec is complete. Detailed extra display configurations and new game timings were not reported.

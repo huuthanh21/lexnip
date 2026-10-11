@@ -1,8 +1,10 @@
 # Lexnip v1
 
-Approved by the user on October 11, 2026. The approved breakdown is published in the [local ticket tracker](tickets.md). Tickets 01–07 are resolved; ticket 08 is ready-for-human with a [verified build and checklist](final-acceptance.md). Final human acceptance and the overall spec remain incomplete.
+Status: resolved
 
-Execution was adjusted with user authorization on the same date: the user attends feasibility tickets 01–03; tickets 04–07 use agent acceptance criteria; ticket 08 consolidates final physical game acceptance. Follow [the implementation strategy](implementation-strategy.md). Product requirements and feasibility gates are unchanged; the whole spec remains incomplete until final acceptance passes.
+Approved by the user on October 11, 2026. The approved breakdown is published in the [local ticket tracker](tickets.md). All eight tickets are resolved. The user accepted the [verified build and checklist](final-acceptance.md): "It works fine. I'll give it a pass". The v1 spec is complete.
+
+Execution was adjusted with user authorization on the same date: the user attends feasibility tickets 01–03; tickets 04–07 use agent acceptance criteria; ticket 08 consolidates final physical game acceptance. Follow [the implementation strategy](implementation-strategy.md). Product requirements and feasibility gates are unchanged; final acceptance passed on October 11, 2026.
 
 ## Goal
 

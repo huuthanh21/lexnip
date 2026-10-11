@@ -1,6 +1,6 @@
 # Lexnip v1 tickets
 
-Approved and published on October 11, 2026. Execution ownership was revised with the user's authorization on the same date: attend 01–03, implement 04–07 autonomously, and consolidate final human acceptance in 08. Tickets 01–03 are `Status: resolved` with working prototypes on `integration/initial-design` and actual feasibility acceptance. Ticket 02's ten game activations took 230.7–298.4 ms for capture plus OCR, averaging 247.0 ms. Ticket 03 verified official consent, completed structured inference, real rotating-token renewal, independent-process reuse and user acceptance of richer content/model quality and delay. Tickets 04–07 are resolved on their agent acceptance criteria. Ticket 08 is ready-for-human after integrated review/fixes, cross-feature checks and verified build preparation; final human acceptance remains pending. The overall spec remains incomplete.
+Approved and published on October 11, 2026. Execution ownership was revised with the user's authorization on the same date: attend 01–03, implement 04–07 autonomously, and consolidate final human acceptance in 08. All eight tickets are resolved on `integration/initial-design`. Feasibility passed with working code, 04–07 passed their agent criteria, and the user gave final acceptance of build `b2b703b8cf6f`: "It works fine. I'll give it a pass". The v1 spec is complete. Recorded measurements, missed latency targets and scope limits remain unchanged.
 
 Follow the [step-by-step execution strategy and implement-spec prompt](implementation-strategy.md). Agents implement prototypes, workflows, instrumentation, and automated checks. Actual feasibility checks in 01–03 require the user. Tickets 04–07 close on agent acceptance criteria; 08 contains agent preparation and the complete final human game pass.
 
@@ -13,15 +13,15 @@ Follow the [step-by-step execution strategy and implement-spec prompt](implement
 | [05: Deliver selection mode using the last OCR snapshot](issues/05-selection-mode.md) | 04 | None; game acceptance in 08 |
 | [06: Deliver on-demand Vietnamese sentence translation](issues/06-sentence-translation.md) | 04 | None routinely; game acceptance in 08 |
 | [07: Configure the shortcut and manage the ChatGPT connection](issues/07-settings-connection.md) | 04 | None routinely; physical rebinding/reconnection in 08 |
-| [08: Ship and verify the Disco Elysium v1 build](issues/08-ship-verify-v1.md) | 05, 06, 07 | Agent-prepared build/checklist, then final installation/game acceptance |
+| [08: Ship and verify the Disco Elysium v1 build](issues/08-ship-verify-v1.md) | 05, 06, 07 | User gave final pass; resolved |
 
 ## Frontier
 
-01–07 are resolved and integrated. Ticket 03 passed official consent/account access, completed structured inference, actual token renewal and secure independent-process reuse. The model split remains GPT-6-Luna / none for richer definitions and GPT-6.1-Sol / low for clicked translation; the user accepted content and latency variability. Definitions include usage labels, synonyms, IPA and CEFR level alone. Ticket 08 is the open frontier, ready-for-human: build `b2b703b8cf6f`, 76 integrated checks, 68 isolated connection checks, native Settings lifecycle and full real direct/selection smoke passed. All review findings were fixed and re-reviewed. The [recorded build and final checklist](final-acceptance.md) cover the remaining actual-game pass, display/input/rebinding, game latency/recognition, failure behavior and actual sign-out/reconnection last.
+No open tickets remain. All 01–08 are resolved and integrated. Build `b2b703b8cf6f` passed 76 integrated checks, 68 isolated connection checks, native Settings lifecycle, real direct/selection inference and independent review/fix verification. The user accepted the final handoff on October 11, 2026. The [build and acceptance record](final-acceptance.md) retains the reproducible checklist and original measurements. The model split remains GPT-6-Luna / none for definitions and GPT-6.1-Sol / low for clicked translation.
 
 04 starts after all three feasibility gates are verified and resolved. 05, 06, and 07 then become available; 08 requires all three of those workflows.
 
-The scoped implement-spec run resolves 04–07 and completes agent preparation for 08. It stops with 08 ready-for-human and unresolved. The entire spec is complete only after 08's final acceptance passes.
+The scoped implement-spec run resolved 04–07 and prepared 08 for human acceptance. The subsequent user pass resolved 08 and completed the spec.
 
 ## Human handoff
 

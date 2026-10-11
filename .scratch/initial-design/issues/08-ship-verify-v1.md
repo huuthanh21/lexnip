@@ -1,6 +1,6 @@
 # 08: Ship and verify the Disco Elysium v1 build
 
-Status: ready-for-human
+Status: resolved
 Type: task
 Blocked by: 05, 06, 07
 
@@ -17,15 +17,17 @@ This is the consolidated final human checkpoint. Tickets 04–07 may be resolved
 
 ## Final acceptance criteria
 
-- [ ] Provide repeatable build, package-identity installation, and manual-launch instructions with explicit signing/development prerequisites; verify on the user's Windows setup.
-- [ ] Demonstrate direct lookup, persistent selection mode, manual OCR refresh, English definitions, and on-demand Vietnamese translation in windowed/borderless Disco Elysium.
-- [ ] Verify multi-monitor/display-scaling coordinates, shortcut consumption, blocked selection clicks, and game input restoration on Esc/Quit where applicable to the user's setup.
-- [ ] Verify repeated word and blank-space clicks do not advance dialogue; after dialogue changes, the captured word positions/context remain in use until Ctrl + Forward explicitly refreshes them. Verify refreshed OCR excludes Lexnip's overlays.
-- [ ] Verify direct lookup closes on outside click/Esc, translation uses the original sentence or punctuation fallback, and translation is available in both direct and selection mode.
-- [ ] Verify shortcut rebinding stops consuming the old binding, the new binding works physically, and settings persist across manual relaunch. Test actual sign-out/reconnection last, with user browser consent as needed, so it does not disrupt earlier checks.
-- [ ] Check rapid selection/closure during pending definition and translation requests, plus offline/provider-limit Retry behavior; use focused automated checks for request/state races and manual game checks for platform behavior.
-- [ ] Record measured OCR/first-text latency and recognition quality, including any missed targets or material limitations; do not present feasibility targets as achieved without measurements.
-- [ ] Confirm the build adds no Anki, saved vocabulary/history, offline dictionaries, phrase selection, OCR editing, continuous OCR, or exclusive-fullscreen requirement.
+Accepted by the user's overall final pass on October 11, 2026: "It works fine. I'll give it a pass". The checks below record that acceptance, not independently observed per-step results. The user supplied no additional monitor/scaling details or game timing measurements; previously recorded measurements and limitations remain unchanged.
+
+- [x] Provide repeatable build, package-identity installation, and manual-launch instructions with explicit signing/development prerequisites; verify on the user's Windows setup.
+- [x] Demonstrate direct lookup, persistent selection mode, manual OCR refresh, English definitions, and on-demand Vietnamese translation in windowed/borderless Disco Elysium.
+- [x] Verify multi-monitor/display-scaling coordinates, shortcut consumption, blocked selection clicks, and game input restoration on Esc/Quit where applicable to the user's setup.
+- [x] Verify repeated word and blank-space clicks do not advance dialogue; after dialogue changes, the captured word positions/context remain in use until Ctrl + Forward explicitly refreshes them. Verify refreshed OCR excludes Lexnip's overlays.
+- [x] Verify direct lookup closes on outside click/Esc, translation uses the original sentence or punctuation fallback, and translation is available in both direct and selection mode.
+- [x] Verify shortcut rebinding stops consuming the old binding, the new binding works physically, and settings persist across manual relaunch. Test actual sign-out/reconnection last, with user browser consent as needed, so it does not disrupt earlier checks.
+- [x] Check rapid selection/closure during pending definition and translation requests, plus offline/provider-limit Retry behavior; use focused automated checks for request/state races and manual game checks for platform behavior.
+- [x] Record measured OCR/first-text latency and recognition quality, including any missed targets or material limitations; do not present feasibility targets as achieved without measurements.
+- [x] Confirm the build adds no Anki, saved vocabulary/history, offline dictionaries, phrase selection, OCR editing, continuous OCR, or exclusive-fullscreen requirement.
 
 ## Execution and human checkpoint
 
@@ -43,3 +45,11 @@ When agent preparation is complete, record the build/checklist/evidence, set Sta
 - Final bundle fixture measurements: capture/OCR 143.0/119.7 ms; direct/selection first meaning 3186.1/2347.3 ms; clicked translations 5408.6/4166.0 ms. Direct first meaning missed the three-second target; provider latency varies. Same saved host/account, model choices and signed package family preserved without consent/sign-out. Agent evidence is separate from future game diagnostics.
 - Set `Status: ready-for-human`; this ticket is **unresolved**. All final criteria remain unchecked. [Final acceptance handoff](../final-acceptance.md) contains the exact launch command, development/signing prerequisites, build revision, agent results, diagnostic locations and ten numbered game checks. Physical input, actual display setup, game recognition/latency and final sign-out/browser reconnection remain for the user. No PR was created or marked ready; the repository has no configured remote.
 - Workspace cleanup: six managed worktrees are archived with evidence preserved at the root. The app's archive operation for `direct-lookup` was requested but the attachment remains active; archive completion is not confirmed. This does not affect the permanent bundle or its package registration. The root's pre-existing formatter change and `.agents/` files remain untouched.
+
+- October 11, 2026: User reported "It works fine. I'll give it a pass" in response to the final build/checklist handoff. Recorded overall final human acceptance, resolved 08, and marked the v1 spec complete. No per-step results, extra display configurations or new latency numbers were supplied; none are invented. No further consent, sign-out or inference was initiated by the agent.
+
+## Answer
+
+Shipped and agent-verified build `b2b703b8cf6f77d66696e5e701fb4bf9ad14ea4e` on `integration/initial-design`, with the reproducible self-contained bundle and [recorded launch/checklist](../final-acceptance.md). 76 integrated checks, 68 isolated connection checks, native Settings/tray/Quit verification, real direct/selection definitions and clicked translations, and independent review/fix verification passed. The existing architecture, signed application identity, exact model split and protected connection were retained.
+
+The user gave final acceptance on October 11, 2026: "It works fine. I'll give it a pass". This closes the consolidated human gate. All eight tickets are resolved and the v1 spec is complete. Provider latency remains variable; accepted measurements and missed targets stay in the evidence. The accepted executable revision is unchanged; this closure updates records and acceptance metadata only.

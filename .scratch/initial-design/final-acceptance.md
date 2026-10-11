@@ -1,6 +1,8 @@
 # Lexnip v1 final acceptance
 
-Status: ready-for-human. Ticket 08 and the overall spec remain unresolved; no final human criteria have been marked passed.
+Status: accepted. The user gave the final pass on October 11, 2026: "It works fine. I'll give it a pass". Ticket 08 is resolved and the overall v1 spec is complete.
+
+This records overall user acceptance of the handed-off build. Separate results for each numbered step, additional display configurations and new game timing measurements were not supplied; the agent does not claim to have observed them. The checklist below remains the reproducible verification procedure.
 
 This checklist consolidates physical acceptance for tickets 04–07. Agent verification does not check these boxes. Run actual sign-out/reconnection last to preserve the working connection during earlier checks.
 
@@ -18,7 +20,7 @@ The launcher registers the signed sparse identity and starts Lexnip in the tray;
 
 English Windows OCR, the existing `Lexnip.Prototype` 0.2.0.0 identity, and the dedicated development certificate are verified on this Windows account. Its public certificate is already trusted in LocalMachine/TrustedPeople and is valid until October 11, 2027. The bundle reused the existing protected ChatGPT connection without consent. No further installation or consent action is currently needed. On another Windows setup, English OCR must be installed and the bundle's development certificate trusted; the explicit `Launch.ps1 -TrustCertificate` setup command requires an elevated PowerShell window. An account connection must be established through official consent there; the working grant is not distributed with the build.
 
-To reproduce the build, use a clean checkout of the recorded revision, the local .NET 10.0.401 SDK at `%LOCALAPPDATA%\Lexnip\tooling\dotnet`, restored Windows SDK BuildTools 10.0.26100.4654, and this account's existing nonexportable development signing key, then run `scripts/package.ps1 -OutputDirectory <absolute-bundle-path>`. `scripts/overlay.ps1 -AgentChecks` establishes the recorded local tooling if absent. The signed bundle contains only the public certificate. `build-info.json` records the revision, identity, models and pending human acceptance.
+To reproduce the build, use a clean checkout of the recorded revision, the local .NET 10.0.401 SDK at `%LOCALAPPDATA%\Lexnip\tooling\dotnet`, restored Windows SDK BuildTools 10.0.26100.4654, and this account's existing nonexportable development signing key, then run `scripts/package.ps1 -OutputDirectory <absolute-bundle-path>`. `scripts/overlay.ps1 -AgentChecks` establishes the recorded local tooling if absent. The signed bundle contains only the public certificate. `build-info.json` records the revision, identity, models and the user's final acceptance. Rebuilt bundles start with acceptance pending until separately accepted.
 
 ## Verified agent results
 
@@ -35,7 +37,7 @@ To reproduce the build, use a clean checkout of the recorded revision, the local
 | Activation/selection to first meaning | 3186.1 ms | 2347.3 ms |
 | Clicked Vietnamese translation | 5408.6 ms | 4166.0 ms |
 
-Both OCR measurements met the one-second target; direct first meaning missed the three-second target. A prior integrated run measured 6043.3 ms direct first meaning, so provider delay remains variable as previously accepted. Direct completed definition presentation in the final bundle took 4810.8 ms. These are agent fixture measurements; actual game recognition and latency remain pending.
+Both OCR measurements met the one-second target; direct first meaning missed the three-second target. A prior integrated run measured 6043.3 ms direct first meaning, so provider delay remains variable as previously accepted. Direct completed definition presentation in the final bundle took 4810.8 ms. These are agent fixture measurements; the user accepted the working app without supplying additional game measurements.
 
 Reports are in the bundle's `app` folder: `agent-checks.txt`, `integrated-smoke.txt`, `settings-smoke.txt`, and `agent-preparation.log`. Root `.artifacts/evidence/` preserves connection and prior feature/review reports. The old review smoke's `completedMs=19853.7` meant the whole four-request workflow, not direct completion; the final bundle reports separate direct timing correctly. Agent diagnostic history was moved to `agent-preparation.log` before handoff. Your manual run creates a fresh `app\lexnip-diagnostics.log` containing timing/counts/model and safe error categories, without captures, source text, answers or credentials. Use timestamps from your game session when reporting latency.
 
