@@ -69,7 +69,8 @@ internal static partial class AgentChecks
         slowCapture.Result.SetResult(snapshot); await recognizing;
         Check(!closedCapture.State.IsOpen && unused.Samples.Count == 0, "late capture after dismissal cannot start inference or reopen UI");
         await RunSettingsChecksAsync();
-        File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "agent-checks.txt"), $"PASS {count} direct lookup assertions\n" + string.Join("\n", assertions) + "\n");
+        await RunSelectionChecksAsync();
+        File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "agent-checks.txt"), $"PASS {count} lookup/input assertions\n" + string.Join("\n", assertions) + "\n");
         return 0;
     }
     sealed class SlowCapture : IMonitorCapture
@@ -117,4 +118,5 @@ internal static partial class AgentChecks
         }
     }
 }
+
 
