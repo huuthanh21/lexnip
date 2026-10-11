@@ -44,7 +44,19 @@ New-Item -ItemType Directory -Force -Path $stagingDir | Out-Null
 $stagedMsix = Join-Path $stagingDir 'Lexnip.Prototype.msix'
 Copy-Item -LiteralPath $msix -Destination $stagedMsix
 if ($existing) {
-    Add-AppxPackage -Register (Join-Path $existing.InstallLocation 'AppxManifest.xml') -ExternalLocation $ExternalLocation -DisableDevelopmentMode
+    # Windows refuses changing a sparse package's ExternalLocation in-place
+    # (0x80073D0B). Reinstall the same signed family/application identity. This
+    # changes registration only: build files and Lexnip's DPAPI store remain.
+    if (-not (Test-Path -LiteralPath $registrationPath)) { throw 'Cannot relocate existing identity without its recorded rollback location.' }
+    $previousLocation = (Get-Content -LiteralPath $registrationPath -Raw).Trim()
+    if (-not (Test-Path -LiteralPath $previousLocation)) { throw 'Previous identity location is unavailable; refusing relocation without rollback.' }
+    Remove-AppxPackage -Package $existing.PackageFullName
+    try { Add-AppxPackage -Path $stagedMsix -ExternalLocation $ExternalLocation }
+    catch {
+        $relocationFailure = $_
+        Add-AppxPackage -Path $stagedMsix -ExternalLocation $previousLocation
+        throw $relocationFailure
+    }
 } else { Add-AppxPackage -Path $stagedMsix -ExternalLocation $ExternalLocation }
 Set-Content -LiteralPath $registrationPath -Value $ExternalLocation
 Write-Host 'Registered the Lexnip development identity for the current user.'

@@ -1,0 +1,118 @@
+using Lexnip.Connection;
+using Lexnip.OverlayPrototype;
+using static Lexnip.OverlayPrototype.Native;
+
+namespace Lexnip.App;
+
+internal static class AgentChecks
+{
+    static int count;
+    static readonly List<string> assertions = [];
+    static void Check(bool value, string message)
+    { if (!value) throw new InvalidOperationException(message); count++; assertions.Add("PASS " + message); }
+    internal static async Task<int> RunAsync()
+    {
+        var line = new CapturedLine([
+            new("A", new(10, 10, 30, 35)), new("weary", new(35, 10, 100, 35)),
+            new("detective", new(105, 10, 220, 35)), new("waited.", new(225, 10, 310, 35))]);
+        var distant = new CapturedLine([new("Unrelated.", new(10, 700, 200, 730))]);
+        var snapshot = new OcrSnapshot([line, distant], 1920, 1080, 15, 200, 215);
+        var capture = new TestCapture(snapshot);
+        var provider = new TestProvider();
+        using var controller = new LookupController(capture, provider);
+        var activation = controller.ActivateAsync(new(150, 20));
+        Check(controller.State.IsOpen && controller.State.IsLoading, "activation presents loading immediately");
+        await activation;
+        Check(capture.Count == 1, "one monitor capture/OCR per activation");
+        Check(controller.State.Mode == LookupMode.Direct && controller.State.Context?.Word == "detective", "cursor-over-word routes directly");
+        Check(provider.Samples.Single() == new LookupSample("detective", "A weary detective waited.", "A weary detective waited."), "request contains selected word and nearby block only");
+        Check(controller.State.Definition?.PartOfSpeech == "noun" && controller.State.Context?.Sentence == "A weary detective waited.", "validated fields and captured sentence reach overlay");
+        await controller.ActivateAsync(new(900, 500));
+        Check(controller.State.Mode == LookupMode.Selection && controller.State.Context is null && provider.Samples.Count == 1, "away-from-text activation retains snapshot without sending monitor text to provider");
+        var delayed = new DelayedProvider();
+        using var cancellable = new LookupController(new TestCapture(snapshot), delayed);
+        var old = cancellable.ActivateAsync(new(150, 20));
+        await delayed.Started.Task;
+        delayed.Publish("{\"definition\":\"Provisional meaning\",\"word\":\"detective\",\"partOfSpeech\":\"noun\"");
+        Check(cancellable.State.Meaning == "Provisional meaning" && cancellable.State.Definition is null && cancellable.State.IsLoading, "meaning streams first and remaining fields wait for completed validation");
+        cancellable.Dismiss();
+        Check(delayed.Cancellation.IsCancellationRequested, "dismiss cancels the provider request");
+        delayed.Finish("detective"); await old;
+        Check(!cancellable.State.IsOpen && cancellable.State.Definition is null, "late uncancellable result cannot reopen a dismissed overlay");
+        var first = new DelayedProvider();
+        var switchProvider = new SwitchProvider(first);
+        using var replacing = new LookupController(new TestCapture(snapshot), switchProvider);
+        var previous = replacing.ActivateAsync(new(150, 20)); await first.Started.Task;
+        await replacing.ActivateAsync(new(65, 20));
+        first.Finish("detective"); await previous;
+        Check(replacing.State.Context?.Word == "weary" && replacing.State.Definition?.Word == "weary" && replacing.State.Meaning != "Late result", "replaced request ignores both late stream chunks and completion");
+        var failureProvider = new FailureProvider();
+        var failureCapture = new TestCapture(snapshot);
+        using var failing = new LookupController(failureCapture, failureProvider);
+        await failing.ActivateAsync(new(150, 20));
+        Check(failing.State.IsOpen && failing.State.Error == "Provider usage limit reached. Retry later." && !failing.State.IsLoading, "provider failure remains open with useful Retry guidance");
+        await failing.RetryAsync();
+        Check(failing.State.Definition is not null && failing.State.Error is null && failureCapture.Count == 1, "Retry repeats same context request without recapturing or local quota");
+        var route = new AppInputRouter { Bounds = new(0, 0, 1920, 1080) };
+        var p = new Point(100, 100);
+        Check(!route.Mouse(0x20B, 2, false, false, false, false, p).Consume && !route.Mouse(0x20C, 2, false, false, false, false, p).Consume, "ordinary Forward press/release pass through");
+        Check(route.Mouse(0x20B, 2, true, false, false, false, p).Activate, "default shortcut consumes and activates");
+        route.Shortcut = new(1);
+        Check(route.Mouse(0x20C, 2, false, false, false, false, p) is { Consume: true, Click: false }, "activation release stays consumed after rebinding without UI click");
+        route.Mouse(0x204, 0, false, false, false, false, p);
+        Check(!route.Mouse(0x205, 0, false, false, false, false, p).Click, "right click cannot trigger definition UI action");
+        route.Mouse(0x201, 0, false, false, false, false, p);
+        Check(route.Escape(true, false) && route.Mouse(0x202, 0, false, false, false, false, p).Consume && route.Escape(false, true), "Esc closes while matched mouse/keyboard releases stay consumed");
+        var slowCapture = new SlowCapture(); var unused = new TestProvider();
+        using var closedCapture = new LookupController(slowCapture, unused);
+        var recognizing = closedCapture.ActivateAsync(p); closedCapture.Dismiss();
+        slowCapture.Result.SetResult(snapshot); await recognizing;
+        Check(!closedCapture.State.IsOpen && unused.Samples.Count == 0, "late capture after dismissal cannot start inference or reopen UI");
+        File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "agent-checks.txt"), $"PASS {count} direct lookup assertions\n" + string.Join("\n", assertions) + "\n");
+        return 0;
+    }
+    sealed class SlowCapture : IMonitorCapture
+    {
+        internal TaskCompletionSource<OcrSnapshot> Result = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public Task<OcrSnapshot> CaptureAsync(Point point, CancellationToken ct) => Result.Task;
+    }
+    sealed class SwitchProvider(DelayedProvider first) : IDefinitionProvider
+    {
+        readonly TestProvider next = new(); int calls;
+        public Task<InferenceResult> DefineAsync(LookupSample sample, Action<string> delta, CancellationToken ct) =>
+            ++calls == 1 ? first.DefineAsync(sample, delta, ct) : next.DefineAsync(sample, delta, ct);
+    }
+    sealed class FailureProvider : IDefinitionProvider
+    {
+        int calls; readonly TestProvider next = new();
+        public Task<InferenceResult> DefineAsync(LookupSample sample, Action<string> delta, CancellationToken ct) =>
+            ++calls == 1 ? Task.FromException<InferenceResult>(new ConnectionFailure("usage", "rate_limit", "Provider usage limit reached. Retry later.")) : next.DefineAsync(sample, delta, ct);
+    }
+    sealed class DelayedProvider : IDefinitionProvider
+    {
+        internal TaskCompletionSource Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        readonly TaskCompletionSource<InferenceResult> result = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Action<string>? delta;
+        internal CancellationToken Cancellation;
+        public Task<InferenceResult> DefineAsync(LookupSample sample, Action<string> callback, CancellationToken ct)
+        { delta = callback; Cancellation = ct; Started.TrySetResult(); return result.Task; }
+        internal void Publish(string chunk) => delta!(chunk);
+        internal void Finish(string word)
+        { delta!("{\"definition\":\"Late result\""); result.SetResult(new("", 20, 30, null, Definition: new(word, "noun", "Late result", [], [], null, null))); }
+    }
+    sealed class TestCapture(OcrSnapshot snapshot) : IMonitorCapture
+    {
+        internal int Count;
+        public async Task<OcrSnapshot> CaptureAsync(Point point, CancellationToken ct)
+        { Count++; await Task.Yield(); return snapshot; }
+    }
+    sealed class TestProvider : IDefinitionProvider
+    {
+        internal List<LookupSample> Samples = [];
+        public Task<InferenceResult> DefineAsync(LookupSample sample, Action<string> delta, CancellationToken ct)
+        {
+            Samples.Add(sample); delta("{\"definition\":\"A person who investigates crimes.\"");
+            return Task.FromResult(new InferenceResult("", 10, 15, null, Definition: new WordDefinition(sample.Word, "noun", "A person who investigates crimes.", [], ["investigator"], null, "B2")));
+        }
+    }
+}

@@ -1,0 +1,134 @@
+using System.Diagnostics;
+using Lexnip.Connection;
+using Lexnip.OverlayPrototype;
+using static Lexnip.OverlayPrototype.Native;
+
+namespace Lexnip.App;
+
+internal interface IMonitorCapture
+{ Task<OcrSnapshot> CaptureAsync(Point cursor, CancellationToken ct); }
+internal interface IDefinitionProvider
+{ Task<InferenceResult> DefineAsync(LookupSample sample, Action<string> delta, CancellationToken ct); }
+internal enum LookupMode { Closed, Direct, Selection }
+internal sealed partial record LookupState(long Generation, LookupMode Mode, bool IsLoading = false,
+    OcrSnapshot? Snapshot = null, LookupContext? Context = null, string Meaning = "",
+    WordDefinition? Definition = null, string? Error = null, double? FirstMeaningMs = null)
+{
+    internal bool IsOpen => Mode != LookupMode.Closed;
+}
+
+// One request lifetime owns the capture, definition and (in ticket 06) translation.
+// Consumers receive immutable state. Replaced/closed lifetimes can never publish again.
+internal sealed partial class LookupController(IMonitorCapture capture, IDefinitionProvider provider) : IDisposable
+{
+    readonly object sync = new();
+    CancellationTokenSource? lifetime;
+    long generation;
+    Point lastCursor;
+    Stopwatch clock = new();
+    LookupState state = new(0, LookupMode.Closed);
+    internal LookupState State { get { lock (sync) return state; } }
+    internal event Action<LookupState>? Changed;
+    internal Task ActivateAsync(Point cursor)
+    {
+        lock (sync)
+        {
+            Cancel(); lastCursor = cursor; clock = Stopwatch.StartNew();
+            lifetime = new();
+            Publish(new(++generation, LookupMode.Direct, IsLoading: true));
+            return CaptureAsync(generation, cursor, lifetime.Token);
+        }
+    }
+    async Task CaptureAsync(long request, Point cursor, CancellationToken ct)
+    {
+        try
+        {
+            var snapshot = await capture.CaptureAsync(cursor, ct);
+            var target = snapshot.Words.FirstOrDefault(w => w.Bounds.Contains(cursor) &&
+                System.Text.RegularExpressions.Regex.IsMatch(OcrSnapshot.CleanWord(w.Text), @"^[A-Za-z]+(?:['’-][A-Za-z]+)*$"));
+            lock (sync)
+            {
+                if (!Current(request)) return;
+                if (target is null) { Publish(state with { Mode = LookupMode.Selection, IsLoading = false, Snapshot = snapshot }); return; }
+                Publish(state with { Snapshot = snapshot, Context = snapshot.Context(target) });
+            }
+            await DefineAsync(request, ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (Exception error) { Failure(request, error); }
+    }
+    async Task DefineAsync(long request, CancellationToken ct)
+    {
+        LookupContext context;
+        lock (sync) { if (!Current(request)) return; context = state.Context!; }
+        var stream = new DefinitionStream();
+        try
+        {
+            var result = await provider.DefineAsync(new(context.Word, context.Sentence, context.Block), chunk =>
+            {
+                lock (sync)
+                {
+                    if (!Current(request)) return;
+                    var meaning = stream.Append(chunk);
+                    if (meaning.Length == 0 || meaning == state.Meaning) return;
+                    Publish(state with { Meaning = meaning, FirstMeaningMs = state.FirstMeaningMs ?? clock.Elapsed.TotalMilliseconds });
+                }
+            }, ct);
+            lock (sync)
+            {
+                if (!Current(request)) return;
+                if (result.Definition is null) throw new ConnectionFailure("inference", "invalid_definition_format", "The definition could not be validated. Retry.");
+                Publish(state with { IsLoading = false, Definition = result.Definition, Meaning = result.Definition.Definition,
+                    FirstMeaningMs = state.FirstMeaningMs ?? clock.Elapsed.TotalMilliseconds });
+                AppEvidence.Write("definition-complete", $"generation={request}; firstMeaningMs={state.FirstMeaningMs:F1}; completeMs={clock.Elapsed.TotalMilliseconds:F1}; model={result.Model}; targetMet={state.FirstMeaningMs <= 3000}");
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (Exception error) { Failure(request, error); }
+    }
+    internal Task RetryAsync()
+    {
+        lock (sync)
+        {
+            if (!state.IsOpen) return Task.CompletedTask;
+            if (state.Context is null) return ActivateAsync(lastCursor);
+            Cancel(); lifetime = new(); clock = Stopwatch.StartNew();
+            Publish(state with { Generation = ++generation, IsLoading = true, Error = null, Meaning = "", Definition = null, FirstMeaningMs = null });
+            return DefineAsync(generation, lifetime.Token);
+        }
+    }
+    void Failure(long request, Exception error)
+    {
+        lock (sync)
+        {
+            if (!Current(request)) return;
+            var guidance = error switch
+            {
+                ConnectionFailure failure => failure.Message,
+                HttpRequestException => "Could not reach ChatGPT. Check your connection and Retry.",
+                OperationCanceledException => "The request timed out. Retry.",
+                _ => "Lookup could not complete. Retry or activate again."
+            };
+            Publish(state with { IsLoading = false, Meaning = "", Definition = null, Error = guidance });
+            AppEvidence.Write("lookup-failure", $"generation={request}; kind={(error is ConnectionFailure f ? f.Category + "/" + f.Code : error.GetType().Name)}");
+        }
+    }
+    bool Current(long request) => state.IsOpen && request == generation;
+    void Publish(LookupState value) { state = value; Changed?.Invoke(value); }
+    void Cancel() { lifetime?.Cancel(); lifetime?.Dispose(); lifetime = null; }
+    internal void Dismiss()
+    { lock (sync) { Cancel(); Publish(new(++generation, LookupMode.Closed)); } }
+    public void Dispose() => Dismiss();
+}
+
+internal sealed class ChatGptDefinitionProvider(ChatGptConnection connection) : IDefinitionProvider
+{
+    public Task<InferenceResult> DefineAsync(LookupSample sample, Action<string> delta, CancellationToken ct) =>
+        connection.DefineAsync(sample, delta, ct, model: "gpt-6-luna", reasoningEffort: "none");
+}
+internal static class AppEvidence
+{
+    internal static string Path => System.IO.Path.Combine(AppContext.BaseDirectory, "lexnip-diagnostics.log");
+    internal static void Write(string kind, string detail)
+    { lock (typeof(AppEvidence)) File.AppendAllText(Path, $"{DateTimeOffset.Now:O} {kind}: {detail}\n"); }
+}

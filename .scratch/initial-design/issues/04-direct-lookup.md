@@ -1,6 +1,6 @@
 # 04: Deliver direct lookup from game text to English definition
 
-Status: ready-for-agent
+Status: claimed
 Type: task
 Blocked by: 01, 02, 03
 
@@ -28,3 +28,4 @@ Resolve when the agent acceptance criteria pass, recording runnable instructions
 - October 11, 2026: User approved the eight-ticket breakdown. Published to the local tracker with the approved blocking edges. Human checkpoints clarify execution responsibilities without changing ticket scope or dependencies.
 
 - October 11, 2026: User authorized an attended 01–03 phase followed by autonomous implementation. Physical direct-lookup acceptance moves to ticket 08; product behavior and blockers remain unchanged. See [execution strategy](../implementation-strategy.md).
+
