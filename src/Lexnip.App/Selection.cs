@@ -21,6 +21,20 @@ internal sealed partial class LookupController
 }
 internal sealed partial class DefinitionOverlay
 {
+    OcrSnapshot? selectionSnapshot;
+    SelectionBackdrop? selectionBackdrop;
+    Rect selectionMonitor;
+    double selectionScale;
+    CapturedWord? HoveredWord(Point local)
+    {
+        if (ViewState.Mode != LookupMode.Selection || Panel.Contains(local)) return null;
+        var screen = new Point(local.X + Monitor.Left, local.Y + Monitor.Top);
+        return ViewState.Snapshot?.Words.FirstOrDefault(w => w.Bounds.Contains(screen) && LookupController.IsLookupTarget(w.Text));
+    }
+    void ResetSelectionBackdrop()
+    {
+        selectionSnapshot = null; selectionBackdrop = null;
+    }
     partial void SelectionClick(Point screen, ref bool handled)
     {
         if (ViewState.Mode != LookupMode.Selection) return;
@@ -43,13 +57,24 @@ internal sealed partial class DefinitionOverlay
     partial void PaintSelection(nint dc)
     {
         if (ViewState.Mode != LookupMode.Selection || ViewState.Snapshot is null) return;
-        foreach (var word in ViewState.Snapshot.Words)
+        if (!ReferenceEquals(selectionSnapshot, ViewState.Snapshot) || !selectionMonitor.Equals(Monitor) || selectionScale != Scale)
         {
-            if (!LookupController.IsLookupTarget(word.Text)) continue;
-            var bounds = word.Bounds;
-            var underline = new Rect(bounds.Left - Monitor.Left, bounds.Bottom - Monitor.Top,
-                bounds.Right - Monitor.Left, bounds.Bottom - Monitor.Top + Math.Max(2, (int)(2 * Scale)));
-            Fill(dc, underline, palette.Accent);
+            selectionSnapshot = ViewState.Snapshot; selectionMonitor = Monitor; selectionScale = Scale;
+            selectionBackdrop = new(ViewState.Snapshot, Monitor, Scale);
         }
+        selectionBackdrop!.Draw(dc);
+        if (HoveredWord(hover) is { } hoveredWord)
+        {
+            var b = hoveredWord.Bounds;
+            selectionBackdrop.Highlight(dc, new(b.Left - Monitor.Left, b.Top - Monitor.Top, b.Right - Monitor.Left, b.Bottom - Monitor.Top));
+        }
+        // Synthetic previews/checks have no screenshot; draw their OCR words in place.
+        if (ViewState.Snapshot.Desktop is null)
+            foreach (var word in ViewState.Snapshot.Words)
+            {
+                var b = word.Bounds;
+                textRenderer.Draw(dc, new(b.Left - Monitor.Left, b.Top - Monitor.Top, b.Right - Monitor.Left, b.Bottom - Monitor.Top),
+                    word.Text, Math.Max(1, b.Height * .8f), 400, palette.Text, 0x20);
+            }
     }
 }

@@ -33,24 +33,47 @@ internal sealed class MonitorOcr
         return (Math.Max(1, (int)Math.Floor(monitor.Width * ratio)), Math.Max(1, (int)Math.Floor(monitor.Height * ratio)));
     }
     internal static SoftwareBitmap Capture(Rect monitor, int maximum)
+        => Capture(monitor, maximum, out _);
+    internal static SoftwareBitmap Capture(Rect monitor, int maximum, out CapturedDesktop captured)
     {
         var size = ImageSize(monitor, maximum);
         var desktop = GetDC(0); Require(desktop != 0, "desktop DC");
-        nint dc = 0, bitmap = 0, old = 0;
+        nint dc = 0, bitmap = 0, old = 0, scaledDc = 0, scaledBitmap = 0, scaledOld = 0;
         try
         {
             dc = CreateCompatibleDC(desktop); Require(dc != 0, "capture DC");
-            var info = new BitmapInfo { Size = 40, Width = size.Width, Height = -size.Height, Planes = 1, BitCount = 32 };
+            var info = new BitmapInfo { Size = 40, Width = monitor.Width, Height = -monitor.Height, Planes = 1, BitCount = 32 };
             bitmap = CreateDIBSection(desktop, ref info, 0, out var bits, 0, 0); Require(bitmap != 0, "capture DIB");
             old = SelectObject(dc, bitmap);
-            SetStretchBltMode(dc, 4); // HALFTONE when a monitor exceeds the OCR image limit.
-            Require(StretchBlt(dc, 0, 0, size.Width, size.Height, desktop, monitor.Left, monitor.Top, monitor.Width, monitor.Height, 0x40CC0020), "monitor StretchBlt");
+            Require(StretchBlt(dc, 0, 0, monitor.Width, monitor.Height, desktop, monitor.Left, monitor.Top, monitor.Width, monitor.Height, 0x40CC0020), "monitor StretchBlt");
             Require(GdiFlush(), "capture GDI flush before CPU readback");
+            var original = new byte[checked(monitor.Width * monitor.Height * 4)];
+            Marshal.Copy(bits, original, 0, original.Length);
+            captured = new(original, monitor.Width, monitor.Height);
+            if (size.Width == monitor.Width && size.Height == monitor.Height)
+                return SoftwareBitmap.CreateCopyFromBuffer(original.AsBuffer(), BitmapPixelFormat.Bgra8, size.Width, size.Height, BitmapAlphaMode.Ignore);
+            // Keep the selection backdrop at native resolution even when OCR must downsample.
+            scaledDc = CreateCompatibleDC(desktop); Require(scaledDc != 0, "scaled capture DC");
+            info.Width = size.Width; info.Height = -size.Height;
+            scaledBitmap = CreateDIBSection(desktop, ref info, 0, out var scaledBits, 0, 0); Require(scaledBitmap != 0, "scaled capture DIB");
+            scaledOld = SelectObject(scaledDc, scaledBitmap);
+            SetStretchBltMode(scaledDc, 4);
+            Require(StretchBlt(scaledDc, 0, 0, size.Width, size.Height, dc, 0, 0, monitor.Width, monitor.Height, 0x00CC0020), "OCR downsample");
+            Require(GdiFlush(), "scaled capture flush");
             var bytes = new byte[checked(size.Width * size.Height * 4)];
-            Marshal.Copy(bits, bytes, 0, bytes.Length);
+            Marshal.Copy(scaledBits, bytes, 0, bytes.Length);
             return SoftwareBitmap.CreateCopyFromBuffer(bytes.AsBuffer(), BitmapPixelFormat.Bgra8, size.Width, size.Height, BitmapAlphaMode.Ignore);
         }
-        finally { if (old != 0) SelectObject(dc, old); if (bitmap != 0) DeleteObject(bitmap); if (dc != 0) DeleteDC(dc); ReleaseDC(0, desktop); }
+        finally
+        {
+            if (scaledOld != 0) SelectObject(scaledDc, scaledOld);
+            if (scaledBitmap != 0) DeleteObject(scaledBitmap);
+            if (scaledDc != 0) DeleteDC(scaledDc);
+            if (old != 0) SelectObject(dc, old);
+            if (bitmap != 0) DeleteObject(bitmap);
+            if (dc != 0) DeleteDC(dc);
+            ReleaseDC(0, desktop);
+        }
     }
     internal async Task<OcrSnapshot> RecognizeAsync(SoftwareBitmap bitmap, Rect monitor, double captureMs, Stopwatch total)
     {

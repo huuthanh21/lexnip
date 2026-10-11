@@ -16,7 +16,9 @@ internal static partial class AgentChecks
             await WaitFor(() => LiveFixture.ScreenPixel(new(monitor.Left + 20, monitor.Top + 300)) == 0x00FFFFFF);
             var capture = new DesktopCapture(new MonitorOcr());
             using var controller = new LookupController(capture,new TestProvider());
-            using var overlay = new DefinitionOverlay(controller); capture.Overlay = overlay; overlay.Start();
+            using var overlay = new DefinitionOverlay(controller); capture.Overlay = overlay;
+            // Only this owned fixture preview permits photographing the overlay.
+            overlay.Start(excludeFromCapture: false);
             var blank = new Point(monitor.Left+10,monitor.Top+10);
             SendMessage(overlay.Hwnd,DefinitionOverlay.ActivateMessage,blank.X,blank.Y);
             await WaitFor(() => !controller.State.IsLoading);
@@ -24,6 +26,25 @@ internal static partial class AgentChecks
             var word = snapshot.Words.First(w => OcrSnapshot.CleanWord(w.Text) == "detective");
             var target = new Point((word.Bounds.Left+word.Bounds.Right)/2,(word.Bounds.Top+word.Bounds.Bottom)/2);
             if (controller.State.Mode != LookupMode.Selection || capture.Count != 1) throw new InvalidOperationException("Away routing failed.");
+            overlay.InvokeOnThread(() =>
+            {
+                SendMessage(overlay.Hwnd, 0x0200, 0, (nint)(((target.Y - monitor.Top) << 16) | ((target.X - monitor.Left) & 0xffff)));
+                InvalidateRect(overlay.Hwnd, 0, false); UpdateWindow(overlay.Hwnd); DwmFlush();
+            });
+            if (snapshot.Desktop is not { } desktop || desktop.Width != monitor.Width || desktop.Height != monitor.Height)
+                throw new InvalidOperationException("Selection did not retain native-resolution capture pixels.");
+            if (LiveFixture.ScreenPixel(new(monitor.Left + 20, monitor.Top + 300)) != 0x006B6B6B)
+                throw new InvalidOperationException("Selection backdrop was not dimmed on screen.");
+            // This image contains only the app's synthetic fullscreen fixture.
+            using (var preview = MonitorOcr.Capture(monitor, Math.Max(monitor.Width, monitor.Height)))
+            using (var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream())
+            {
+                var encoder = await Windows.Graphics.Imaging.BitmapEncoder.CreateAsync(Windows.Graphics.Imaging.BitmapEncoder.PngEncoderId, stream);
+                encoder.SetSoftwareBitmap(preview); await encoder.FlushAsync(); stream.Seek(0);
+                using var output = File.Create(Path.Combine(AppContext.BaseDirectory, "selection-preview.png"));
+                await stream.AsStreamForRead().CopyToAsync(output);
+            }
+            report.Add("PASS native-resolution captured text containers, dimmed desktop and hovered word rendered; own-fixture selection-preview.png saved.");
             fixture.OcrText = "Harbor lamps flickered in the rain.\nA weary navigator watched the empty street.";
             // Own-process text repaint, while native selection remains visible. No input injection.
             fixture.ChangeColor(0x00FFFFFF);

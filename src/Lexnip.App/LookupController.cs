@@ -67,7 +67,7 @@ internal sealed partial class LookupController(IMonitorCapture capture, IDefinit
         var stream = new DefinitionStream();
         try
         {
-            var result = await provider.DefineAsync(new(context.Word, context.Sentence, context.Block), chunk =>
+            var result = await provider.DefineAsync(context.Sample, chunk =>
             {
                 lock (sync)
                 {

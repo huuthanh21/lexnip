@@ -99,7 +99,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
             var keyRemoved = keyHook == 0 || UnhookWindowsHookEx(keyHook);
             HooksRemoved = mouseRemoved && keyRemoved;
             if (IsWindow(Hwnd)) DestroyWindow(Hwnd);
-            ReleaseBackBuffer(); textRenderer?.Dispose();
+            ResetSelectionBackdrop(); ReleaseBackBuffer(); textRenderer?.Dispose();
             AppEvidence.Write("overlay-cleanup", $"hooksRemoved={HooksRemoved}; windowExists={IsWindow(Hwnd)}");
         }
     }
@@ -144,6 +144,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
             {
                 case ActivateMessage:
                     Cursor = new((int)wp, (int)lp); Monitor = MonitorBounds(Cursor); router.Bounds = Monitor; router.Active = true;
+                    hover = new(Cursor.X - Monitor.Left, Cursor.Y - Monitor.Top);
                     SetWindowPos(hwnd, -1, Monitor.Left, Monitor.Top, Monitor.Width, Monitor.Height, 0x0010);
                     Scale = GetDpiForWindow(hwnd) / 96.0;
                     LayoutPanel(); _ = controller.ActivateAsync(Cursor); return 0;
@@ -156,6 +157,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
                     bool changed = false;
                     while (updates.TryDequeue(out var update)) { ViewState = update; changed = true; }
                     if (!changed) return 0;
+                    if (ViewState.Mode != LookupMode.Selection) ResetSelectionBackdrop();
                     if (scrollGeneration != ViewState.Generation) { ContentOffset = TranslationOffset = 0; ContextExpanded = false; scrollGeneration = ViewState.Generation; }
                     if (ViewState.IsOpen) LayoutPanel();
                     router.Active = ViewState.IsOpen;
@@ -172,8 +174,9 @@ internal sealed partial class DefinitionOverlay : IDisposable
                 case 0x0200:
                     var nextHover = new Point((short)((long)lp & 0xffff), (short)(((long)lp >> 16) & 0xffff));
                     int previousControl = HoverControl(hover);
+                    var previousWord = HoveredWord(hover);
                     hover = nextHover;
-                    if (previousControl != HoverControl(hover)) InvalidateRect(hwnd, 0, false);
+                    if (previousControl != HoverControl(hover) || !ReferenceEquals(previousWord, HoveredWord(hover))) InvalidateRect(hwnd, 0, false);
                     return 0;
                 case 0x020A:
                     ScrollWheel((short)(((long)wp >> 16) & 0xffff), new((short)((long)lp & 0xffff), (short)(((long)lp >> 16) & 0xffff)));
@@ -322,7 +325,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
             textRenderer.Draw(dc, area, label, (float)(12 * Scale), 400, palette.Text, 0x1 | 0x4 | 0x20, symbol: true);
         else Text(dc, area, label, 14, 400, accent ? palette.OnAccent : palette.Text, 0x1 | 0x4 | 0x20);
     }
-    sealed record TextRun(string Value, double Size, int Weight, uint Color, double Gap = 12, bool Expander = false);
+    sealed record TextRun(string Value, double Size, int Weight, uint Color, double Gap = 12, bool Expander = false, bool ContextText = false);
     List<TextRun> DefinitionRuns()
     {
         var runs = new List<TextRun>();
@@ -335,7 +338,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
                 runs.Add(new("Synonyms: " + string.Join(", ", synonyms), 14, 400, palette.Secondary));
             if (ViewState.IsLoading) runs.Add(new("Loading definition…", 12, 400, palette.Secondary));
             runs.Add(new("Context", 14, 600, palette.Text, ContextExpanded ? 12 : 0, Expander: true));
-            if (ContextExpanded) runs.Add(new(ViewState.Context.Sentence, 14, 400, palette.Text, 0));
+            if (ContextExpanded) runs.Add(new(ViewState.Context.Text, 14, 400, palette.Text, 0, ContextText: true));
         }
         if (ViewState.Error is not null) runs.Add(new(ViewState.Error, 14, 400, palette.Error));
         return runs;
@@ -394,6 +397,10 @@ internal sealed partial class DefinitionOverlay : IDisposable
                     RestoreDC(dc, saved); saved = SaveDC(dc);
                     IntersectClipRect(dc, viewport.Left, viewport.Top, viewport.Right, viewport.Bottom);
                 }
+                else if (run.ContextText && ViewState.Context is { } context)
+                    textRenderer.Draw(dc, new(viewport.Left, y, viewport.Right, y + heights[i]), run.Value,
+                        (float)(run.Size * Scale), run.Weight, run.Color, 0x10, highlightStart: context.TargetStart,
+                        highlightWord: context.Word);
                 else Text(dc, new(viewport.Left, y, viewport.Right, y + heights[i]), run.Value, run.Size, run.Weight, run.Color);
                 y += heights[i] + (int)(run.Gap * Scale);
             }

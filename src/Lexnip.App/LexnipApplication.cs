@@ -140,10 +140,10 @@ public sealed partial class LexnipApplication : Application
             if (smokeDefinitions!.Samples.Count != 1 || smokeTranslations!.Samples.Count != 0)
                 throw new InvalidOperationException("Direct lookup made unexpected inference requests before translation click.");
             var directDefinition = state.Definition;
-            var directSource = state.Context!.Sentence;
+            var directSource = state.Context!.Text;
             var directCompletedMs = timer.Elapsed.TotalMilliseconds;
             var translationMs = await ClickSmokeTranslationAsync(directSource);
-            if (Controller.State.Definition != directDefinition || Controller.State.Context?.Sentence != directSource)
+            if (Controller.State.Definition != directDefinition || Controller.State.Context?.Text != directSource)
                 throw new InvalidOperationException("Direct translation replaced English definition or source.");
 
             // Explicit activation is the only second capture. The overlay and Settings are visible before capture.
@@ -161,10 +161,10 @@ public sealed partial class LexnipApplication : Application
             if (Controller.State.Error is not null || Controller.State.Definition?.Word != "weary" || Controller.State.Mode != LookupMode.Selection || Capture.Count != 2 || smokeDefinitions.Samples.Count != 2 || smokeTranslations.Samples.Count != 1)
                 throw new InvalidOperationException("Selecting a captured word did not complete its definition without recapture or translation.");
             var selectionDefinition = Controller.State.Definition;
-            var selectionSource = Controller.State.Context!.Sentence;
+            var selectionSource = Controller.State.Context!.Text;
             var selectionState = Controller.State;
             var selectionTranslationMs = await ClickSmokeTranslationAsync(selectionSource);
-            if (Controller.State.Definition != selectionDefinition || Controller.State.Context?.Sentence != selectionSource || Controller.State.Mode != LookupMode.Selection || Capture.Count != 2 || smokeTranslations.Samples.Count != 2)
+            if (Controller.State.Definition != selectionDefinition || Controller.State.Context?.Text != selectionSource || Controller.State.Mode != LookupMode.Selection || Capture.Count != 2 || smokeTranslations.Samples.Count != 2)
                 throw new InvalidOperationException("Selection translation changed English definition, source, mode or capture count.");
             var after = await Connection.StatusAsync();
             var afterAccount = after.Accounts.Single(a => a.ClientId == after.ActiveClientId);

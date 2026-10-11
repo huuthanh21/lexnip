@@ -56,8 +56,7 @@ internal sealed partial class LookupController
         var timer = Stopwatch.StartNew();
         try
         {
-            var sample = new LookupSample(context.Word, context.Sentence, context.Block);
-            var result = await provider.TranslateAsync(sample, ct);
+            var result = await provider.TranslateAsync(context.Sample, ct);
             var translation = result.Text.Trim();
             if (translation.Length == 0) throw new ConnectionFailure("inference", "empty_translation", "ChatGPT returned no translation. Retry.");
             lock (sync)
@@ -77,8 +76,8 @@ internal sealed partial class LookupController
                 {
                     ConnectionFailure failure => failure.Message,
                     HttpRequestException => "Could not reach ChatGPT. Check your connection and Retry translation.",
-                    OperationCanceledException => "Sentence translation timed out. Retry translation.",
-                    _ => "Sentence translation could not complete. Retry translation."
+                    OperationCanceledException => "Translation timed out. Retry translation.",
+                    _ => "Translation could not complete. Retry translation."
                 };
                 Publish(state with { IsTranslationLoading = false, TranslationError = guidance });
                 AppEvidence.Write("translation-failure", $"generation={lookupGeneration}; request={request}; elapsedMs={timer.Elapsed.TotalMilliseconds:F1}; kind={(error is ConnectionFailure f ? f.Category + "/" + f.Code : error.GetType().Name)}");
@@ -128,7 +127,7 @@ internal sealed partial class DefinitionOverlay
         if (!ViewState.IsTranslationLoading && ViewState.Translation is null && ViewState.TranslationError is null)
         {
             TranslationOffset = TranslationOverflow = 0;
-            ButtonBox(dc, TranslationBounds, "Translate sentence to Vietnamese", false);
+            ButtonBox(dc, TranslationBounds, "Translate context to Vietnamese", false);
             return;
         }
         Rounded(dc, TranslationBounds, palette.Card, palette.Stroke, Px(6));

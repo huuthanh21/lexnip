@@ -43,8 +43,8 @@ internal static partial class AgentChecks
             overlay.TranslationBounds.Right <= overlay.Panel.Right && overlay.TranslationBounds.Top > overlay.Panel.Top,
             TimeSpan.FromSeconds(5), "translation button layout");
         var expectedSource = string.Join(" ", words);
-        if (overlay.ViewState.Context.Sentence != expectedSource)
-            throw new InvalidOperationException("Long controlled source sentence was not preserved in the direct lookup.");
+        if (overlay.ViewState.Context.Text != expectedSource)
+            throw new InvalidOperationException("Long controlled source context was not preserved in the direct lookup.");
         if (!IsWindowVisible(overlay.Hwnd)) throw new InvalidOperationException("Direct definition overlay is not visible.");
 
         var translationTimer = Stopwatch.StartNew();
@@ -52,7 +52,7 @@ internal static partial class AgentChecks
             overlay.Monitor.Top + (overlay.TranslationBounds.Top + overlay.TranslationBounds.Bottom) / 2);
         SendMessage(overlay.Hwnd, DefinitionOverlay.ClickMessage, click.X, click.Y);
         if (!controller.State.IsTranslationLoading)
-            throw new InvalidOperationException($"Native Translate sentence click at {click.X},{click.Y} did not start a request; calculated={overlay.Monitor.Left + (overlay.TranslationBounds.Left + overlay.TranslationBounds.Right) / 2},{overlay.Monitor.Top + (overlay.TranslationBounds.Top + overlay.TranslationBounds.Bottom) / 2}; monitor={overlay.Monitor.Left},{overlay.Monitor.Top}; button bounds={overlay.TranslationBounds.Left},{overlay.TranslationBounds.Top},{overlay.TranslationBounds.Right},{overlay.TranslationBounds.Bottom}; panel={overlay.Panel.Left},{overlay.Panel.Top},{overlay.Panel.Right},{overlay.Panel.Bottom}.");
+            throw new InvalidOperationException($"Native Translate context click at {click.X},{click.Y} did not start a request; calculated={overlay.Monitor.Left + (overlay.TranslationBounds.Left + overlay.TranslationBounds.Right) / 2},{overlay.Monitor.Top + (overlay.TranslationBounds.Top + overlay.TranslationBounds.Bottom) / 2}; monitor={overlay.Monitor.Left},{overlay.Monitor.Top}; button bounds={overlay.TranslationBounds.Left},{overlay.TranslationBounds.Top},{overlay.TranslationBounds.Right},{overlay.TranslationBounds.Bottom}; panel={overlay.Panel.Left},{overlay.Panel.Top},{overlay.Panel.Right},{overlay.Panel.Bottom}.");
         await WaitUntilAsync(() => !controller.State.IsTranslationLoading,
             TimeSpan.FromSeconds(100), "Vietnamese translation result or failure");
         if (controller.State.TranslationError is not null)
@@ -60,10 +60,10 @@ internal static partial class AgentChecks
         if (controller.State.Translation is null) throw new InvalidOperationException("Native translation request ended without a result or useful error.");
         SendMessage(overlay.Hwnd, DefinitionOverlay.StateMessage, 0, 0);
         await WaitUntilAsync(() => overlay.ViewState.Translation is not null, TimeSpan.FromSeconds(5), "translation rendered in overlay");
-        if (overlay.ViewState.Definition?.Word != "lantern" || overlay.ViewState.Context?.Sentence != expectedSource || !IsWindowVisible(overlay.Hwnd))
+        if (overlay.ViewState.Definition?.Word != "lantern" || overlay.ViewState.Context?.Text != expectedSource || !IsWindowVisible(overlay.Hwnd))
             throw new InvalidOperationException("Translation replaced source/definition or hid the overlay.");
 
-        var displayText = DefinitionOverlay.DefinitionText(overlay.ViewState.Definition!) + "\n\nSource\n" + overlay.ViewState.Context.Sentence;
+        var displayText = DefinitionOverlay.DefinitionText(overlay.ViewState.Definition!) + "\n\nSource\n" + overlay.ViewState.Context.Text;
         var measure = new Rect(0, 0, overlay.Panel.Width - 32, 0);
         var translationMeasure = new Rect(0, 0, overlay.TranslationBounds.Width - 32, 0);
         var dc = GetDC(overlay.Hwnd);
@@ -113,11 +113,11 @@ internal static partial class AgentChecks
         var provider = new TestTranslationProvider();
         using var controller = new LookupController(new TranslationCapture(snapshot), new TranslationDefinitionProvider()) { TranslationProvider = provider };
         await controller.ActivateAsync(new(150, 20));
-        Check(provider.Samples.Count == 0 && controller.State.Translation is null, "sentence translation sends no request before the learner clicks Translate sentence");
+        Check(provider.Samples.Count == 0 && controller.State.Translation is null, "context translation sends no request before the learner clicks Translate context");
         var translating = controller.TranslateAsync();
-        Check(controller.State.IsTranslationLoading && controller.State.Definition is not null && controller.State.Context?.Sentence == "A weary detective waited.", "translation loading preserves the validated definition and original source sentence");
+        Check(controller.State.IsTranslationLoading && controller.State.Definition is not null && controller.State.Context?.Text == "A weary detective waited.", "translation loading preserves the validated definition and original source context");
         await provider.Started.Task;
-        Check(provider.Samples.Single() == new LookupSample("detective", "A weary detective waited.", "A weary detective waited."), "translation uses the captured target, original sentence and dialogue block");
+        Check(provider.Samples.Single() == new LookupSample("detective", "A weary detective waited.", "A weary detective waited."), "translation uses the captured target, complete captured context");
         provider.Succeed("Một thám tử mệt mỏi đang chờ."); await translating;
         Check(controller.State.Translation == "Một thám tử mệt mỏi đang chờ." && controller.State.Definition?.Word == "detective", "Vietnamese result appears alongside the unchanged English definition");
 
@@ -150,7 +150,7 @@ internal static partial class AgentChecks
         var cancelledTranslation = definitionRetry.TranslateAsync(); await retryDelay.Started.Task;
         await definitionRetry.RetryAsync();
         Check(retryDelay.Cancellation.IsCancellationRequested && !definitionRetry.State.IsTranslationLoading,
-            "definition Retry cancels pending translation and makes Translate sentence available again");
+            "definition Retry cancels pending translation and makes Translate context available again");
         retryDelay.Succeed("Obsolete Vietnamese"); await cancelledTranslation;
         Check(definitionRetry.State.Translation is null && !definitionRetry.State.IsTranslationLoading,
             "cancelled translation cannot publish after definition Retry");
@@ -159,7 +159,7 @@ internal static partial class AgentChecks
         using var selection = new LookupController(new TranslationCapture(snapshot), new TranslationDefinitionProvider()) { TranslationProvider = selectionDelay };
         await selection.ActivateAsync(new(450, 100)); await selection.SelectAsync(new(150, 20));
         Check(selection.State.Mode == LookupMode.Selection && selectionDelay.Cancellation == default,
-            "selection definition does not automatically request sentence translation");
+            "selection definition does not automatically request context translation");
         var selectedTranslation = selection.TranslateAsync(); await selectionDelay.Started.Task;
         await selection.SelectAsync(new(50, 20));
         Check(selectionDelay.Cancellation.IsCancellationRequested && !selection.State.IsTranslationLoading && selection.State.Context?.Word == "weary",
@@ -170,7 +170,7 @@ internal static partial class AgentChecks
         selection.TranslationProvider = new FailingTranslationProvider();
         await selection.TranslateAsync(); await selection.RetryTranslationAsync();
         Check(selection.State.Translation == "Một thám tử đang chờ." && selection.State.Mode == LookupMode.Selection,
-            "selection mode supports independent sentence translation Retry");
+            "selection mode supports independent context translation Retry");
 
         using var both = new LookupController(new TranslationCapture(snapshot), new FailureProvider()) { TranslationProvider = new FailingTranslationProvider() };
         await both.ActivateAsync(new(150, 20)); await both.TranslateAsync();
@@ -186,13 +186,33 @@ internal static partial class AgentChecks
         var fallback = new OcrSnapshot([new CapturedLine([
             new("Lanterns", new(10, 10, 70, 35)), new("glimmer", new(75, 10, 145, 35)), new("above", new(150, 10, 205, 35)), new("the", new(210, 10, 240, 35)), new("quiet", new(245, 10, 300, 35)), new("harbor", new(305, 10, 370, 35))])], 500, 200, 0, 0, 0);
         var fallbackContext = fallback.Context(fallback.Words[1]);
-        Check(fallbackContext.BlockFallback && fallbackContext.Sentence == fallbackContext.Block, "unclear sentence punctuation falls back to the captured dialogue block");
+        Check(fallbackContext.Text == "Lanterns glimmer above the quiet harbor", "Context uses the captured phrase without requiring sentence punctuation");
         var fallbackProvider = new TestTranslationProvider();
         using var fallbackLookup = new LookupController(new TranslationCapture(fallback), new TranslationDefinitionProvider()) { TranslationProvider = fallbackProvider };
         await fallbackLookup.ActivateAsync(new(100, 20));
         var fallbackRequest = fallbackLookup.TranslateAsync(); await fallbackProvider.Started.Task;
-        Check(fallbackProvider.Samples.Single().Sentence == "Lanterns glimmer above the quiet harbor", "translation request uses the full captured block when sentence punctuation is unclear");
+        Check(fallbackProvider.Samples.Single() == fallbackContext.Sample, "translation uses the same complete phrase displayed in Context");
         fallbackProvider.Succeed("Những chiếc đèn lồng le lói trên bến cảng yên tĩnh."); await fallbackRequest;
+
+        var paragraph = new OcrSnapshot([
+            new([new("The", new(10, 10, 40, 35)), new("detective", new(45, 10, 155, 35)), new("waited.", new(160, 10, 250, 35))]),
+            new([new("Rain", new(10, 40, 70, 65)), new("fell.", new(75, 40, 130, 65))]),
+            new([new("Unrelated.", new(10, 140, 150, 165))])], 500, 200, 0, 0, 0);
+        foreach (bool direct in new[] { true, false })
+        {
+            var paragraphTranslation = new TestTranslationProvider();
+            var paragraphDefinition = new TestProvider();
+            using var paragraphLookup = new LookupController(new TranslationCapture(paragraph), paragraphDefinition)
+                { TranslationProvider = paragraphTranslation };
+            await paragraphLookup.ActivateAsync(direct ? new(80, 20) : new(450, 100));
+            if (!direct) await paragraphLookup.SelectAsync(new(80, 20));
+            var paragraphRequest = paragraphLookup.TranslateAsync(); await paragraphTranslation.Started.Task;
+            var expected = new LookupSample("detective", "The detective waited. Rain fell.", "The detective waited. Rain fell.");
+            Check(paragraphLookup.State.Context?.Text == expected.Sentence &&
+                paragraphDefinition.Samples.Single() == expected && paragraphTranslation.Samples.Single() == expected,
+                $"{(direct ? "direct" : "selection")} lookup displays, defines and translates the full activation group while excluding unrelated text");
+            paragraphTranslation.Succeed("Thám tử chờ đợi. Mưa rơi."); await paragraphRequest;
+        }
     }
 
     sealed class TestTranslationProvider : ITranslationProvider

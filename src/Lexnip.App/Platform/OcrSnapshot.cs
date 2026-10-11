@@ -4,33 +4,47 @@ using static Lexnip.App.Platform.Native;
 namespace Lexnip.App.Platform;
 
 internal sealed record CapturedWord(string Text, Rect Bounds);
+// Kept only for the lifetime of the active lookup; never written to diagnostics or disk.
+internal sealed record CapturedDesktop(byte[] Pixels, int Width, int Height);
 internal sealed record CapturedLine(CapturedWord[] Words)
 {
     internal Rect Bounds => new(Words.Min(w => w.Bounds.Left), Words.Min(w => w.Bounds.Top), Words.Max(w => w.Bounds.Right), Words.Max(w => w.Bounds.Bottom));
     internal string Text => string.Join(" ", Words.Select(w => w.Text));
 }
-internal sealed record LookupContext(string Word, string Sentence, string Block, bool BlockFallback);
+internal sealed record LookupContext(string Word, string Text, int TargetStart = -1)
+{
+    // The provider contract retains its legacy sentence/block fields; both carry
+    // the same complete group used by the activation container and Context.
+    internal Lexnip.Connection.LookupSample Sample => new(Word, Text, Text);
+}
 internal sealed record OcrSnapshot(CapturedLine[] Lines, int ImageWidth, int ImageHeight, double CaptureMs, double OcrMs, double TotalMs)
 {
+    internal CapturedDesktop? Desktop { get; init; }
     internal CapturedWord[] Words => Lines.SelectMany(l => l.Words).ToArray();
+    internal CapturedLine[][] Blocks
+    {
+        get
+        {
+            var blocks = new List<CapturedLine[]>();
+            int first = 0;
+            for (int next = 1; next <= Lines.Length; next++)
+                if (next == Lines.Length || !Joins(Lines[next - 1], Lines[next]))
+                { blocks.Add(Lines[first..next]); first = next; }
+            return blocks.ToArray();
+        }
+    }
     // A geometric paragraph heuristic: adjacent aligned lines; large vertical gaps,
     // separate columns, and numbered choices form boundaries. It invents no text.
     internal LookupContext Context(CapturedWord target)
     {
-        int index = Array.FindIndex(Lines, l => l.Words.Contains(target));
-        if (index < 0) throw new ArgumentException("Word is outside snapshot");
-        int first = index, last = index;
-        while (first > 0 && Joins(Lines[first - 1], Lines[first])) first--;
-        while (last + 1 < Lines.Length && Joins(Lines[last], Lines[last + 1])) last++;
-        var blockWords = Lines[first..(last + 1)].SelectMany(l => l.Words).ToArray();
+        var group = Blocks.FirstOrDefault(b => b.Any(l => l.Words.Contains(target))) ??
+            throw new ArgumentException("Word is outside snapshot");
+        var blockWords = group.SelectMany(l => l.Words).ToArray();
         int wordIndex = Array.IndexOf(blockWords, target);
-        string block = Join(blockWords);
-        int start = wordIndex, end = wordIndex;
-        while (start > 0 && !EndsSentence(blockWords[start - 1].Text)) start--;
-        while (end < blockWords.Length - 1 && !EndsSentence(blockWords[end].Text)) end++;
-        // Require a captured end mark. A fragment at the block's end is ambiguous.
-        bool fallback = !EndsSentence(blockWords[end].Text);
-        return new(CleanWord(target.Text), fallback ? block : Join(blockWords[start..(end + 1)]), block, fallback);
+        string word = CleanWord(target.Text);
+        int targetStart = blockWords[..wordIndex].Sum(w => w.Text.Length + 1) +
+            target.Text.IndexOf(word, StringComparison.Ordinal);
+        return new(word, Join(blockWords), targetStart);
     }
     static bool Joins(CapturedLine previous, CapturedLine next)
     {
@@ -40,12 +54,6 @@ internal sealed record OcrSnapshot(CapturedLine[] Lines, int ImageWidth, int Ima
         bool choice = Regex.IsMatch(next.Words[0].Text, @"^\d+[.)]$");
         return !choice && gap >= -height * .25 && gap <= height * .85 &&
             Math.Abs(a.Left - b.Left) <= height * 3 && Math.Min(a.Right, b.Right) > Math.Max(a.Left, b.Left);
-    }
-    static bool EndsSentence(string text)
-    {
-        string clean = text.TrimEnd('"', '\'', '”', '’', ')', ']');
-        if (!Regex.IsMatch(clean, @"[.!?]$")) return false;
-        return !Regex.IsMatch(clean, @"^(Mr|Mrs|Ms|Dr|St|Prof|etc|e\.g|i\.e)\.$", RegexOptions.IgnoreCase) && !Regex.IsMatch(clean, @"^[A-Z]\.$");
     }
     static string Join(CapturedWord[] words) => string.Join(" ", words.Select(w => w.Text));
     internal static string CleanWord(string text) => Regex.Replace(text, @"^[^\p{L}]+|[^\p{L}]+$", "");

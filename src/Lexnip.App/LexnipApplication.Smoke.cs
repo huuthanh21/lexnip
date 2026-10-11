@@ -12,11 +12,11 @@ public sealed partial class LexnipApplication
         var point = new Point(Overlay.Monitor.Left + (button.Left + button.Right) / 2, Overlay.Monitor.Top + (button.Top + button.Bottom) / 2);
         var timer = System.Diagnostics.Stopwatch.StartNew();
         SendMessage(Overlay.Hwnd, DefinitionOverlay.ClickMessage, point.X, point.Y);
-        if (!Controller!.State.IsTranslationLoading) throw new InvalidOperationException("Native Translate sentence click did not start translation.");
+        if (!Controller!.State.IsTranslationLoading) throw new InvalidOperationException("Native Translate context click did not start translation.");
         await WaitSmokeAsync(() => !Controller.State.IsTranslationLoading, "clicked translation");
         if (Controller.State.TranslationError is not null) throw new InvalidOperationException(Controller.State.TranslationError);
         if (Controller.State.Translation is null || smokeTranslations!.Samples.Last().Sentence != source)
-            throw new InvalidOperationException("Translation did not use the captured English sentence.");
+            throw new InvalidOperationException("Translation did not use the captured English context.");
         await WaitSmokeAsync(() => Overlay.ViewState.Translation is not null, "translation render");
         return timer.Elapsed.TotalMilliseconds;
     }

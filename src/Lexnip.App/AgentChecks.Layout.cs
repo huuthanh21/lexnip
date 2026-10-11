@@ -39,13 +39,13 @@ internal static partial class AgentChecks
             SendMessage(overlay.Hwnd, DefinitionOverlay.StateMessage, 0, 0);
             InvalidateRect(overlay.Hwnd, 0, false); UpdateWindow(overlay.Hwnd);
         });
-        Check(!overlay.ContextExpanded && overlay.ContextBounds.Height > 0, "source sentence starts hidden behind the Context expander");
+        Check(!overlay.ContextExpanded && overlay.ContextBounds.Height > 0, "source context starts hidden behind the Context expander");
         int collapsedHeight = overlay.Panel.Height;
         var context = overlay.ContextBounds;
         SendMessage(overlay.Hwnd, DefinitionOverlay.ClickMessage, overlay.Monitor.Left + context.Left + 20, overlay.Monitor.Top + context.Top + 12);
         overlay.InvokeOnThread(() => { InvalidateRect(overlay.Hwnd, 0, false); UpdateWindow(overlay.Hwnd); });
         Check(overlay.ContextExpanded && overlay.Panel.Height > collapsedHeight && controller.State.Translation is not null,
-            "Context expands the source sentence without changing the definition or translation");
+            "Context expands the source context without changing the definition or translation");
         context = overlay.ContextBounds;
         SendMessage(overlay.Hwnd, DefinitionOverlay.ClickMessage, overlay.Monitor.Left + context.Left + 20, overlay.Monitor.Top + context.Top + 12);
         overlay.InvokeOnThread(() => { InvalidateRect(overlay.Hwnd, 0, false); UpdateWindow(overlay.Hwnd); });
@@ -55,7 +55,7 @@ internal static partial class AgentChecks
         {
             overlay.Scale = 2; overlay.Panel = new(16, 16, 1136, 1064);
             overlay.ContextExpanded = true;
-            overlay.ViewState = controller.State with { Context = controller.State.Context! with { Sentence = string.Join(" ", Enumerable.Repeat("An unusually long captured sentence remains available.", 80)) }, Translation = string.Join(" ", Enumerable.Repeat("Một câu tiếng Việt dài vẫn có thể đọc được.", 80)) };
+            overlay.ViewState = controller.State with { Context = controller.State.Context! with { Text = string.Join(" ", Enumerable.Repeat("An unusually long captured sentence remains available.", 80)) }, Translation = string.Join(" ", Enumerable.Repeat("Một câu tiếng Việt dài vẫn có thể đọc được.", 80)) };
             SendMessage(overlay.Hwnd, 0x000F, 0, 0);
         });
         Check(overlay.ContentOverflow > 0 && overlay.TranslationOverflow > 0,
@@ -98,11 +98,12 @@ internal static partial class AgentChecks
         await controller.ActivateAsync(new(900, 700));
         overlay.InvokeOnThread(() => { SendMessage(overlay.Hwnd, DefinitionOverlay.StateMessage, 0, 0); InvalidateRect(overlay.Hwnd, 0, false); UpdateWindow(overlay.Hwnd); });
         Check(overlay.ViewState.Mode == LookupMode.Selection && overlay.ViewState.Context is null && overlay.Panel.Width == 0 && overlay.CloseBounds.Width == 0,
-            "selection shows only word underlines until a lookup target is selected");
+            "selection shows grouped text containers until a lookup target is selected");
         RunRenderingChecks(overlay, selection: true);
+        RunSelectionVisualChecks(overlay);
         SendMessage(overlay.Hwnd, DefinitionOverlay.ClickMessage, overlay.Monitor.Left + 40, overlay.Monitor.Top + 30);
         await WaitUntilAsync(() => controller.State.Context is not null, TimeSpan.FromSeconds(5), "selection without popper");
         overlay.InvokeOnThread(() => { SendMessage(overlay.Hwnd, DefinitionOverlay.StateMessage, 0, 0); InvalidateRect(overlay.Hwnd, 0, false); UpdateWindow(overlay.Hwnd); });
-        Check(overlay.Panel.Width > 0 && !overlay.ContextExpanded, "selecting an underlined word opens its definition with Context collapsed");
+        Check(overlay.Panel.Width > 0 && !overlay.ContextExpanded, "selecting a grouped word opens its definition with Context collapsed");
     }
 }

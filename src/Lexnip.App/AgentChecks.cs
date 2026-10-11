@@ -27,7 +27,7 @@ internal static partial class AgentChecks
         Check(capture.Count == 1, "one monitor capture/OCR per activation");
         Check(controller.State.Mode == LookupMode.Direct && controller.State.Context?.Word == "detective", "cursor-over-word routes directly");
         Check(provider.Samples.Single() == new LookupSample("detective", "A weary detective waited.", "A weary detective waited."), "request contains selected word and nearby block only");
-        Check(controller.State.Definition?.PartOfSpeech == "noun" && controller.State.Context?.Sentence == "A weary detective waited.", "validated fields and captured sentence reach overlay");
+        Check(controller.State.Definition?.PartOfSpeech == "noun" && controller.State.Context?.Text == "A weary detective waited.", "validated fields and captured context reach overlay");
         await controller.ActivateAsync(new(900, 500));
         Check(controller.State.Mode == LookupMode.Selection && controller.State.Context is null && provider.Samples.Count == 1, "away-from-text activation retains snapshot without sending monitor text to provider");
         var delayed = new DelayedProvider();

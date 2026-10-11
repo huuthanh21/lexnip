@@ -5,6 +5,32 @@ internal static partial class AgentChecks
 {
     static async Task RunSelectionChecksAsync()
     {
+        var repeated = new CapturedLine([new("word", new(0, 0, 40, 20)), new("‘word’.", new(45, 0, 100, 20)),
+            new("Next", new(105, 0, 145, 20)), new("word.", new(150, 0, 200, 20))]);
+        var repeatedSnapshot = new OcrSnapshot([repeated], 200, 20, 0, 0, 0);
+        var selectedRepeat = repeatedSnapshot.Context(repeated.Words[1]);
+        var finalRepeat = repeatedSnapshot.Context(repeated.Words[3]);
+        Check(selectedRepeat.TargetStart == 6 && selectedRepeat.Text.Substring(selectedRepeat.TargetStart, selectedRepeat.Word.Length) == "word" &&
+            finalRepeat.TargetStart == 18 && finalRepeat.Text == "word ‘word’. Next word.",
+            "Context retains the whole group across sentence boundaries and highlights the selected repeated occurrence");
+        var fragment = new CapturedLine([new("word", new(0, 0, 40, 20)), new("word", new(45, 0, 90, 20))]);
+        var fragmentContext = new OcrSnapshot([fragment], 100, 20, 0, 0, 0).Context(fragment.Words[1]);
+        Check(fragmentContext.Text == "word word" && fragmentContext.TargetStart == 5,
+            "Context retains a phrase without requiring sentence punctuation and highlights its selected occurrence");
+        var grouped = new OcrSnapshot([
+            new([new("First", new(-500, 10, -440, 30))]),
+            new([new("paragraph.", new(-500, 38, -390, 58))]),
+            new([new("Separate", new(-500, 110, -410, 130))]),
+            new([new("column", new(-200, 110, -130, 130))]),
+            new([new("1.", new(-200, 138, -180, 158)), new("Choice", new(-175, 138, -100, 158))])], 1920, 1080, 0, 0, 0);
+        Check(grouped.Blocks.Select(b => b.Length).SequenceEqual([2, 1, 1, 1]) &&
+            grouped.Context(grouped.Lines[0].Words[0]).Text == "First paragraph." &&
+            new OcrSnapshot([], 1920, 1080, 0, 0, 0).Blocks.Length == 0,
+            "selection containers share context grouping across paragraphs, columns, numbered choices and negative origins");
+        Check(grouped.Blocks.All(b => b.SelectMany(l => l.Words).All(w =>
+                grouped.Context(w).Text == string.Join(" ", b.Select(l => l.Text)))) &&
+            grouped.Context(grouped.Lines[2].Words[0]).Text == "Separate",
+            "every target shares its activation container's complete text, including isolated words and separate columns");
         var snapshot = new OcrSnapshot([new CapturedLine([new("weary", new(35,10,100,35)), new("detective",new(105,10,220,35)),new("42",new(225,10,260,35))])],1920,1080,0,0,0);
         var capture = new TestCapture(snapshot); var provider = new TestProvider();
         using var controller = new LookupController(capture, provider);
