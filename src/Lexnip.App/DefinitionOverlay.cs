@@ -1,5 +1,5 @@
 using System.Runtime.InteropServices;
-using static Lexnip.OverlayPrototype.Native;
+using static Lexnip.App.Platform.Native;
 namespace Lexnip.App;
 
 internal sealed partial class DefinitionOverlay : IDisposable

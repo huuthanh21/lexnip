@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 if (@($AgentChecks, $SettingsSmoke, $TrustCertificate).Where({ $_ }).Count -gt 1) { throw 'Choose one diagnostic or setup mode.' }
 $bundleRoot = Join-Path $PSScriptRoot 'dist/Lexnip'
 $launcher = Join-Path $bundleRoot 'Launch.ps1'
-$requiredFiles = @($launcher, (Join-Path $bundleRoot 'app/OverlayPrototype.exe'), (Join-Path $bundleRoot 'Lexnip.Prototype.msix'))
+$requiredFiles = @($launcher, (Join-Path $bundleRoot 'app/Lexnip.exe'), (Join-Path $bundleRoot 'Lexnip.msix'))
 if ($Build -or @($requiredFiles.Where({ -not (Test-Path -LiteralPath $_) })).Count -gt 0) {
     & (Join-Path $PSScriptRoot 'Build.ps1')
 }

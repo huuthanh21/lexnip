@@ -1,9 +1,9 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.UI.Xaml;
-using static Lexnip.OverlayPrototype.Native;
+using static Lexnip.App.Platform.Native;
 
-namespace Lexnip.OverlayPrototype;
+namespace Lexnip.App.Platform;
 
 // Own-process desktop fixture only: no input injection into the game or other applications.
 internal sealed class LiveFixture : IDisposable

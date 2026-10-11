@@ -1,4 +1,4 @@
-using static Lexnip.OverlayPrototype.Native;
+using static Lexnip.App.Platform.Native;
 namespace Lexnip.App;
 
 internal sealed record ActivationShortcut(int Button = 5, bool Control = true, bool Alt = false, bool Shift = false, bool Windows = false);

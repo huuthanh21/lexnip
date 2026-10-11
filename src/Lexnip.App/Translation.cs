@@ -1,7 +1,7 @@
 using Lexnip.Connection;
-using Lexnip.OverlayPrototype;
+using Lexnip.App.Platform;
 using System.Diagnostics;
-using static Lexnip.OverlayPrototype.Native;
+using static Lexnip.App.Platform.Native;
 
 namespace Lexnip.App;
 

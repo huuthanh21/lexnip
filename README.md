@@ -1,48 +1,53 @@
 # Lexnip
 
-Lexnip is a personal Windows tray app for understanding English words on screen. It captures the cursor's monitor on activation, recognizes text locally with Windows OCR, and explains a selected word in its captured context. Click Translate for a Vietnamese sentence translation. The overlay keeps the foreground application focused.
+Lexnip is a Windows tray app for understanding English words on screen. It recognizes text locally, explains a word in its captured context, and translates the source sentence into Vietnamese when requested. The overlay keeps the foreground application focused.
 
-V1 was accepted on October 11, 2026. All eight implementation tickets are resolved. The source of truth is `main`; the [spec](.scratch/initial-design/spec.md), [acceptance record](.scratch/initial-design/final-acceptance.md), and [integrated review](.scratch/initial-design/integrated-review.md) preserve the implementation evidence.
-
-The private source repository is [huuthanh21/lexnip](https://github.com/huuthanh21/lexnip). The [publication record](docs/v1-publication.md) explains the requested commit attribution rewrite and maps historical build hashes to the published history.
+V1 is complete and accepted. Source is maintained on `main` in the private [huuthanh21/lexnip](https://github.com/huuthanh21/lexnip) repository. See the [V1 release record](docs/v1-release.md).
 
 ## Run
 
-Double-click `Run.cmd`, or run this from the checkout:
+Double-click **Run.cmd**. Lexnip starts in the tray and the launcher closes. Open Settings from the tray icon; closing Settings returns to the tray. Choose Quit to exit.
+
+- **Ctrl + mouse Forward** over a word: direct lookup.
+- Activate away from a word: selection mode; click a highlighted word.
+- Activate again: capture fresh text.
+- **Esc**: dismiss the overlay.
+- **Translate sentence**: request Vietnamese translation of the captured source.
+
+Change the shortcut and manage your ChatGPT connection in Settings. The app is intended for windowed or borderless applications, including the verified Disco Elysium setup.
+
+The portable app lives in `dist/Lexnip`. After the first launch establishes its Windows OCR identity, you can also run `dist/Lexnip/app/Lexnip.exe` directly. Keep the complete app folder together. The app runs from this repository; no Programs-directory deployment or shortcuts are created.
+
+## Build
+
+Quit Lexnip, then run:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File Run.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File Build.ps1
 ```
 
-The script launches the portable app in `dist/Lexnip` and returns while Lexnip runs in the tray. The app stays in this repository; no copy to a Windows Programs directory or Start Menu shortcut is created. If the app files are missing, it builds from the checkout first. Use `Run.ps1 -Build` after changing or pulling source to rebuild and launch. Launch keeps Settings hidden. Open Settings through the notification-area icon; closing Settings returns to the tray. Quit removes hooks and overlays and cancels requests. The default activation is Ctrl + mouse Forward: point at a recognized word for direct lookup, or away from text to enter selection mode. Activate again to capture fresh text. Esc dismisses the overlay.
+`Run.ps1 -Build` rebuilds and launches. A missing portable build is built on first launch. Building requires Windows x64; the script installs the pinned .NET 10.0.401 SDK locally if absent and restores its dependencies. Completed output replaces `dist/Lexnip`; failed builds preserve the existing app.
 
-## Build and check
+English Windows OCR must be installed. On a fresh Windows setup, build first, explicitly trust the generated public development certificate with `Run.ps1 -TrustCertificate` in an elevated PowerShell, then connect through official Sign in with ChatGPT. The existing account connection is never distributed with a build.
 
-Development requires Windows x64, English Windows OCR, and .NET SDK 10.0.401. `scripts/overlay.ps1 -AgentChecks` installs the verified local SDK if it is absent. Then run:
+## Check
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File Build.ps1 -AgentChecks
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-connection.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File Run.ps1 -SettingsSmoke
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/connection.ps1 -Checks
 ```
 
-`Build.ps1` publishes a complete self-contained app without launching it. It prepares the new build in a temporary folder and replaces `dist/Lexnip` only after success, restoring the previous folder if replacement fails and removing temporary folders after success. Quit Lexnip before rebuilding. `-AgentChecks` runs the existing 76 offline assertions before replacing the current build. The offline checks use isolated synthetic credentials and capture/provider fixtures. They do not use the working ChatGPT grant. `Run.ps1 -SettingsSmoke` verifies tray/window/Quit behavior without inference or consent. `scripts/lexnip.ps1 -Smoke` performs four real requests against controlled desktop text; it uses the connected account's plan allowance and is separate from game acceptance. Quit any running Lexnip or prototype before launching diagnostic modes.
+The 76 integrated assertions and 68 connection assertions use controlled fixtures and isolated synthetic credentials. Settings smoke verifies native tray/window/Quit behavior without inference or consent. The optional development command `scripts/lexnip.ps1 -Smoke` performs four real requests against the app's own text fixture and uses the connected account's allowance.
 
-Packaging produces a self-contained app and a signed sparse package. On another Windows account or machine, establish English OCR, explicitly trust the generated development certificate, and connect through official Sign in with ChatGPT. The private signing key and existing account grant are not distributed. See [app documentation](src/Lexnip.App/README.md) for architecture, settings, diagnostics, and connection behavior.
+## Source and data
 
-## Portable app files
-
-`dist/Lexnip` contains the runnable app, its required libraries and the signed identity used by Windows OCR. Keep this folder together while running from the repository. After `Run.ps1` sets the existing package's location, you can also launch `dist/Lexnip/app/OverlayPrototype.exe` directly; its historical executable name preserves the verified application identity. A copied executable by itself is insufficient. These compiled files are ignored by Git and can be rebuilt from `main`.
-
-The previous `.artifacts` directory, verification logs and obsolete compiled intermediates were archived outside the workspace under `C:\Repos\lexnip-backups`. They are not needed for normal startup. Future source builds may regenerate ignored `bin`/`obj` folders; those are compiler intermediates and are separate from the portable app. The account connection and settings remain at `%USERPROFILE%\.lexnip`. The originally accepted V1 bundle is preserved in the local recovery backup, with its provenance recorded in the acceptance document.
-
-## Repository layout
-
-- `src/Lexnip.App`: integrated WinUI tray shell, native overlay/input, OCR coordination, and agent checks.
+- `src/Lexnip.App`: WinUI shell, native overlay/input, OCR, settings, and signed identity manifest.
 - `src/Lexnip.Connection`: dedicated secure ChatGPT connection and response validation.
-- `prototypes`: retained feasibility implementations and checks. Some native/OCR files are linked into the integrated app, so these directories are required to build it.
-- `scripts`: build, launch, package, and diagnostic commands.
-- `.scratch/initial-design`: resolved spec, tickets, and acceptance evidence.
-- `docs`: domain decisions and repository conventions.
+- `tests/Lexnip.Connection.Checks`: isolated connection regression checks.
+- `scripts`: tooling, packaging, and diagnostics.
+- `docs`: architecture decisions, release record, and repository conventions.
 
-Builds, diagnostic logs, captures, certificates, and credentials stay outside tracked source. The account grant is protected with Windows DPAPI and an owner-only ACL at `%USERPROFILE%\.lexnip\connection`; settings live separately at `%USERPROFILE%\.lexnip\settings.json`. Definitions use GPT-6-Luna / none; clicked translations use GPT-6.1-Sol / low. The verified game setup is windowed/borderless; exclusive fullscreen is outside V1's scope.
+The account grant is protected with Windows DPAPI and an owner-only ACL at `%USERPROFILE%\.lexnip\connection`; shortcuts live separately in `%USERPROFILE%\.lexnip\settings.json`. Definitions use GPT-6-Luna / none; clicked translations use GPT-6.1-Sol / low. No lookup history or screenshots are saved. Diagnostics contain timing, counts, models, and safe failure categories.
+
+`dist`, compiler intermediates, logs, and credentials are excluded from Git. Retired prototypes, implementation notes, and original verification evidence are recoverable from Git history and local backups outside this workspace.

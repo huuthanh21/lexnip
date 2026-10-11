@@ -10,10 +10,13 @@ using Lexnip.Connection;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
 
-namespace ConnectionPrototype;
+namespace Lexnip.Connection.Checks;
 
 internal static class AgentChecks
 {
+    private static readonly LookupSample sample = new("volition",
+        "By sheer volition, the detective resisted the urge to confess.",
+        "Nobody forced him to stay quiet. By sheer volition, the detective resisted the urge to confess. The choice was his alone.");
     private static readonly List<string> passed = [];
     private static void Check(bool value, string name)
     { if (!value) throw new InvalidOperationException("Agent assertion failed: " + name); passed.Add("PASS " + name); }
@@ -119,17 +122,17 @@ internal static class AgentChecks
             Check(handler.ModelCalls == modelCalls, "unchanged selected model avoids per-click catalog reload");
             Reject(() => ModelPolicy.ValidateEffort("gpt-6.1-sol", "none"), "reject unsupported no-reasoning setting for Sol");
             Check(ModelPolicy.ValidateEffort("gpt-6-luna", "none") == "none", "verified Luna no-reasoning setting available");
-            var result = await connection.DefineAsync(Samples.All[0]);
+            var result = await connection.DefineAsync(sample);
             Check(result.Definition is not null && result.CompletedMs >= result.FirstTextMs, "stream through completed structured definition with missing MIME header");
-            Check(DefinitionProbe.Validate(result.Text, "volition").Part == "noun", "validate definition fields and target");
+            Check(DefinitionFormat.Parse(result.Text, "volition").PartOfSpeech == "noun", "validate definition fields and target");
             Check(handler.Inferences == 1, "definition never triggers translation");
-            var translated = await connection.TranslateAsync(Samples.All[0]);
+            var translated = await connection.TranslateAsync(sample);
             Check(translated.Text.Contains("ý chí") && handler.Inferences == 2, "separate clicked translation and UTF-8 output");
             Check(handler.SafeBody, "store false, stream true, only public Responses route");
             Check(handler.SafeDefinitionSchema, "strict schema with every field and no extra properties; translation remains plain text");
             Check(result.Definition!.Synonyms.Length == 2 && result.Definition.CefrLevel == "C1" &&
                 result.Definition.DisplayText().Contains("Estimated CEFR: C1"),
-                "typed richer fields and explicit estimated CEFR label in prototype display");
+                "typed richer fields and explicit estimated CEFR label in shared text formatter");
             var partial = new DefinitionStream();
             Check(partial.Append("{\"definition\":\"Human-made, with ") == "Human-made, with ", "meaning streams before complete JSON");
             Check(partial.Append("\\\"") == "Human-made, with \"", "escaped quote split across stream chunks");
@@ -174,7 +177,7 @@ internal static class AgentChecks
             Check(ProviderProtocol.Failure(429, "{\"error\":{\"code\":\"subscription_sharing_usage_limit_exceeded\"}}", null).Category == "usage-limit", "usage limit category");
             Check(ProviderProtocol.Failure(503, "{\"detail\":\"routing unavailable\"}", null).Category == "connection", "routing outage preserves connection");
             Check(ProviderProtocol.Failure(400, "{\"error\":{\"code\":\"unsupported_model\"}}", null).Category == "inference", "inference failure category");
-            Reject(() => DefinitionProbe.Validate(DefinitionJson.Replace("\"volition\"", "\"other\""), "volition"), "reject wrong definition target");
+            Reject(() => DefinitionFormat.Parse(DefinitionJson.Replace("\"volition\"", "\"other\""), "volition"), "reject wrong definition target");
             File.WriteAllLines(Path.Combine(AppContext.BaseDirectory, "agent-checks.txt"), passed.Append($"{passed.Count} assertions passed. Synthetic credentials/responses only; no real account verdict."));
             return 0;
         }

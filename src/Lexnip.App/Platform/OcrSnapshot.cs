@@ -1,7 +1,7 @@
 using System.Text.RegularExpressions;
-using static Lexnip.OverlayPrototype.Native;
+using static Lexnip.App.Platform.Native;
 
-namespace Lexnip.OverlayPrototype;
+namespace Lexnip.App.Platform;
 
 internal sealed record CapturedWord(string Text, Rect Bounds);
 internal sealed record CapturedLine(CapturedWord[] Words)

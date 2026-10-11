@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace Lexnip.OverlayPrototype;
+namespace Lexnip.App.Platform;
 
 internal static class Native
 {

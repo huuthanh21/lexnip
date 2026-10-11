@@ -1,8 +1,7 @@
 param([string]$OutputDirectory)
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path $PSScriptRoot -Parent
-$dotnetExe = Join-Path $env:LOCALAPPDATA 'Lexnip/tooling/dotnet/dotnet.exe'
-if (-not (Test-Path -LiteralPath $dotnetExe)) { throw 'Install the verified local SDK with scripts/overlay.ps1 -AgentChecks first.' }
+$dotnetExe = & (Join-Path $PSScriptRoot 'dotnet.ps1')
 $env:DOTNET_ROOT = Split-Path $dotnetExe -Parent
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
 Push-Location $repoRoot
@@ -19,7 +18,7 @@ try {
     & $dotnetExe publish src/Lexnip.App/Lexnip.App.csproj -c Release -o $appDirectory --nologo
     if ($LASTEXITCODE -ne 0) { throw 'Lexnip publish failed.' }
     & (Join-Path $PSScriptRoot 'identity.ps1') -ExternalLocation $appDirectory -PrepareOnly
-    Copy-Item -LiteralPath (Join-Path $env:USERPROFILE '.lexnip/tooling/identity/Lexnip.Prototype.msix') -Destination $OutputDirectory
+    Copy-Item -LiteralPath (Join-Path $env:USERPROFILE '.lexnip/tooling/identity/Lexnip.msix') -Destination $OutputDirectory
     Copy-Item -LiteralPath (Join-Path $env:USERPROFILE '.lexnip/tooling/identity/Lexnip-development.cer') -Destination $OutputDirectory
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'launch-package.ps1') -Destination (Join-Path $OutputDirectory 'Launch.ps1')
     [ordered]@{ revision = $revision; builtAt = [DateTimeOffset]::Now.ToString('O');

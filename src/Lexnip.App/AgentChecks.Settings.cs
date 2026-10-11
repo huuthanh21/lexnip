@@ -1,6 +1,6 @@
 using System.Net;
 using Lexnip.Connection;
-using static Lexnip.OverlayPrototype.Native;
+using static Lexnip.App.Platform.Native;
 namespace Lexnip.App;
 internal static partial class AgentChecks
 {

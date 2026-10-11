@@ -1,6 +1,6 @@
 param([switch]$AgentChecks)
 $ErrorActionPreference = 'Stop'
-if (Get-Process -Name OverlayPrototype -ErrorAction SilentlyContinue) { throw 'Quit Lexnip through the tray before rebuilding.' }
+if (Get-Process -Name Lexnip,OverlayPrototype -ErrorAction SilentlyContinue) { throw 'Quit Lexnip through the tray before rebuilding.' }
 $distributionRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'dist'))
 New-Item -ItemType Directory -Force -Path $distributionRoot | Out-Null
 $bundleRoot = Join-Path $distributionRoot 'Lexnip'

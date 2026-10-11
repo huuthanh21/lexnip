@@ -4,8 +4,8 @@ if (@($AgentChecks, $Smoke, $SettingsSmoke, $TrustCertificate).Where({ $_ }).Cou
 if ($NoWait -and ($AgentChecks -or $Smoke -or $SettingsSmoke)) { throw 'Diagnostic modes must wait for their result.' }
 $bundleRoot = $PSScriptRoot
 $appDirectory = Join-Path $bundleRoot 'app'
-$exe = Join-Path $appDirectory 'OverlayPrototype.exe'
-$msix = Join-Path $bundleRoot 'Lexnip.Prototype.msix'
+$exe = Join-Path $appDirectory 'Lexnip.exe'
+$msix = Join-Path $bundleRoot 'Lexnip.msix'
 if (-not (Test-Path -LiteralPath $exe) -or -not (Test-Path -LiteralPath $msix)) { throw 'Extract the complete Lexnip bundle before launch.' }
 if ($TrustCertificate) {
     # This explicitly requested setup step needs an elevated PowerShell window.
@@ -21,8 +21,9 @@ if (-not $AgentChecks) {
     New-Item -ItemType Directory -Force -Path $identityDirectory | Out-Null
     $registrationPath = Join-Path $identityDirectory 'external-location.txt'
     $existing = Get-AppxPackage -Name 'Lexnip.Prototype'
+    $registeredExecutable = if ($existing) { (Get-AppxPackageManifest -Package $existing.PackageFullName).Package.Applications.Application.Executable } else { $null }
     $previousLocation = if (Test-Path -LiteralPath $registrationPath) { (Get-Content -LiteralPath $registrationPath -Raw).Trim() } else { $null }
-    if (-not $existing -or $previousLocation -ne $appDirectory) {
+    if (-not $existing -or $previousLocation -ne $appDirectory -or $registeredExecutable -ne 'Lexnip.exe') {
         if ($existing) {
             if (-not $previousLocation -or -not (Test-Path -LiteralPath $previousLocation)) {
                 throw 'The previous Lexnip package location is unavailable. Run scripts/lexnip.ps1 from the source checkout to repair its recorded development location first.'

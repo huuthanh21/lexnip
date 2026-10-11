@@ -1,8 +1,8 @@
 using Lexnip.Connection;
-using Lexnip.OverlayPrototype;
+using Lexnip.App.Platform;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using static Lexnip.OverlayPrototype.Native;
+using static Lexnip.App.Platform.Native;
 
 namespace Lexnip.App;
 

@@ -5,9 +5,9 @@ using Windows.ApplicationModel;
 using Windows.Globalization;
 using Windows.Graphics.Imaging;
 using Windows.Media.Ocr;
-using static Lexnip.OverlayPrototype.Native;
+using static Lexnip.App.Platform.Native;
 
-namespace Lexnip.OverlayPrototype;
+namespace Lexnip.App.Platform;
 
 internal sealed class MonitorOcr
 {
@@ -18,7 +18,7 @@ internal sealed class MonitorOcr
     internal MonitorOcr()
     {
         try { Identity = Package.Current.Id.FullName; }
-        catch (Exception e) { throw new InvalidOperationException("Windows OCR needs package identity. Run scripts/overlay.ps1 -Ocr to register the development identity.", e); }
+        catch (Exception e) { throw new InvalidOperationException("Windows OCR needs package identity. Start Lexnip through Run.cmd to register its identity.", e); }
         Languages = string.Join(", ", OcrEngine.AvailableRecognizerLanguages.Select(l => l.LanguageTag));
         MaximumDimension = (int)OcrEngine.MaxImageDimension;
         var english = OcrEngine.AvailableRecognizerLanguages.FirstOrDefault(l => l.LanguageTag == "en-US") ??
@@ -58,7 +58,7 @@ internal sealed class MonitorOcr
         var result = await engine.RecognizeAsync(bitmap);
         watch.Stop();
         if (result.TextAngle is double angle && Math.Abs(angle) > 2)
-            throw new InvalidOperationException($"Rotated OCR text ({angle:F1} degrees) is outside this horizontal-dialogue prototype; capture again on horizontal dialogue.");
+            throw new InvalidOperationException($"Rotated OCR text ({angle:F1} degrees) is outside the supported horizontal dialogue; capture again on horizontal dialogue.");
         var lines = result.Lines.Where(l => l.Words.Count > 0).Select(l => new CapturedLine(l.Words.Select(w => new CapturedWord(w.Text, OcrSnapshot.Map(w.BoundingRect, monitor, bitmap.PixelWidth, bitmap.PixelHeight))).ToArray())).ToArray();
         return new(lines, bitmap.PixelWidth, bitmap.PixelHeight, captureMs, watch.Elapsed.TotalMilliseconds, total.Elapsed.TotalMilliseconds);
     }
