@@ -10,7 +10,7 @@ internal sealed partial class LookupController
         {
             if (state.Mode != LookupMode.Selection || state.Snapshot is null) return Task.CompletedTask;
             var snapshot = state.Snapshot;
-            var target = snapshot.Words.FirstOrDefault(w => w.Bounds.Contains(point) &&
+            var target = snapshot.LookupTargets.FirstOrDefault(w => w.Bounds.Contains(point) &&
                 IsLookupTarget(w.Text));
             if (target is null) return Task.CompletedTask;
             Cancel(); lifetime = new(); clock = Stopwatch.StartNew();
@@ -29,7 +29,7 @@ internal sealed partial class DefinitionOverlay
     {
         if (ViewState.Mode != LookupMode.Selection || Panel.Contains(local)) return null;
         var screen = new Point(local.X + Monitor.Left, local.Y + Monitor.Top);
-        return ViewState.Snapshot?.Words.FirstOrDefault(w => w.Bounds.Contains(screen) && LookupController.IsLookupTarget(w.Text));
+        return ViewState.Snapshot?.LookupTargets.FirstOrDefault(w => w.Bounds.Contains(screen) && LookupController.IsLookupTarget(w.Text));
     }
     void ResetSelectionBackdrop()
     {
@@ -42,7 +42,7 @@ internal sealed partial class DefinitionOverlay
         // Panel actions continue through the shared handler. All other clicks retain selection.
         if (ViewState.Context is not null && Panel.Contains(local)) return;
         handled = true;
-        var target = ViewState.Snapshot?.Words.FirstOrDefault(w => w.Bounds.Contains(screen));
+        var target = ViewState.Snapshot?.LookupTargets.FirstOrDefault(w => w.Bounds.Contains(screen));
         if (target is not null) { Cursor = screen; LayoutPanel(); }
         _ = controller.SelectAsync(screen);
     }

@@ -23,7 +23,8 @@ internal sealed class SelectionBackdrop
             for (int c = 0; c < 3; c++) pixels[i + c] = original is null ? (byte)24 : (byte)(original.Pixels[i + c] * .42);
         }
         int padding = Math.Max(4, (int)Math.Round(6 * scale));
-        Containers = snapshot.Blocks.Where(b => b.SelectMany(l => l.Words).Any(w => LookupController.IsLookupTarget(w.Text)))
+        var selectableSources = snapshot.LookupTargets.Select(w => w.SourceWord ?? w).ToHashSet();
+        Containers = snapshot.Blocks.Where(b => b.SelectMany(l => l.Words).Any(selectableSources.Contains))
             .Select(b => new Rect(
                 Math.Max(0, b.Min(l => l.Bounds.Left) - monitor.Left - padding),
                 Math.Max(0, b.Min(l => l.Bounds.Top) - monitor.Top - padding),

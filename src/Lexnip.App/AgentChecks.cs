@@ -13,6 +13,7 @@ internal static partial class AgentChecks
     internal static async Task<int> RunAsync()
     {
         RunOcrChecks();
+        await RunCompoundOcrChecksAsync();
         await RunTranslationChecksAsync();
         var line = new CapturedLine([
             new("A", new(10, 10, 30, 35)), new("weary", new(35, 10, 100, 35)),

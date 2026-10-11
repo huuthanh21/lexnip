@@ -5,6 +5,12 @@ internal static class Program
     [STAThread]
     static int Main(string[] args)
     {
+        if (args.Contains("--ocr-checks")) return AgentChecks.RunOcrOnlyAsync().GetAwaiter().GetResult();
+        if (args.Length >= 3 && args[0] == "--ocr-image")
+        {
+            WinRT.ComWrappersSupport.InitializeComWrappers();
+            return AgentChecks.RunOcrImageAsync(args[1], args[2]).GetAwaiter().GetResult();
+        }
         using var instance = new Mutex(true, "Local\\Lexnip.OverlayPrototype", out var created);
         if (!created) return 2;
         var diagnostic = args.Contains("--agent-checks") ? "agent-checks.txt" : args.Contains("--translation-smoke") ? "translation-native-smoke.txt" : null;

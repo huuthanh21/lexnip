@@ -30,7 +30,7 @@ internal sealed partial class LookupController(IMonitorCapture capture, IDefinit
     LookupState state = new(0, LookupMode.Closed);
     internal LookupState State { get { lock (sync) return state; } }
     internal event Action<LookupState>? Changed;
-    internal static bool IsLookupTarget(string text) => System.Text.RegularExpressions.Regex.IsMatch(OcrSnapshot.CleanWord(text), @"^[A-Za-z]+(?:['’-][A-Za-z]+)*$");
+    internal static bool IsLookupTarget(string text) => OcrSnapshot.IsLookupTarget(text);
     internal Task ActivateAsync(Point cursor)
     {
         lock (sync)
@@ -47,7 +47,7 @@ internal sealed partial class LookupController(IMonitorCapture capture, IDefinit
         try
         {
             var snapshot = await capture.CaptureAsync(cursor, ct);
-            var target = snapshot.Words.FirstOrDefault(w => w.Bounds.Contains(cursor) &&
+            var target = snapshot.LookupTargets.FirstOrDefault(w => w.Bounds.Contains(cursor) &&
                 IsLookupTarget(w.Text));
             lock (sync)
             {
