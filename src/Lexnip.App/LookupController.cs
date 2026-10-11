@@ -30,6 +30,7 @@ internal sealed partial class LookupController(IMonitorCapture capture, IDefinit
     LookupState state = new(0, LookupMode.Closed);
     internal LookupState State { get { lock (sync) return state; } }
     internal event Action<LookupState>? Changed;
+    internal static bool IsLookupTarget(string text) => System.Text.RegularExpressions.Regex.IsMatch(OcrSnapshot.CleanWord(text), @"^[A-Za-z]+(?:['’-][A-Za-z]+)*$");
     internal Task ActivateAsync(Point cursor)
     {
         lock (sync)
@@ -47,7 +48,7 @@ internal sealed partial class LookupController(IMonitorCapture capture, IDefinit
         {
             var snapshot = await capture.CaptureAsync(cursor, ct);
             var target = snapshot.Words.FirstOrDefault(w => w.Bounds.Contains(cursor) &&
-                System.Text.RegularExpressions.Regex.IsMatch(OcrSnapshot.CleanWord(w.Text), @"^[A-Za-z]+(?:['’-][A-Za-z]+)*$"));
+                IsLookupTarget(w.Text));
             lock (sync)
             {
                 if (!Current(request)) return;
@@ -95,7 +96,7 @@ internal sealed partial class LookupController(IMonitorCapture capture, IDefinit
             if (!state.IsOpen) return Task.CompletedTask;
             if (state.Context is null) return ActivateAsync(lastCursor);
             Cancel(); lifetime = new(); clock = Stopwatch.StartNew();
-            Publish(state with { Generation = ++generation, IsLoading = true, Error = null, Meaning = "", Definition = null, FirstMeaningMs = null });
+            Publish(state with { Generation = ++generation, IsLoading = true, Error = null, Meaning = "", Definition = null, FirstMeaningMs = null, IsTranslationLoading = false });
             return DefineAsync(generation, lifetime.Token);
         }
     }

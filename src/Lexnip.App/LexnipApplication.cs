@@ -15,6 +15,8 @@ internal sealed partial class LexnipApplication(bool smoke, bool settingsSmoke =
     internal DesktopCapture? Capture;
     internal TrayIcon? Tray;
     bool quitting;
+    SmokeDefinitions? smokeDefinitions;
+    SmokeTranslations? smokeTranslations;
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         Shell = new Window { Title = "Lexnip" };
@@ -27,10 +29,12 @@ internal sealed partial class LexnipApplication(bool smoke, bool settingsSmoke =
         try
         {
             Connection = new(); Capture = new(new MonitorOcr());
-            Controller = new(Capture, new ChatGptDefinitionProvider(Connection)); Overlay = new(Controller);
+            var definitions = new ChatGptDefinitionProvider(Connection);
+            Controller = new(Capture, smoke ? smokeDefinitions = new(definitions) : definitions); Overlay = new(Controller);
             Capture.Overlay = Overlay; Capture.ShellHwnd = WinRT.Interop.WindowNative.GetWindowHandle(Shell);
             SetWindowDisplayAffinity(Capture.ShellHwnd, 0x11); Overlay.Start();
             InitializeTranslation(); InitializeSettings(panel);
+            if (smoke) Controller.TranslationProvider = smokeTranslations = new(new ChatGptTranslationProvider(Connection));
             var quit = new Button { Content = "Quit" }; quit.Click += (_, _) => Quit(); panel.Children.Add(quit);
             Tray = new(ShowSettings, Quit);
         }
@@ -57,6 +61,8 @@ internal sealed partial class LexnipApplication(bool smoke, bool settingsSmoke =
     partial void CloseSettings();
     async Task SmokeAsync()
     {
+        var reportPath = Path.Combine(AppContext.BaseDirectory, "integrated-smoke.txt");
+        File.WriteAllText(reportPath, "RUNNING; no completed result for this run.\n");
         try
         {
             if (Overlay is null || Controller is null || Capture is null || Connection is null) throw new InvalidOperationException("App prerequisites failed.");
@@ -85,18 +91,49 @@ internal sealed partial class LexnipApplication(bool smoke, bool settingsSmoke =
                 throw new InvalidOperationException("Own UI contaminated capture.");
             await Task.Delay(100);
             if (!IsWindowVisible(Overlay.Hwnd) || !IsWindowVisible(Capture.ShellHwnd)) throw new InvalidOperationException("Overlay or shell restoration missing.");
+            if (smokeDefinitions!.Samples.Count != 1 || smokeTranslations!.Samples.Count != 0)
+                throw new InvalidOperationException("Direct lookup made unexpected inference requests before translation click.");
+            var directDefinition = state.Definition;
+            var directSource = state.Context!.Sentence;
+            var directCompletedMs = timer.Elapsed.TotalMilliseconds;
+            var translationMs = await ClickSmokeTranslationAsync(directSource);
+            if (Controller.State.Definition != directDefinition || Controller.State.Context?.Sentence != directSource)
+                throw new InvalidOperationException("Direct translation replaced English definition or source.");
+
+            // Explicit activation is the only second capture. The overlay and Settings are visible before capture.
+            var away = new Point(monitor.Right - 30, monitor.Bottom - 30);
+            SendMessage(Overlay.Hwnd, DefinitionOverlay.ActivateMessage, away.X, away.Y);
+            await WaitSmokeAsync(() => !Controller.State.IsLoading, "selection OCR");
+            if (Controller.State.Mode != LookupMode.Selection || Controller.State.Context is not null || Capture.Count != 2 || smokeDefinitions.Samples.Count != 1 || smokeTranslations.Samples.Count != 1)
+                throw new InvalidOperationException("Away activation did not enter selection using exactly one fresh capture and no inference.");
+            if (Controller.State.Snapshot!.Words.Any(w => w.Text.Contains("Lexnip", StringComparison.OrdinalIgnoreCase) || w.Text.Contains("Vietnamese", StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidOperationException("Refreshed selection OCR captured own UI.");
+            var selected = Controller.State.Snapshot.Words.Single(w => OcrSnapshot.CleanWord(w.Text).Equals("weary", StringComparison.OrdinalIgnoreCase));
+            var selectedPoint = new Point((selected.Bounds.Left + selected.Bounds.Right) / 2, (selected.Bounds.Top + selected.Bounds.Bottom) / 2);
+            SendMessage(Overlay.Hwnd, DefinitionOverlay.ClickMessage, selectedPoint.X, selectedPoint.Y);
+            await WaitSmokeAsync(() => !Controller.State.IsLoading && Controller.State.Context is not null, "selected definition");
+            if (Controller.State.Error is not null || Controller.State.Definition?.Word != "weary" || Controller.State.Mode != LookupMode.Selection || Capture.Count != 2 || smokeDefinitions.Samples.Count != 2 || smokeTranslations.Samples.Count != 1)
+                throw new InvalidOperationException("Selecting a captured word did not complete its definition without recapture or translation.");
+            var selectionDefinition = Controller.State.Definition;
+            var selectionSource = Controller.State.Context!.Sentence;
+            var selectionState = Controller.State;
+            var selectionTranslationMs = await ClickSmokeTranslationAsync(selectionSource);
+            if (Controller.State.Definition != selectionDefinition || Controller.State.Context?.Sentence != selectionSource || Controller.State.Mode != LookupMode.Selection || Capture.Count != 2 || smokeTranslations.Samples.Count != 2)
+                throw new InvalidOperationException("Selection translation changed English definition, source, mode or capture count.");
             var after = await Connection.StatusAsync();
-            if (before.HostId != after.HostId || before.ActiveClientId != after.ActiveClientId)
+            var afterAccount = after.Accounts.Single(a => a.ClientId == after.ActiveClientId);
+            if (before.HostId != after.HostId || before.ActiveClientId != after.ActiveClientId || account.Email != afterAccount.Email || account.Model != afterAccount.Model || account.ReasoningEffort != afterAccount.ReasoningEffort)
                 throw new InvalidOperationException("Application/account identity changed.");
-            var report = $"PASS real integrated direct lookup; own-process controlled text; one monitor capture/OCR; saved renewable plan account reused without consent; host and account identity preserved.\n" +
-                $"Model=gpt-6-luna; effort=none; captureMs={state.Snapshot.CaptureMs:F1}; ocrMs={state.Snapshot.OcrMs:F1}; totalOcrMs={state.Snapshot.TotalMs:F1}; activationToFirstMeaningMs={state.FirstMeaningMs:F1}; completedMs={timer.Elapsed.TotalMilliseconds:F1}.\n" +
+            var report = $"PASS real integrated direct and selection definitions plus clicked Vietnamese translations; 4 real requests; own-process controlled text; exactly two monitor captures/OCR; no inference on away activation; no translation before click; saved renewable plan account reused without consent; host and account identity preserved.\n" +
+                $"Definition model=gpt-6-luna; effort=none; directCaptureMs={state.Snapshot.CaptureMs:F1}; directOcrMs={state.Snapshot.OcrMs:F1}; directTotalOcrMs={state.Snapshot.TotalMs:F1}; directFirstMeaningMs={state.FirstMeaningMs:F1}; directCompletedMs={directCompletedMs:F1}; selectionTotalOcrMs={selectionState.Snapshot!.TotalMs:F1}; selectionFirstMeaningMs={selectionState.FirstMeaningMs:F1}.\n" +
                 "Validated definition fields and original synthetic sentence rendered. Game and physical mouse acceptance remain in ticket 08.\n";
-            SendMessage(Overlay.Hwnd, DefinitionOverlay.ClickMessage, monitor.Left + 1, monitor.Top + 1);
+            report += $"Translation model=gpt-6.1-sol; effort=low; directMs={translationMs:F1}; selectionMs={selectionTranslationMs:F1}; English definitions/source unchanged in both modes.\n";
+            SendMessage(Overlay.Hwnd, DefinitionOverlay.DismissMessage, 0, 0);
             await Task.Delay(100);
-            if (Controller.State.IsOpen || IsWindowVisible(Overlay.Hwnd)) throw new InvalidOperationException("Outside click dismissal failed.");
-            Controller.Dispose(); Overlay.Dispose();
-            if (!Overlay.HooksRemoved || IsWindow(Overlay.Hwnd)) throw new InvalidOperationException("Hooks/window cleanup failed.");
-            report += "PASS native outside click dismissal; Quit removes mouse and keyboard hooks and overlay.\n";
+            if (Controller.State.IsOpen || IsWindowVisible(Overlay.Hwnd)) throw new InvalidOperationException("Selection dismissal failed.");
+            Quit();
+            if (!Overlay.HooksRemoved || IsWindow(Overlay.Hwnd) || Tray is null || Tray.Added || IsWindow(Tray.Hwnd)) throw new InvalidOperationException("Quit hooks/window/tray cleanup failed.");
+            report += "PASS native selection dismissal; actual Quit removes tray, mouse and keyboard hooks and overlay.\n";
             File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "integrated-smoke.txt"), report);
             AppEvidence.Write("integrated-smoke", "PASS; controlled synthetic text only; credentials preserved");
         }

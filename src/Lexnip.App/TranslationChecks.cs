@@ -81,9 +81,10 @@ internal static partial class AgentChecks
         finally { SelectObject(dc, previousFont); DeleteObject(font); ReleaseDC(overlay.Hwnd, dc); }
         int availableHeight = overlay.TranslationBounds.Top - overlay.Panel.Top - (int)(24 * overlay.Scale);
         int availableTranslationHeight = overlay.TranslationBounds.Height - (int)(12 * overlay.Scale);
-        if (requiredHeight > availableHeight)
+        SendMessage(overlay.Hwnd, 0x000F, 0, 0);
+        if (requiredHeight > availableHeight && overlay.ContentOverflow == 0)
             throw new InvalidOperationException($"Long definition and source need {requiredHeight}px, but translation overlay leaves {availableHeight}px for them.");
-        if (translationRequiredHeight > availableTranslationHeight)
+        if (translationRequiredHeight > availableTranslationHeight && overlay.TranslationOverflow == 0)
             throw new InvalidOperationException($"Vietnamese translation needs {translationRequiredHeight}px, but its area provides {availableTranslationHeight}px.");
         if (overlay.TranslationBounds.Top <= overlay.Panel.Top || overlay.TranslationBounds.Bottom >= overlay.Panel.Bottom ||
             overlay.TranslationRetryBounds.Bottom >= overlay.Panel.Bottom)
@@ -142,6 +143,45 @@ internal static partial class AgentChecks
         Check(replaceDelay.Cancellation.IsCancellationRequested && replacing.State.Context?.Word == "weary", "replacing a lookup cancels its previous translation");
         replaceDelay.Succeed("Late Vietnamese"); await oldTranslation;
         Check(replacing.State.Context?.Word == "weary" && replacing.State.Translation is null, "late translation from replaced lookup cannot alter the new overlay");
+
+        var retryDelay = new DelayedTranslationProvider();
+        using var definitionRetry = new LookupController(new TranslationCapture(snapshot), new TranslationDefinitionProvider()) { TranslationProvider = retryDelay };
+        await definitionRetry.ActivateAsync(new(150, 20));
+        var cancelledTranslation = definitionRetry.TranslateAsync(); await retryDelay.Started.Task;
+        await definitionRetry.RetryAsync();
+        Check(retryDelay.Cancellation.IsCancellationRequested && !definitionRetry.State.IsTranslationLoading,
+            "definition Retry cancels pending translation and makes Translate sentence available again");
+        retryDelay.Succeed("Obsolete Vietnamese"); await cancelledTranslation;
+        Check(definitionRetry.State.Translation is null && !definitionRetry.State.IsTranslationLoading,
+            "cancelled translation cannot publish after definition Retry");
+
+        var selectionDelay = new DelayedTranslationProvider();
+        using var selection = new LookupController(new TranslationCapture(snapshot), new TranslationDefinitionProvider()) { TranslationProvider = selectionDelay };
+        await selection.ActivateAsync(new(450, 100)); await selection.SelectAsync(new(150, 20));
+        Check(selection.State.Mode == LookupMode.Selection && selectionDelay.Cancellation == default,
+            "selection definition does not automatically request sentence translation");
+        var selectedTranslation = selection.TranslateAsync(); await selectionDelay.Started.Task;
+        await selection.SelectAsync(new(50, 20));
+        Check(selectionDelay.Cancellation.IsCancellationRequested && !selection.State.IsTranslationLoading && selection.State.Context?.Word == "weary",
+            "changing selected word cancels translation while keeping selection mode available");
+        selectionDelay.Succeed("Wrong word translation"); await selectedTranslation;
+        Check(selection.State.Translation is null && selection.State.Context?.Word == "weary",
+            "late translation cannot overwrite a newly selected word");
+        selection.TranslationProvider = new FailingTranslationProvider();
+        await selection.TranslateAsync(); await selection.RetryTranslationAsync();
+        Check(selection.State.Translation == "Một thám tử đang chờ." && selection.State.Mode == LookupMode.Selection,
+            "selection mode supports independent sentence translation Retry");
+
+        using var both = new LookupController(new TranslationCapture(snapshot), new FailureProvider()) { TranslationProvider = new FailingTranslationProvider() };
+        await both.ActivateAsync(new(150, 20)); await both.TranslateAsync();
+        Check(both.State.Error is not null && both.State.TranslationError is not null,
+            "definition and translation failures remain independently visible");
+        await both.RetryTranslationAsync();
+        Check(both.State.Error is not null && both.State.Translation is not null,
+            "translation Retry does not clear an independent definition failure");
+        await both.RetryAsync();
+        Check(both.State.Error is null && both.State.Definition is not null && both.State.Translation is not null,
+            "definition Retry preserves a completed translation");
 
         var fallback = new OcrSnapshot([new CapturedLine([
             new("Lanterns", new(10, 10, 70, 35)), new("glimmer", new(75, 10, 145, 35)), new("above", new(150, 10, 205, 35)), new("the", new(210, 10, 240, 35)), new("quiet", new(245, 10, 300, 35)), new("harbor", new(305, 10, 370, 35))])], 500, 200, 0, 0, 0);
