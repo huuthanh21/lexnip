@@ -19,10 +19,21 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets/Lexnip.ico</ApplicationIcon>
+    <!-- Sparse identity on App SDK 1.8 requires this default resource index name. -->
+    <ProjectPriFileName>resources.pri</ProjectPriFileName>
   </PropertyGroup>
   <ItemGroup>
+    <Content Update="Assets\Lexnip.ico" CopyToOutputDirectory="PreserveNewest" />
+    <Content Update="Assets\logo.png" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../Lexnip.Connection/Lexnip.Connection.csproj" />
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260921001" />
+    <PackageReference Include="Vortice.Direct2D1" Version="3.8.3" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.4654" PrivateAssets="all" />
   </ItemGroup>
+  <Target Name="PublishWinUIResources" BeforeTargets="ComputeFilesToPublish" DependsOnTargets="Build">
+    <ItemGroup>
+      <ResolvedFileToPublish Include="$(TargetDir)resources.pri" RelativePath="resources.pri" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
 </Project>

@@ -29,14 +29,17 @@ if (-not $PrepareOnly -and $existing -and $existing.Version -eq '0.2.0.0' -and $
 $packageDir = Join-Path $identityDir 'package'
 New-Item -ItemType Directory -Force -Path (Join-Path $packageDir 'Assets') | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../src/Lexnip.App/Identity/AppxManifest.xml') -Destination $packageDir
-# A generated development package logo, never a game capture.
+# Package the same product icon used by the app and tray.
 Add-Type -AssemblyName System.Drawing
+$iconMaster = [System.Drawing.Image]::FromFile((Join-Path $ExternalLocation 'Assets/logo.png'))
 $logo = New-Object System.Drawing.Bitmap 150,150
 $graphics = [System.Drawing.Graphics]::FromImage($logo)
-try { $graphics.Clear([System.Drawing.Color]::FromArgb(22,32,48)); $logo.Save((Join-Path $packageDir 'Assets/logo.png')) }
-finally { $graphics.Dispose(); $logo.Dispose() }
-New-Item -ItemType Directory -Force -Path (Join-Path $ExternalLocation 'Assets') | Out-Null
-Copy-Item -LiteralPath (Join-Path $packageDir 'Assets/logo.png') -Destination (Join-Path $ExternalLocation 'Assets/logo.png')
+try {
+    $graphics.Clear([System.Drawing.Color]::Transparent)
+    $graphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+    $graphics.DrawImage($iconMaster, 0, 0, 150, 150)
+    $logo.Save((Join-Path $packageDir 'Assets/logo.png'))
+} finally { $graphics.Dispose(); $logo.Dispose(); $iconMaster.Dispose() }
 $sdkTools = Join-Path $env:USERPROFILE '.nuget/packages/microsoft.windows.sdk.buildtools/10.0.26100.4654/bin/10.0.26100.0/x64'
 if (-not (Test-Path -LiteralPath (Join-Path $sdkTools 'makeappx.exe'))) { throw 'Windows SDK package tools missing; run Build.ps1 to restore them.' }
 $cert = Get-ChildItem Cert:/CurrentUser/My | Where-Object { $_.Subject -eq 'CN=Lexnip Development' -and $_.NotAfter -gt (Get-Date).AddDays(7) } | Select-Object -First 1

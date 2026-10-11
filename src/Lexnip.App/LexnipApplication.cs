@@ -6,8 +6,14 @@ using static Lexnip.App.Platform.Native;
 
 namespace Lexnip.App;
 
-internal sealed partial class LexnipApplication(bool smoke, bool settingsSmoke = false) : Application
+public sealed partial class LexnipApplication : Application
 {
+    readonly bool smoke, settingsSmoke, uiPreview, selectionSmoke;
+    internal LexnipApplication(bool smoke, bool settingsSmoke = false, bool uiPreview = false, bool selectionSmoke = false)
+    {
+        this.smoke = smoke; this.settingsSmoke = settingsSmoke; this.uiPreview = uiPreview; this.selectionSmoke = selectionSmoke;
+        InitializeComponent();
+    }
     internal Window? Shell;
     internal ChatGptConnection? Connection;
     internal LookupController? Controller;
@@ -17,36 +23,71 @@ internal sealed partial class LexnipApplication(bool smoke, bool settingsSmoke =
     bool quitting;
     SmokeDefinitions? smokeDefinitions;
     SmokeTranslations? smokeTranslations;
+    string startupStage = "resources";
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        Shell = new Window { Title = "Lexnip" };
-        var panel = new StackPanel { Spacing = 16, Padding = new Thickness(24) };
-        panel.Children.Add(new TextBlock { Text = "Lexnip", FontSize = 28 });
-        var status = new TextBlock { TextWrapping = TextWrapping.Wrap, Text = "Configure activation and your ChatGPT connection. Closing Settings keeps Lexnip in the system tray." };
+        if (selectionSmoke) { _ = SelectionSmokeAsync(); return; }
+        if (settingsSmoke) UnhandledException += (_, e) => File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "settings-smoke.txt"), "FAIL UI at " + startupStage + ": " + e.Exception);
+        Shell = new Window { Title = "Lexnip Settings", SystemBackdrop = new Microsoft.UI.Xaml.Media.MicaBackdrop() };
+        Shell.AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "Lexnip.ico"));
+        var panel = new StackPanel { Spacing = 24, Padding = new Thickness(32, 24, 32, 24), MaxWidth = 880, HorizontalAlignment = HorizontalAlignment.Stretch };
+        panel.Children.Add(SettingsDesign.Heading("Settings", 28));
+        var status = SettingsDesign.Text("", secondary: true); status.Visibility = Visibility.Collapsed;
         panel.Children.Add(status);
-        Shell.Content = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-        Shell.AppWindow.Resize(new Windows.Graphics.SizeInt32(640, 560));
+        var root = new Grid();
+        root.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new() { Height = new(1, GridUnitType.Star) });
+        var titleBar = new TitleBar { Title = "Lexnip", IconSource = new ImageIconSource { ImageSource = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri("ms-appx:///Assets/logo.png")) } };
+        root.Children.Add(titleBar);
+        var scroll = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        Grid.SetRow(scroll, 1); root.Children.Add(scroll);
+        Shell.Content = root; Shell.ExtendsContentIntoTitleBar = true; Shell.SetTitleBar(titleBar);
+        void UpdateCaptionColors()
+        {
+            var dark = root.ActualTheme == ElementTheme.Dark;
+            var caption = Shell.AppWindow.TitleBar;
+            caption.ButtonBackgroundColor = caption.ButtonInactiveBackgroundColor = Microsoft.UI.Colors.Transparent;
+            caption.ButtonForegroundColor = dark ? Microsoft.UI.Colors.White : Microsoft.UI.Colors.Black;
+            caption.ButtonInactiveForegroundColor = Microsoft.UI.Colors.Gray;
+            caption.ButtonHoverBackgroundColor = Windows.UI.Color.FromArgb(32, 128, 128, 128);
+            caption.ButtonHoverForegroundColor = caption.ButtonForegroundColor;
+        }
+        root.ActualThemeChanged += (_, _) => UpdateCaptionColors(); UpdateCaptionColors();
+        var shellHwnd = WinRT.Interop.WindowNative.GetWindowHandle(Shell);
+        var scale = GetDpiForWindow(shellHwnd) / 96.0;
+        var work = Microsoft.UI.Windowing.DisplayArea.GetFromWindowId(Shell.AppWindow.Id, Microsoft.UI.Windowing.DisplayAreaFallback.Nearest).WorkArea;
+        Shell.AppWindow.Resize(new Windows.Graphics.SizeInt32(Math.Min((int)(800 * scale), work.Width - 32), Math.Min((int)(760 * scale), work.Height - 32)));
+        if (Shell.AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter settingsPresenter)
+            settingsPresenter.PreferredMinimumWidth = Math.Min((int)(520 * scale), work.Width - 32);
         try
         {
+            startupStage = "connection and OCR";
             Connection = new(); Capture = new(new MonitorOcr());
+            startupStage = "controller and overlay";
             var definitions = new ChatGptDefinitionProvider(Connection);
-            Controller = new(Capture, smoke ? smokeDefinitions = new(definitions) : definitions); Overlay = new(Controller);
+            Controller = uiPreview ? new(new PreviewCapture(), new PreviewDefinition()) : new(Capture, smoke ? smokeDefinitions = new(definitions) : definitions); Overlay = new(Controller);
             Capture.Overlay = Overlay; Capture.ShellHwnd = WinRT.Interop.WindowNative.GetWindowHandle(Shell);
-            SetWindowDisplayAffinity(Capture.ShellHwnd, 0x11); Overlay.Start();
+            if (!uiPreview) SetWindowDisplayAffinity(Capture.ShellHwnd, 0x11);
+            Overlay.Start(excludeFromCapture: !uiPreview);
+            startupStage = "settings controls";
             InitializeTranslation(); InitializeSettings(panel);
+            if (uiPreview) Controller.TranslationProvider = new PreviewTranslation();
             if (smoke) Controller.TranslationProvider = smokeTranslations = new(new ChatGptTranslationProvider(Connection));
-            var quit = new Button { Content = "Quit" }; quit.Click += (_, _) => Quit(); panel.Children.Add(quit);
-            Tray = new(ShowSettings, Quit);
+            var quit = new Button { Content = "Quit Lexnip", VerticalAlignment = VerticalAlignment.Center }; quit.Click += (_, _) => Quit();
+            quit.HorizontalAlignment = HorizontalAlignment.Right;
+            panel.Children.Add(quit);
+            startupStage = "tray"; Tray = new(ShowSettings, Quit, excludeFromCapture: !uiPreview); startupStage = "ready";
         }
         catch (Exception error)
-        { status.Text = error.Message; AppEvidence.Write("startup-prerequisite-failure", error.GetType().Name); Environment.ExitCode = 1; }
+        { status.Text = error.Message; status.Visibility = Visibility.Visible; AppEvidence.Write("startup-prerequisite-failure", error.GetType().Name); Environment.ExitCode = 1; }
         Shell.AppWindow.Closing += (_, eventArgs) => { if (!quitting && Tray is { Added: true }) { eventArgs.Cancel = true; Shell.AppWindow.Hide(); } };
         Shell.Closed += (_, _) => Cleanup();
         if (Tray is null) Shell.Activate();
         if (smoke) _ = SmokeAsync();
         if (settingsSmoke) _ = SettingsSmokeAsync();
+        if (uiPreview) ShowSettings();
     }
-    internal void ShowSettings() { if (quitting) return; Shell!.Activate(); _ = RefreshConnectionAsync(); }
+    internal void ShowSettings() { if (quitting) return; Shell!.Activate(); if (!uiPreview) _ = RefreshConnectionAsync(); }
     internal void Quit() { if (quitting) return; quitting = true; Cleanup(); Shell?.Close(); Exit(); }
     bool cleaned;
     void Cleanup()
@@ -59,6 +100,11 @@ internal sealed partial class LexnipApplication(bool smoke, bool settingsSmoke =
     partial void InitializeTranslation();
     partial void InitializeSettings(StackPanel panel);
     partial void CloseSettings();
+    async Task SelectionSmokeAsync()
+    {
+        Environment.ExitCode = await AgentChecks.RunSelectionSmokeAsync();
+        Exit();
+    }
     async Task SmokeAsync()
     {
         var reportPath = Path.Combine(AppContext.BaseDirectory, "integrated-smoke.txt");

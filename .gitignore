@@ -6,6 +6,7 @@ dist/
 *.user
 *.log
 *.png
+!src/Lexnip.App/Assets/*.png
 *.jpg
 *.pfx
 *.p12

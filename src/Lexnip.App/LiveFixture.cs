@@ -19,8 +19,11 @@ internal sealed class LiveFixture : IDisposable
         Require(RegisterClassEx(ref wc) != 0, "fixture class");
         Hwnd = CreateWindowEx(0x08000080, wc.ClassName!, "Lexnip own-process live fixture", 0x80000000, bounds.Left, bounds.Top, bounds.Width, bounds.Height, 0, 0, wc.Instance, 0);
         Require(Hwnd != 0, "fixture window");
+        // Diagnostic processes are launched with STARTUPINFO's hidden state. The first
+        // ShowWindow can inherit it; the next explicitly presents this owned fixture.
+        ShowWindow(Hwnd, 8); ShowWindow(Hwnd, 8);
         SetWindowPos(Hwnd, -1, bounds.Left, bounds.Top, bounds.Width, bounds.Height, 0x0050);
-        UpdateWindow(Hwnd); DwmFlush();
+        UpdateWindow(Hwnd); Require(GdiFlush(), "fixture paint flush"); DwmFlush();
     }
     nint WndProc(nint hwnd, uint msg, nint wp, nint lp)
     {
@@ -55,7 +58,9 @@ internal sealed class LiveFixture : IDisposable
     }
     internal void ChangeColor(uint color)
     {
-        Color = color; InvalidateRect(Hwnd, 0, false); UpdateWindow(Hwnd); DwmFlush();
+        Color = color; InvalidateRect(Hwnd, 0, false); UpdateWindow(Hwnd);
+        // Capture runs on a different thread: publish this thread's queued GDI drawing first.
+        Require(GdiFlush(), "fixture paint flush"); DwmFlush();
     }
     internal static uint ScreenPixel(Point point)
     {

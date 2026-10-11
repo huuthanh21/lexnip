@@ -12,10 +12,13 @@ internal static partial class AgentChecks
         overlay.Start(installHooks: false);
         await controller.ActivateAsync(new(40, 30)); await controller.TranslateAsync();
         SendMessage(overlay.Hwnd, DefinitionOverlay.StateMessage, 0, 0);
-        overlay.Monitor = new(0, 0, 1920, 1080); overlay.Panel = new(16, 16, 576, 996);
-        overlay.RetryBounds = new(32, 938, 156, 980);
-        // Paint through the native HWND, so tests observe the actual interactive rectangles.
-        SendMessage(overlay.Hwnd, 0x000F, 0, 0);
+        // Configure and paint on the owner thread; a sent WM_PAINT alone doesn't
+        // prevent a preceding state/paint callback from racing fixture writes.
+        overlay.InvokeOnThread(() =>
+        {
+            overlay.Monitor = new(0, 0, 1920, 1080); overlay.Panel = new(16, 16, 576, 996);
+            SendMessage(overlay.Hwnd, 0x000F, 0, 0);
+        });
         Check(overlay.RetryBounds.Right <= overlay.TranslationRetryBounds.Left,
             "simultaneous definition and translation failures have independent native Retry targets");
         var retry = new Point((overlay.RetryBounds.Left + overlay.RetryBounds.Right) / 2, (overlay.RetryBounds.Top + overlay.RetryBounds.Bottom) / 2);
@@ -30,13 +33,42 @@ internal static partial class AgentChecks
         await WaitUntilAsync(() => controller.State.Translation is not null, TimeSpan.FromSeconds(5), "native translation Retry");
         Check(controller.State.Definition is not null && controller.State.TranslationError is null,
             "clicking translation Retry preserves the completed definition");
+        RunRenderingChecks(overlay);
+        overlay.InvokeOnThread(() =>
+        {
+            SendMessage(overlay.Hwnd, DefinitionOverlay.StateMessage, 0, 0);
+            InvalidateRect(overlay.Hwnd, 0, false); UpdateWindow(overlay.Hwnd);
+        });
+        Check(!overlay.ContextExpanded && overlay.ContextBounds.Height > 0, "source sentence starts hidden behind the Context expander");
+        int collapsedHeight = overlay.Panel.Height;
+        var context = overlay.ContextBounds;
+        SendMessage(overlay.Hwnd, DefinitionOverlay.ClickMessage, overlay.Monitor.Left + context.Left + 20, overlay.Monitor.Top + context.Top + 12);
+        overlay.InvokeOnThread(() => { InvalidateRect(overlay.Hwnd, 0, false); UpdateWindow(overlay.Hwnd); });
+        Check(overlay.ContextExpanded && overlay.Panel.Height > collapsedHeight && controller.State.Translation is not null,
+            "Context expands the source sentence without changing the definition or translation");
+        context = overlay.ContextBounds;
+        SendMessage(overlay.Hwnd, DefinitionOverlay.ClickMessage, overlay.Monitor.Left + context.Left + 20, overlay.Monitor.Top + context.Top + 12);
+        overlay.InvokeOnThread(() => { InvalidateRect(overlay.Hwnd, 0, false); UpdateWindow(overlay.Hwnd); });
+        Check(!overlay.ContextExpanded && overlay.Panel.Height == collapsedHeight, "Context collapses back to the compact definition");
 
-        overlay.Scale = 2; overlay.Panel = new(16, 16, 1136, 1064); overlay.RetryBounds = new(32, 948, 296, 1048);
-        overlay.ViewState = controller.State with { Context = controller.State.Context! with { Sentence = string.Join(" ", Enumerable.Repeat("An unusually long captured sentence remains available.", 80)) }, Translation = string.Join(" ", Enumerable.Repeat("Một câu tiếng Việt dài vẫn có thể đọc được.", 80)) };
-        SendMessage(overlay.Hwnd, 0x000F, 0, 0);
+        overlay.InvokeOnThread(() =>
+        {
+            overlay.Scale = 2; overlay.Panel = new(16, 16, 1136, 1064);
+            overlay.ContextExpanded = true;
+            overlay.ViewState = controller.State with { Context = controller.State.Context! with { Sentence = string.Join(" ", Enumerable.Repeat("An unusually long captured sentence remains available.", 80)) }, Translation = string.Join(" ", Enumerable.Repeat("Một câu tiếng Việt dài vẫn có thể đọc được.", 80)) };
+            SendMessage(overlay.Hwnd, 0x000F, 0, 0);
+        });
         Check(overlay.ContentOverflow > 0 && overlay.TranslationOverflow > 0,
             "long English source and Vietnamese result expose overflow at 200 percent display scaling");
         var foreground = GetForegroundWindow();
+        // Wheel messages contain screen coordinates, including monitors with negative origins.
+        var wheelPoint = new Point(overlay.Panel.Left + 80, overlay.Panel.Top + 240);
+        SendMessage(overlay.Hwnd, 0x020A, (nint)(-120L << 16), (nint)((wheelPoint.Y << 16) | (wheelPoint.X & 0xffff)));
+        wheelPoint = new(overlay.TranslationBounds.Left + 80, overlay.TranslationBounds.Top + 40);
+        SendMessage(overlay.Hwnd, 0x020A, (nint)(-120L << 16), (nint)((wheelPoint.Y << 16) | (wheelPoint.X & 0xffff)));
+        Check(overlay.ContentOffset > 0 && overlay.TranslationOffset > 0 && GetForegroundWindow() == foreground,
+            "mouse wheel scrolls the hovered definition or translation region without taking focus");
+        overlay.InvokeOnThread(() => overlay.ContentOffset = overlay.TranslationOffset = 0);
         retry = new((overlay.ContentDownBounds.Left + overlay.ContentDownBounds.Right) / 2, (overlay.ContentDownBounds.Top + overlay.ContentDownBounds.Bottom) / 2);
         SendMessage(overlay.Hwnd, DefinitionOverlay.ClickMessage, retry.X, retry.Y);
         retry = new((overlay.TranslationDownBounds.Left + overlay.TranslationDownBounds.Right) / 2, (overlay.TranslationDownBounds.Top + overlay.TranslationDownBounds.Bottom) / 2);
@@ -57,5 +89,20 @@ internal static partial class AgentChecks
             "definition overlay shows CEFR level alone without an Estimated label");
         SendMessage(overlay.Hwnd, DefinitionOverlay.ClickMessage, 1, 1);
         Check(!controller.State.IsOpen, "native outside click dismisses a direct definition and its translation");
+        await controller.ActivateAsync(new(40, 30));
+        SendMessage(overlay.Hwnd, DefinitionOverlay.StateMessage, 0, 0);
+        SendMessage(overlay.Hwnd, 0x000F, 0, 0);
+        var close = overlay.CloseBounds;
+        SendMessage(overlay.Hwnd, DefinitionOverlay.ClickMessage, overlay.Monitor.Left + (close.Left + close.Right) / 2, overlay.Monitor.Top + (close.Top + close.Bottom) / 2);
+        Check(!controller.State.IsOpen, "native close button dismisses the overlay without taking focus");
+        await controller.ActivateAsync(new(900, 700));
+        overlay.InvokeOnThread(() => { SendMessage(overlay.Hwnd, DefinitionOverlay.StateMessage, 0, 0); InvalidateRect(overlay.Hwnd, 0, false); UpdateWindow(overlay.Hwnd); });
+        Check(overlay.ViewState.Mode == LookupMode.Selection && overlay.ViewState.Context is null && overlay.Panel.Width == 0 && overlay.CloseBounds.Width == 0,
+            "selection shows only word underlines until a lookup target is selected");
+        RunRenderingChecks(overlay, selection: true);
+        SendMessage(overlay.Hwnd, DefinitionOverlay.ClickMessage, overlay.Monitor.Left + 40, overlay.Monitor.Top + 30);
+        await WaitUntilAsync(() => controller.State.Context is not null, TimeSpan.FromSeconds(5), "selection without popper");
+        overlay.InvokeOnThread(() => { SendMessage(overlay.Hwnd, DefinitionOverlay.StateMessage, 0, 0); InvalidateRect(overlay.Hwnd, 0, false); UpdateWindow(overlay.Hwnd); });
+        Check(overlay.Panel.Width > 0 && !overlay.ContextExpanded, "selecting an underlined word opens its definition with Context collapsed");
     }
 }

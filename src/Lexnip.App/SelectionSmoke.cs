@@ -11,6 +11,9 @@ internal static partial class AgentChecks
             GetCursorPos(out var cursor); var monitor = MonitorBounds(cursor);
             using var fixture = new LiveFixture(monitor) { OcrText = "Harbor lamps flickered in the rain.\nA weary detective watched the empty street." };
             fixture.ChangeColor(0x00FFFFFF);
+            if (!IsWindowVisible(fixture.Hwnd))
+                throw new InvalidOperationException("Selection fixture was not presented before capture.");
+            await WaitFor(() => LiveFixture.ScreenPixel(new(monitor.Left + 20, monitor.Top + 300)) == 0x00FFFFFF);
             var capture = new DesktopCapture(new MonitorOcr());
             using var controller = new LookupController(capture,new TestProvider());
             using var overlay = new DefinitionOverlay(controller); capture.Overlay = overlay; overlay.Start();
@@ -53,9 +56,4 @@ internal static partial class AgentChecks
         var timer = System.Diagnostics.Stopwatch.StartNew();
         while (!ready()) { if (timer.Elapsed > TimeSpan.FromSeconds(20)) throw new TimeoutException("Selection smoke timed out."); await Task.Delay(20); }
     }
-}
-internal sealed class SelectionSmokeApplication : Microsoft.UI.Xaml.Application
-{
-    protected override async void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
-    { Environment.ExitCode = await AgentChecks.RunSelectionSmokeAsync(); Exit(); }
 }

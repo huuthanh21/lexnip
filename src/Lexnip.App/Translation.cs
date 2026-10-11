@@ -125,25 +125,39 @@ internal sealed partial class DefinitionOverlay
     {
         UpdateTranslationBounds();
         if (ViewState.Context is null) return;
-        string label = ViewState.IsTranslationLoading ? "Translating to Vietnamese…" :
-            ViewState.TranslationError is not null ? ViewState.TranslationError :
-            ViewState.Translation is not null ? "Vietnamese\n" + ViewState.Translation : "Translate sentence → Vietnamese";
-        ScrollBox(dc, TranslationBounds, label, ViewState.TranslationError is null ? 0x0042382DU : 0x00624B2EU, true);
-        if (ViewState.TranslationError is not null) Box(dc, TranslationRetryBounds, "Retry translation", 0x00624B2EU);
+        if (!ViewState.IsTranslationLoading && ViewState.Translation is null && ViewState.TranslationError is null)
+        {
+            TranslationOffset = TranslationOverflow = 0;
+            ButtonBox(dc, TranslationBounds, "Translate sentence to Vietnamese", false);
+            return;
+        }
+        Rounded(dc, TranslationBounds, palette.Card, palette.Stroke, Px(6));
+        ScrollRuns(dc, TranslationBounds, TranslationRuns(), true);
+        if (ViewState.TranslationError is not null) ButtonBox(dc, TranslationRetryBounds, "Retry translation", true);
     }
 
     void UpdateTranslationBounds()
     {
         bool expanded = ViewState.IsTranslationLoading || ViewState.Translation is not null || ViewState.TranslationError is not null;
-        int bottom = RetryBounds.Top - (int)(12 * Scale);
+        int bottom = RetryBounds.Top - Px(20);
         int available = Math.Max(0, bottom - Panel.Top);
-        int height = Math.Min((int)((expanded ? 220 : 104) * Scale), available / 2);
-        TranslationBounds = new(Panel.Left + 16, bottom - height, Panel.Right - 16, bottom);
-        TranslationRetryBounds = new(Math.Max(Panel.Left + Panel.Width / 2 + 8, Panel.Right - (int)(210 * Scale)), RetryBounds.Top, Panel.Right - 16, RetryBounds.Bottom);
+        int height = Math.Min(Px(expanded ? TranslationPreferredHeight(Panel.Width) : 40), available / 2);
+        TranslationBounds = new(Panel.Left + Px(24), bottom - height, Panel.Right - Px(24), bottom);
+        TranslationRetryBounds = new(Math.Max(Panel.Left + Panel.Width / 2 + Px(8), Panel.Right - Px(180)), RetryBounds.Top, Panel.Right - Px(20), RetryBounds.Bottom);
     }
 
-    private partial int TranslationExtraHeight() => ViewState.Context is null ? 0 :
-        (ViewState.IsTranslationLoading || ViewState.Translation is not null || ViewState.TranslationError is not null) ? 300 : 120;
+    List<TextRun> TranslationRuns() => [new("Vietnamese", 12, 600, palette.Secondary, 8),
+        new(ViewState.IsTranslationLoading ? "Translating…" : ViewState.TranslationError ?? ViewState.Translation!, 14, 400, ViewState.TranslationError is null ? palette.Text : palette.Error)];
+
+    int TranslationPreferredHeight(int width)
+    {
+        palette ??= OverlayPalette.SystemTheme();
+        var dc = GetDC(Hwnd);
+        try { return Math.Clamp((int)Math.Ceiling(MeasureRuns(dc, TranslationRuns(), Math.Max(1, width - Px(112))).Sum() / Scale) + 32, 84, 200); }
+        finally { ReleaseDC(Hwnd, dc); }
+    }
+    private partial int TranslationExtraHeight(int width) => ViewState.Context is null ? 0 :
+        (ViewState.IsTranslationLoading || ViewState.Translation is not null || ViewState.TranslationError is not null) ? TranslationPreferredHeight(width) + 20 : 60;
 
     private partial int TranslationContentBottom(int fallback)
     {
@@ -152,7 +166,7 @@ internal sealed partial class DefinitionOverlay
     }
 }
 
-internal sealed partial class LexnipApplication
+public sealed partial class LexnipApplication
 {
     partial void InitializeTranslation()
     {

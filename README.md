@@ -38,7 +38,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-connection.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File Run.ps1 -SettingsSmoke
 ```
 
-The 76 integrated assertions and 68 connection assertions use controlled fixtures and isolated synthetic credentials. Settings smoke verifies native tray/window/Quit behavior without inference or consent. The optional development command `scripts/lexnip.ps1 -Smoke` performs four real requests against the app's own text fixture and uses the connected account's allowance.
+The 85 integrated assertions and 68 connection assertions use controlled fixtures and isolated synthetic credentials. Settings smoke verifies native tray/window/Quit behavior without inference or consent. The optional development command `scripts/lexnip.ps1 -Smoke` performs four real requests against the app's own text fixture and uses the connected account's allowance.
 
 ## Source and data
 

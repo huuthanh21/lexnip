@@ -1,6 +1,6 @@
 using static Lexnip.App.Platform.Native;
 namespace Lexnip.App;
-internal sealed partial class LexnipApplication
+public sealed partial class LexnipApplication
 {
     async Task SettingsSmokeAsync()
     {
@@ -14,6 +14,12 @@ internal sealed partial class LexnipApplication
             if (Tray is not { Added: true } || Capture is null || Overlay is null) throw new InvalidOperationException("Tray startup failed.");
             if (IsWindowVisible(Capture.ShellHwnd)) throw new InvalidOperationException("Manual startup unexpectedly showed Settings.");
             report += "PASS manual startup creates native tray icon and keeps Settings hidden.\n";
+            SendMessage(Tray.Hwnd, TrayIcon.Callback, 1, 0x205);
+            await Task.Delay(250);
+            if (!Tray.IsMenuOpen) throw new InvalidOperationException("Tray right-click did not open the WinUI menu.");
+            Tray.HideMenu(); await Task.Delay(100);
+            if (Tray.IsMenuOpen || IsWindowVisible(Capture.ShellHwnd)) throw new InvalidOperationException("Closing the tray menu unexpectedly opened Settings.");
+            report += "PASS tray right-click opens a WinUI MenuFlyout and dismisses independently of Settings.\n";
             SendMessage(Tray.Hwnd, TrayIcon.Callback, 1, 0x203);
             await Task.Delay(250);
             if (!IsWindowVisible(Capture.ShellHwnd)) throw new InvalidOperationException("Tray Settings action did not show window.");

@@ -38,19 +38,18 @@ internal sealed partial class DefinitionOverlay
         var candidates = new[] { Panel, new Rect(16,16,16+width,16+height), new Rect(Monitor.Width-width-16,16,Monitor.Width-16,16+height), new Rect(16,Monitor.Height-height-16,16+width,Monitor.Height-16), new Rect(Monitor.Width-width-16,Monitor.Height-height-16,Monitor.Width-16,Monitor.Height-16) };
         int Covered(Rect panel) => ViewState.Snapshot!.Words.Count(w => w.Bounds.Left - Monitor.Left < panel.Right && w.Bounds.Right - Monitor.Left > panel.Left && w.Bounds.Top - Monitor.Top < panel.Bottom && w.Bounds.Bottom - Monitor.Top > panel.Top);
         Panel = candidates.OrderBy(Covered).First();
-        RetryBounds = new(Panel.Left+16,Panel.Bottom-Math.Min((int)(58*Scale),Panel.Height/5),Math.Min(Panel.Left+(int)(140*Scale),Panel.Left+Panel.Width/2-8),Panel.Bottom-16);
+        LayoutActions();
     }
     partial void PaintSelection(nint dc)
     {
         if (ViewState.Mode != LookupMode.Selection || ViewState.Snapshot is null) return;
-        PlaceSelectionPanel();
         foreach (var word in ViewState.Snapshot.Words)
         {
             if (!LookupController.IsLookupTarget(word.Text)) continue;
             var bounds = word.Bounds;
             var underline = new Rect(bounds.Left - Monitor.Left, bounds.Bottom - Monitor.Top,
                 bounds.Right - Monitor.Left, bounds.Bottom - Monitor.Top + Math.Max(2, (int)(2 * Scale)));
-            Fill(dc, underline, 0x006AD6FF);
+            Fill(dc, underline, palette.Accent);
         }
     }
 }

@@ -1,7 +1,7 @@
 using Lexnip.Connection;
 using static Lexnip.App.Platform.Native;
 namespace Lexnip.App;
-internal sealed partial class LexnipApplication
+public sealed partial class LexnipApplication
 {
     async Task<double> ClickSmokeTranslationAsync(string source)
     {
