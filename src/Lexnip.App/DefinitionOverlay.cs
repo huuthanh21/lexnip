@@ -216,6 +216,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
         int width = Math.Min(Px(520), Monitor.Width - 32);
         int baseHeight = ViewState.Context is null ? 200 :
             (ViewState.Definition is null ? 76 : 98) + 100 + Math.Min(260, MeasureDefinitionHeight(width));
+        if (!HasRetryFooter) baseHeight -= 56;
         int height = Math.Min(Px(baseHeight + TranslationExtraHeight(width)), Monitor.Height - 32);
         int left = Math.Clamp(Cursor.X - Monitor.Left + 24, 16, Monitor.Width - width - 16);
         int top = Math.Clamp(Cursor.Y - Monitor.Top + 24, 16, Monitor.Height - height - 16);
@@ -224,6 +225,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
         LayoutActions();
     }
     int Px(double value) => Math.Max(1, (int)Math.Round(value * Scale));
+    bool HasRetryFooter => ViewState.Error is not null || ViewState.TranslationError is not null;
     void LayoutActions()
     {
         if (Panel.Width <= 0) return;
@@ -294,12 +296,15 @@ internal sealed partial class DefinitionOverlay : IDisposable
             Text(dc, new(Panel.Left + Px(24), Panel.Top + Px(62), Panel.Right - Px(24), contentTop + Px(14)), string.Join(" · ", details), 14, 400, palette.Secondary, 0x20 | 0x8000);
             contentTop += Px(22);
         }
-        var content = new Rect(Panel.Left + Px(12), contentTop, Panel.Right - Px(12), TranslationContentBottom(RetryBounds.Top - Px(12)));
+        int contentBottom = HasRetryFooter ? RetryBounds.Top - Px(12) : Panel.Bottom - Px(16);
+        var content = new Rect(Panel.Left + Px(12), contentTop, Panel.Right - Px(12), TranslationContentBottom(contentBottom));
         ScrollRuns(dc, content, DefinitionRuns(), false);
-        var separator = new Rect(Panel.Left + Px(20), RetryBounds.Top - Px(8), Panel.Right - Px(20), RetryBounds.Top - Px(8) + 1);
-        Fill(dc, separator, palette.Stroke);
+        if (HasRetryFooter)
+        {
+            var separator = new Rect(Panel.Left + Px(20), RetryBounds.Top - Px(8), Panel.Right - Px(20), RetryBounds.Top - Px(8) + 1);
+            Fill(dc, separator, palette.Stroke);
+        }
         if (ViewState.Error is not null) ButtonBox(dc, RetryBounds, "Retry definition", true);
-        else Text(dc, RetryBounds, "Esc to close", 12, 400, palette.Secondary, 0x20 | 0x4);
         PaintTranslation(dc);
     }
     [DllImport("gdi32.dll", SetLastError = true)] static extern nint CreateCompatibleBitmap(nint dc, int width, int height);

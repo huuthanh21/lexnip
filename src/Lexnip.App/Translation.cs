@@ -138,7 +138,7 @@ internal sealed partial class DefinitionOverlay
     void UpdateTranslationBounds()
     {
         bool expanded = ViewState.IsTranslationLoading || ViewState.Translation is not null || ViewState.TranslationError is not null;
-        int bottom = RetryBounds.Top - Px(20);
+        int bottom = HasRetryFooter ? RetryBounds.Top - Px(20) : Panel.Bottom - Px(16);
         int available = Math.Max(0, bottom - Panel.Top);
         int height = Math.Min(Px(expanded ? TranslationPreferredHeight(Panel.Width) : 40), available / 2);
         TranslationBounds = new(Panel.Left + Px(24), bottom - height, Panel.Right - Px(24), bottom);
