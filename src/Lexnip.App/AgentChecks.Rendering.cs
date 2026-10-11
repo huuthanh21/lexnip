@@ -48,6 +48,7 @@ internal static partial class AgentChecks
         overlay.InvokeOnThread(() =>
         {
             var previous = overlay.ViewState;
+            var previousCursor = GetCursor();
             var monitor = overlay.Monitor;
             var image = Enumerable.Repeat((byte)255, checked(monitor.Width * monitor.Height * 4)).ToArray();
             // A black glyph pixel proves that the original screenshot survives the container.
@@ -78,9 +79,12 @@ internal static partial class AgentChecks
                     "hover highlights only the eligible word without changing its neighbors or dimmed background");
                 Move(65, 32);
                 Check(paints == 1, "moving within the same word avoids redundant selection paints");
+                Move(38, 18);
+                Check(Pixel(60, 30) == highlighted && paints == 1 && GetCursor() == LoadCursor(0, 32649),
+                    "the added selection margin retains the word highlight and uses the hand pointer cursor");
                 Move(120, 30);
-                Check(Pixel(60, 30) == 0x00F9F9F9 && Pixel(120, 30) == 0x00F9F9F9,
-                    "hovering a non-target removes the previous word highlight");
+                Check(Pixel(60, 30) == 0x00F9F9F9 && Pixel(120, 30) == 0x00F9F9F9 && GetCursor() == LoadCursor(0, 32512),
+                    "hovering a non-target removes the previous word highlight and restores the arrow cursor");
                 Move(60, 30); Move(300, 300);
                 Check(Pixel(60, 30) == 0x00F9F9F9, "leaving text clears the hover highlight");
                 overlay.Panel = new(35, 15, 150, 60); Move(60, 30);
@@ -89,6 +93,7 @@ internal static partial class AgentChecks
             finally
             {
                 overlay.BackgroundPainted = null; overlay.ViewState = previous; overlay.Panel = default;
+                SetCursor(previousCursor);
                 InvalidateRect(overlay.Hwnd, 0, false); UpdateWindow(overlay.Hwnd);
             }
         });

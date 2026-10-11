@@ -23,6 +23,24 @@ internal sealed record OcrSnapshot(CapturedLine[] Lines, int ImageWidth, int Ima
     internal CapturedWord[] Words => Lines.SelectMany(l => l.Words).ToArray();
     readonly Lazy<CapturedWord[]> lookupTargets = new(() => OcrLookupTargets.Create(Lines));
     internal CapturedWord[] LookupTargets => lookupTargets.Value;
+    internal CapturedWord? SelectionTarget(Point point, int padding = 3)
+    {
+        CapturedWord? nearest = null;
+        long nearestDistance = long.MaxValue;
+        foreach (var target in LookupTargets)
+        {
+            var bounds = target.Bounds;
+            // Actual word pixels always win over a neighbor's added margin.
+            if (bounds.Contains(point)) return target;
+            if (point.X < bounds.Left - padding || point.X >= bounds.Right + padding ||
+                point.Y < bounds.Top - padding || point.Y >= bounds.Bottom + padding) continue;
+            int dx = Math.Max(0, Math.Max(bounds.Left - point.X, point.X - (bounds.Right - 1)));
+            int dy = Math.Max(0, Math.Max(bounds.Top - point.Y, point.Y - (bounds.Bottom - 1)));
+            long distance = (long)dx * dx + (long)dy * dy;
+            if (distance < nearestDistance) { nearest = target; nearestDistance = distance; }
+        }
+        return nearest;
+    }
     internal CapturedLine[][] Blocks
     {
         get

@@ -4,14 +4,13 @@ using static Lexnip.App.Platform.Native;
 namespace Lexnip.App;
 internal sealed partial class LookupController
 {
-    internal Task SelectAsync(Point point)
+    internal Task SelectAsync(Point point, int padding = 3)
     {
         lock (sync)
         {
             if (state.Mode != LookupMode.Selection || state.Snapshot is null) return Task.CompletedTask;
             var snapshot = state.Snapshot;
-            var target = snapshot.LookupTargets.FirstOrDefault(w => w.Bounds.Contains(point) &&
-                IsLookupTarget(w.Text));
+            var target = snapshot.SelectionTarget(point, padding);
             if (target is null) return Task.CompletedTask;
             Cancel(); lifetime = new(); clock = Stopwatch.StartNew();
             Publish(new(++generation, LookupMode.Selection, IsLoading: true, Snapshot: snapshot, Context: snapshot.Context(target)));
@@ -29,7 +28,7 @@ internal sealed partial class DefinitionOverlay
     {
         if (ViewState.Mode != LookupMode.Selection || Panel.Contains(local)) return null;
         var screen = new Point(local.X + Monitor.Left, local.Y + Monitor.Top);
-        return ViewState.Snapshot?.LookupTargets.FirstOrDefault(w => w.Bounds.Contains(screen) && LookupController.IsLookupTarget(w.Text));
+        return ViewState.Snapshot?.SelectionTarget(screen, Px(3));
     }
     void ResetSelectionBackdrop()
     {
@@ -42,13 +41,13 @@ internal sealed partial class DefinitionOverlay
         // Panel actions continue through the shared handler. All other clicks retain selection.
         if (ViewState.Context is not null && Panel.Contains(local)) return;
         handled = true;
-        var target = ViewState.Snapshot?.LookupTargets.FirstOrDefault(w => w.Bounds.Contains(screen) && LookupController.IsLookupTarget(w.Text));
+        var target = ViewState.Snapshot?.SelectionTarget(screen, Px(3));
         if (target is not null) { Cursor = screen; LayoutPanel(); }
-        _ = controller.SelectAsync(screen);
+        _ = controller.SelectAsync(screen, Px(3));
     }
     void PlaceSelectionPanel()
     {
-        var target = ViewState.Snapshot!.LookupTargets.FirstOrDefault(w => w.Bounds.Contains(Cursor) && LookupController.IsLookupTarget(w.Text));
+        var target = ViewState.Snapshot!.SelectionTarget(Cursor, Px(3));
         if (target is null) return;
         int width = Panel.Width, height = Panel.Height, gap = Px(8);
         int left = Math.Clamp(target.Bounds.Left - Monitor.Left, 16, Monitor.Width - width - 16);

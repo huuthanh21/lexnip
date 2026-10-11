@@ -32,10 +32,18 @@ internal static partial class AgentChecks
             grouped.Context(grouped.Lines[2].Words[0]).Text == "Separate",
             "every target shares its activation container's complete text, including isolated words and separate columns");
         var snapshot = new OcrSnapshot([new CapturedLine([new("weary", new(35,10,100,35)), new("detective",new(105,10,220,35)),new("42",new(225,10,260,35))])],1920,1080,0,0,0);
+        Check(snapshot.SelectionTarget(new(32, 7))?.Text == "weary" && snapshot.SelectionTarget(new(102, 37))?.Text == "weary" &&
+            snapshot.SelectionTarget(new(31, 7)) is null && snapshot.SelectionTarget(new(102, 38)) is null,
+            "selection adds a small margin on all four sides and leaves clicks beyond it unselected");
+        Check(snapshot.SelectionTarget(new(102, 20))?.Text == "weary" && snapshot.SelectionTarget(new(103, 20))?.Text == "detective" &&
+            snapshot.SelectionTarget(new(105, 20), 6)?.Text == "detective",
+            "overlapping selection margins choose the nearest word while actual word pixels take priority");
+        Check(snapshot.SelectionTarget(new(29, 4), 6)?.Text == "weary" && snapshot.SelectionTarget(new(29, 4)) is null,
+            "selection supports a DPI-scaled margin without changing OCR bounds");
         var capture = new TestCapture(snapshot); var provider = new TestProvider();
         using var controller = new LookupController(capture, provider);
         await controller.ActivateAsync(new(800,500));
-        await controller.SelectAsync(new(150,20));
+        await controller.SelectAsync(new(222,20));
         Check(controller.State.Mode == LookupMode.Selection && controller.State.Context?.Word == "detective" && capture.Count == 1, "selection uses captured positions and context without recapture");
         await controller.SelectAsync(new(800,500)); await controller.SelectAsync(new(240,20));
         Check(controller.State.Context?.Word == "detective" && controller.State.Mode == LookupMode.Selection && provider.Samples.Count == 1, "blank and non-English target clicks retain selection and current definition");

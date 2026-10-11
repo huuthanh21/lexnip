@@ -172,11 +172,19 @@ internal sealed partial class DefinitionOverlay : IDisposable
                     return 0;
                 case 0x000F: Paint(hwnd); return 0;
                 case 0x001A: case 0x031A: palette = OverlayPalette.SystemTheme(); InvalidateRect(hwnd, 0, false); return 0;
+                case 0x0020: // WM_SETCURSOR, client area
+                    if (((long)lp & 0xffff) == 1 && GetCursorPos(out var cursor))
+                    {
+                        UpdateCursor(new(cursor.X - Monitor.Left, cursor.Y - Monitor.Top));
+                        return 1;
+                    }
+                    break;
                 case 0x0200:
                     var nextHover = new Point((short)((long)lp & 0xffff), (short)(((long)lp >> 16) & 0xffff));
                     int previousControl = HoverControl(hover);
                     var previousWord = HoveredWord(hover);
                     hover = nextHover;
+                    if (IsWindowVisible(hwnd) && new Rect(0, 0, Monitor.Width, Monitor.Height).Contains(hover)) UpdateCursor(hover);
                     if (previousControl != HoverControl(hover) || !ReferenceEquals(previousWord, HoveredWord(hover))) InvalidateRect(hwnd, 0, false);
                     return 0;
                 case 0x020A:
@@ -191,6 +199,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
         catch (Exception error) { controller.Dismiss(); ShowWindow(hwnd, 0); AppEvidence.Write("overlay-dispatch-failure", error.GetType().Name); }
         return DefWindowProc(hwnd, msg, wp, lp);
     }
+    void UpdateCursor(Point local) => SetCursor(LoadCursor(0, HoveredWord(local) is null ? 32512 : 32649));
     internal void HideForCapture() { if (IsWindow(Hwnd)) SendMessage(Hwnd, HideMessage, 0, 0); }
     internal void RestoreAfterCapture() { if (IsWindow(Hwnd)) SendMessage(Hwnd, RestoreMessage, 0, 0); }
     void PresentState(nint hwnd)
