@@ -98,4 +98,3 @@
 - WPF explicitly exposes transparent borderless windows through AllowsTransparency, which motivated the overlay-focused recommendation: https://learn.microsoft.com/en-us/dotnet/api/system.windows.window.allowstransparency?view=windowsdesktop-10.0
 - Ctrl + Forward can be implemented with WH_MOUSE_LL. RegisterHotKey is keyboard-only; a native mouse hook can consume the activation chord and pass ordinary Forward events through. The user accepted that input-consumption behavior with the spec: https://learn.microsoft.com/en-us/windows/win32/winmsg/lowlevelmouseproc
 - WinUI topmost/HWND support does not establish true-transparent XAML rendering. The official repository still tracks transparency proposals, reinforcing the agreed overlay-first feasibility gate: https://github.com/microsoft/microsoft-ui-xaml/issues/1247 and https://github.com/microsoft/microsoft-ui-xaml/issues/11134
-
