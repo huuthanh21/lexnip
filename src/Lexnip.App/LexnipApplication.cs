@@ -6,21 +6,24 @@ using static Lexnip.OverlayPrototype.Native;
 
 namespace Lexnip.App;
 
-internal sealed partial class LexnipApplication(bool smoke) : Application
+internal sealed partial class LexnipApplication(bool smoke, bool settingsSmoke = false) : Application
 {
     internal Window? Shell;
     internal ChatGptConnection? Connection;
     internal LookupController? Controller;
     internal DefinitionOverlay? Overlay;
     internal DesktopCapture? Capture;
+    internal TrayIcon? Tray;
+    bool quitting;
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         Shell = new Window { Title = "Lexnip" };
         var panel = new StackPanel { Spacing = 16, Padding = new Thickness(24) };
         panel.Children.Add(new TextBlock { Text = "Lexnip", FontSize = 28 });
-        var status = new TextBlock { TextWrapping = TextWrapping.Wrap, Text = "Ctrl + Forward over an English word opens its contextual definition.\nMinimize this window and return to the game. Esc or a click outside the definition returns control." };
+        var status = new TextBlock { TextWrapping = TextWrapping.Wrap, Text = "Configure activation and your ChatGPT connection. Closing Settings keeps Lexnip in the system tray." };
         panel.Children.Add(status);
-        Shell.Content = panel; Shell.AppWindow.Resize(new Windows.Graphics.SizeInt32(600, 340));
+        Shell.Content = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        Shell.AppWindow.Resize(new Windows.Graphics.SizeInt32(640, 560));
         try
         {
             Connection = new(); Capture = new(new MonitorOcr());
@@ -28,13 +31,26 @@ internal sealed partial class LexnipApplication(bool smoke) : Application
             Capture.Overlay = Overlay; Capture.ShellHwnd = WinRT.Interop.WindowNative.GetWindowHandle(Shell);
             SetWindowDisplayAffinity(Capture.ShellHwnd, 0x11); Overlay.Start();
             InitializeTranslation(); InitializeSettings(panel);
-            var quit = new Button { Content = "Quit" }; quit.Click += (_, _) => Shell.Close(); panel.Children.Add(quit);
+            var quit = new Button { Content = "Quit" }; quit.Click += (_, _) => Quit(); panel.Children.Add(quit);
+            Tray = new(ShowSettings, Quit);
         }
         catch (Exception error)
         { status.Text = error.Message; AppEvidence.Write("startup-prerequisite-failure", error.GetType().Name); Environment.ExitCode = 1; }
-        Shell.Closed += (_, _) => { CloseSettings(); Controller?.Dispose(); Overlay?.Dispose(); Connection?.Dispose(); };
-        Shell.Activate();
+        Shell.AppWindow.Closing += (_, eventArgs) => { if (!quitting && Tray is { Added: true }) { eventArgs.Cancel = true; Shell.AppWindow.Hide(); } };
+        Shell.Closed += (_, _) => Cleanup();
+        if (Tray is null) Shell.Activate();
         if (smoke) _ = SmokeAsync();
+        if (settingsSmoke) _ = SettingsSmokeAsync();
+    }
+    internal void ShowSettings() { if (quitting) return; Shell!.Activate(); _ = RefreshConnectionAsync(); }
+    internal void Quit() { if (quitting) return; quitting = true; Cleanup(); Shell?.Close(); Exit(); }
+    bool cleaned;
+    void Cleanup()
+    {
+        if (cleaned) return; cleaned = true;
+        CloseSettings(); Controller?.Dispose();
+        try { Overlay?.Dispose(); }
+        finally { Connection?.Dispose(); Tray?.Dispose(); }
     }
     partial void InitializeTranslation();
     partial void InitializeSettings(StackPanel panel);
@@ -44,7 +60,7 @@ internal sealed partial class LexnipApplication(bool smoke) : Application
         try
         {
             if (Overlay is null || Controller is null || Capture is null || Connection is null) throw new InvalidOperationException("App prerequisites failed.");
-            await Task.Delay(500);
+            ShowSettings(); await Task.Delay(500);
             var before = await Connection.StatusAsync();
             AppEvidence.Write("connection-reuse", $"credentialDirectory={ChatGptConnection.CredentialDirectory}; savedAccounts={before.Accounts.Count}; selectedPresent={before.Accounts.Any(a => a.ClientId == before.ActiveClientId)}");
             var account = before.Accounts.Single(a => a.ClientId == before.ActiveClientId);
@@ -91,6 +107,6 @@ internal sealed partial class LexnipApplication(bool smoke) : Application
             File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "integrated-smoke.txt"), "FAIL " + safe);
             AppEvidence.Write("integrated-smoke", "FAIL " + safe);
         }
-        finally { Shell!.Close(); }
+        finally { Quit(); }
     }
 }
