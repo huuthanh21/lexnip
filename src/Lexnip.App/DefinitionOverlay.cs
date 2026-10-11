@@ -5,7 +5,8 @@ namespace Lexnip.App;
 internal sealed partial class DefinitionOverlay : IDisposable
 {
     internal const uint ActivateMessage = 0x8001, ClickMessage = 0x8002, DismissMessage = 0x8003;
-    const uint StateMessage = 0x8004, HideMessage = 0x8005, RestoreMessage = 0x8006;
+    internal const uint StateMessage = 0x8004;
+    const uint HideMessage = 0x8005, RestoreMessage = 0x8006;
     readonly LookupController controller;
     readonly Thread thread;
     readonly ManualResetEventSlim ready = new();
@@ -21,6 +22,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
     internal Point Cursor;
     internal double Scale = 1;
     bool captureHidden;
+    bool installInputHooks = true;
     Exception? startupFailure;
     internal DefinitionOverlay(LookupController controller)
     {
@@ -30,8 +32,9 @@ internal sealed partial class DefinitionOverlay : IDisposable
         controller.Changed += StateChanged;
         InitializeSelection(); InitializeTranslation();
     }
-    internal void Start()
+    internal void Start(bool installHooks = true)
     {
+        installInputHooks = installHooks;
         thread.Start();
         if (!ready.Wait(TimeSpan.FromSeconds(15))) throw new TimeoutException("Overlay startup timed out.");
         if (startupFailure is not null) throw new InvalidOperationException("Overlay startup failed.", startupFailure);
@@ -50,8 +53,11 @@ internal sealed partial class DefinitionOverlay : IDisposable
             Require(Hwnd != 0, "overlay window");
             Require(SetLayeredWindowAttributes(Hwnd, 0x00FF00FF, 255, 1), "layered transparency");
             SetWindowDisplayAffinity(Hwnd, 0x11);
-            mouseHook = SetWindowsHookEx(14, mouse, instance, 0); Require(mouseHook != 0, "mouse hook");
-            keyHook = SetWindowsHookEx(13, keyboard, instance, 0); Require(keyHook != 0, "keyboard hook");
+            if (installInputHooks)
+            {
+                mouseHook = SetWindowsHookEx(14, mouse, instance, 0); Require(mouseHook != 0, "mouse hook");
+                keyHook = SetWindowsHookEx(13, keyboard, instance, 0); Require(keyHook != 0, "keyboard hook");
+            }
             ready.Set();
             while (GetMessage(out var msg, 0, 0, 0) > 0) { TranslateMessage(ref msg); DispatchMessage(ref msg); }
         }

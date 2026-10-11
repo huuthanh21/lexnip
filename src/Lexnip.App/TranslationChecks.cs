@@ -33,27 +33,32 @@ internal static partial class AgentChecks
         { TranslationProvider = new ChatGptTranslationProvider(connection) };
         using var overlay = new DefinitionOverlay(controller)
         { Monitor = monitor, Cursor = cursor, Scale = 1 };
-        overlay.Start();
+        overlay.Start(installHooks: false);
         SendMessage(overlay.Hwnd, DefinitionOverlay.ActivateMessage, cursor.X, cursor.Y);
         overlay.Scale = GetDpiForWindow(overlay.Hwnd) / 96.0;
         await WaitUntilAsync(() => overlay.ViewState.Definition is not null, TimeSpan.FromSeconds(5), "direct overlay definition");
         if (overlay.ViewState.Mode != LookupMode.Direct || overlay.ViewState.Context?.Word != "lantern")
             throw new InvalidOperationException("Native translation smoke did not open a direct lookup.");
+        await WaitUntilAsync(() => overlay.TranslationBounds.Left >= overlay.Panel.Left &&
+            overlay.TranslationBounds.Right <= overlay.Panel.Right && overlay.TranslationBounds.Top > overlay.Panel.Top,
+            TimeSpan.FromSeconds(5), "translation button layout");
         var expectedSource = string.Join(" ", words);
         if (overlay.ViewState.Context.Sentence != expectedSource)
             throw new InvalidOperationException("Long controlled source sentence was not preserved in the direct lookup.");
         if (!IsWindowVisible(overlay.Hwnd)) throw new InvalidOperationException("Direct definition overlay is not visible.");
 
         var translationTimer = Stopwatch.StartNew();
-        var click = new Point(monitor.Left + (overlay.TranslationBounds.Left + overlay.TranslationBounds.Right) / 2,
-            monitor.Top + (overlay.TranslationBounds.Top + overlay.TranslationBounds.Bottom) / 2);
+        var click = new Point(overlay.Monitor.Left + (overlay.TranslationBounds.Left + overlay.TranslationBounds.Right) / 2,
+            overlay.Monitor.Top + (overlay.TranslationBounds.Top + overlay.TranslationBounds.Bottom) / 2);
         SendMessage(overlay.Hwnd, DefinitionOverlay.ClickMessage, click.X, click.Y);
         if (!controller.State.IsTranslationLoading)
-            throw new InvalidOperationException($"Native Translate sentence click at {click.X},{click.Y} did not start a request; button bounds={overlay.TranslationBounds.Left},{overlay.TranslationBounds.Top},{overlay.TranslationBounds.Right},{overlay.TranslationBounds.Bottom}; panel={overlay.Panel.Left},{overlay.Panel.Top},{overlay.Panel.Right},{overlay.Panel.Bottom}.");
+            throw new InvalidOperationException($"Native Translate sentence click at {click.X},{click.Y} did not start a request; calculated={overlay.Monitor.Left + (overlay.TranslationBounds.Left + overlay.TranslationBounds.Right) / 2},{overlay.Monitor.Top + (overlay.TranslationBounds.Top + overlay.TranslationBounds.Bottom) / 2}; monitor={overlay.Monitor.Left},{overlay.Monitor.Top}; button bounds={overlay.TranslationBounds.Left},{overlay.TranslationBounds.Top},{overlay.TranslationBounds.Right},{overlay.TranslationBounds.Bottom}; panel={overlay.Panel.Left},{overlay.Panel.Top},{overlay.Panel.Right},{overlay.Panel.Bottom}.");
         await WaitUntilAsync(() => !controller.State.IsTranslationLoading,
             TimeSpan.FromSeconds(100), "Vietnamese translation result or failure");
         if (controller.State.TranslationError is not null)
             throw new InvalidOperationException("Native translation inference failed: " + controller.State.TranslationError);
+        if (controller.State.Translation is null) throw new InvalidOperationException("Native translation request ended without a result or useful error.");
+        SendMessage(overlay.Hwnd, DefinitionOverlay.StateMessage, 0, 0);
         await WaitUntilAsync(() => overlay.ViewState.Translation is not null, TimeSpan.FromSeconds(5), "translation rendered in overlay");
         if (overlay.ViewState.Definition?.Word != "lantern" || overlay.ViewState.Context?.Sentence != expectedSource || !IsWindowVisible(overlay.Hwnd))
             throw new InvalidOperationException("Translation replaced source/definition or hid the overlay.");

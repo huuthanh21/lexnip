@@ -134,12 +134,15 @@ internal sealed partial class DefinitionOverlay
 
     void UpdateTranslationBounds()
     {
-        TranslationBounds = new(Panel.Left + 16, Panel.Bottom - (int)(190 * Scale), Panel.Right - 16, Panel.Bottom - (int)(86 * Scale));
-        TranslationRetryBounds = new(Panel.Left + 16, Panel.Bottom - (int)(70 * Scale), Panel.Left + (int)(150 * Scale), Panel.Bottom - 16);
+        bool expanded = ViewState.IsTranslationLoading || ViewState.Translation is not null || ViewState.TranslationError is not null;
+        TranslationBounds = expanded
+            ? new(Panel.Left + 16, Panel.Bottom - (int)(300 * Scale), Panel.Right - 16, Panel.Bottom - (int)(80 * Scale))
+            : new(Panel.Left + 16, Panel.Bottom - (int)(190 * Scale), Panel.Right - 16, Panel.Bottom - (int)(86 * Scale));
+        TranslationRetryBounds = new(Panel.Left + 16, Panel.Bottom - (int)(68 * Scale), Panel.Left + (int)(170 * Scale), Panel.Bottom - 16);
     }
 
     private partial int TranslationExtraHeight() => ViewState.Context is null ? 0 :
-        (ViewState.IsTranslationLoading || ViewState.Translation is not null || ViewState.TranslationError is not null) ? 210 : 120;
+        (ViewState.IsTranslationLoading || ViewState.Translation is not null || ViewState.TranslationError is not null) ? 300 : 120;
 
     private partial int TranslationContentBottom(int fallback)
     {

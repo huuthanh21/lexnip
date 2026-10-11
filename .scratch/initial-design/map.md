@@ -74,6 +74,7 @@
 - Published [eight local tickets](tickets.md) with the approved dependency edges and explicit agent-work versus human-verification responsibilities. All start ready-for-agent; none is claimed or resolved. The initial frontier is 01, 02, and 03.
 
 - [Ticket 05](issues/05-selection-mode.md) implements selection from the activation snapshot, balanced click interception, cancellation and explicit refresh. 33 lookup/input checks and a real changing-desktop OCR fixture passed (119.5/90.0 ms, capture counts 1 then 2, overlay excluded). Physical game selection and cross-feature acceptance remain in 08.
+- [Ticket 06](issues/06-sentence-translation.md) adds on-demand Vietnamese translation of the captured sentence, retaining the English source and definition through loading, result, failure, and Retry. Offline cancellation/fallback checks and a direct native overlay check with real inference passed; physical in-game verification remains in 08.
 
 ## Fog
 
