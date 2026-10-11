@@ -15,7 +15,7 @@ internal sealed partial class LexnipApplication
             await Task.Delay(250);
             if (!IsWindowVisible(Capture.ShellHwnd)) throw new InvalidOperationException("Tray Settings action did not show window.");
             report += "PASS native tray callback opens Settings.\n";
-            Shell!.Close(); await Task.Delay(250);
+            SendMessage(Capture.ShellHwnd, 0x0010, 0, 0); await Task.Delay(250);
             if (!IsWindow(Capture.ShellHwnd) || IsWindowVisible(Capture.ShellHwnd) || !Tray.Added)
                 throw new InvalidOperationException("Closing Settings failed to hide to tray.");
             ShowSettings(); await Task.Delay(100);
