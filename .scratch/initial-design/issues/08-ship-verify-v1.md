@@ -1,6 +1,6 @@
 # 08: Ship and verify the Disco Elysium v1 build
 
-Status: ready-for-agent
+Status: claimed
 Type: task
 Blocked by: 05, 06, 07
 
