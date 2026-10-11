@@ -8,8 +8,11 @@ $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
 Push-Location $repoRoot
 try {
     $revision = (& git rev-parse HEAD).Trim()
-    if ($LASTEXITCODE -ne 0) { throw 'Build from the integration Git checkout.' }
-    if (-not $OutputDirectory) { $OutputDirectory = Join-Path $repoRoot ('.artifacts/v1/' + $revision.Substring(0, 12)) }
+    if ($LASTEXITCODE -ne 0) { throw 'Build from the source Git checkout.' }
+    if (-not $OutputDirectory) {
+        & (Join-Path $repoRoot 'Build.ps1')
+        return
+    }
     New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
     $OutputDirectory = (Resolve-Path -LiteralPath $OutputDirectory).Path
     $appDirectory = Join-Path $OutputDirectory 'app'

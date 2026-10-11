@@ -1,6 +1,6 @@
 # Ticket 03: official ChatGPT connection prototype
 
-Standalone Windows check window for official ChatGPT sign-in, contextual English definitions and clicked Vietnamese sentence translation. The reusable C# module is in `src/Lexnip.Connection`; the verified game overlay remains WinUI 3/native Win32. This small WPF check window is separate from that overlay. Tickets 04–08 are not started.
+Retained standalone Windows check window for official ChatGPT sign-in, contextual English definitions and clicked Vietnamese sentence translation. The reusable C# module is in `src/Lexnip.Connection`; the verified game overlay remains WinUI 3/native Win32. This small WPF check window is separate from that overlay. V1 is complete and accepted; use the [root launcher](../../README.md) for the integrated app. The preparation chronology below is historical.
 
 **Ticket 03 is resolved.** The authorized October 11 renewal check succeeded at 12:40:19 PM Asia/Saigon: both tokens changed and were persisted with the same identity, selected model/effort and plan permission. Another fresh process completed structured inference using the saved replacement without renewal or new consent. First-definition times were 3557.3 ms (missed target) and 2449.7 ms; all 65 regression assertions passed. The user already accepted the richer content and delay. The preparation chronology below retains earlier pending states and missed measurements.
 

@@ -1,6 +1,7 @@
-param([switch]$AgentChecks, [switch]$Smoke, [switch]$TrustCertificate)
+param([switch]$AgentChecks, [switch]$Smoke, [switch]$SettingsSmoke, [switch]$TrustCertificate, [switch]$NoWait)
 $ErrorActionPreference = 'Stop'
-if ($AgentChecks -and $Smoke) { throw 'Choose one diagnostic mode.' }
+if (@($AgentChecks, $Smoke, $SettingsSmoke, $TrustCertificate).Where({ $_ }).Count -gt 1) { throw 'Choose one diagnostic or setup mode.' }
+if ($NoWait -and ($AgentChecks -or $Smoke -or $SettingsSmoke)) { throw 'Diagnostic modes must wait for their result.' }
 $bundleRoot = $PSScriptRoot
 $appDirectory = Join-Path $bundleRoot 'app'
 $exe = Join-Path $appDirectory 'OverlayPrototype.exe'
@@ -24,7 +25,7 @@ if (-not $AgentChecks) {
     if (-not $existing -or $previousLocation -ne $appDirectory) {
         if ($existing) {
             if (-not $previousLocation -or -not (Test-Path -LiteralPath $previousLocation)) {
-                throw 'The previous Lexnip package location is unavailable. Run scripts/lexnip.ps1 from the integration checkout to repair its recorded development location first.'
+                throw 'The previous Lexnip package location is unavailable. Run scripts/lexnip.ps1 from the source checkout to repair its recorded development location first.'
             }
             Remove-AppxPackage -Package $existing.PackageFullName
             try { Add-AppxPackage -Path $msix -ExternalLocation $appDirectory }
@@ -40,8 +41,10 @@ if (-not $AgentChecks) {
 $startArgs = @{ FilePath = $exe; PassThru = $true; WindowStyle = 'Hidden' }
 if ($AgentChecks) { $startArgs.ArgumentList = '--agent-checks' }
 if ($Smoke) { $startArgs.ArgumentList = '--smoke' }
+if ($SettingsSmoke) { $startArgs.ArgumentList = '--settings-smoke' }
 $process = Start-Process @startArgs
 $null = $process.Handle
+if ($NoWait -and -not $process.WaitForExit(1000)) { return }
 $process.WaitForExit()
 if ($process.ExitCode -eq 2) { throw 'Lexnip is already running. Quit it through the tray before relaunching.' }
 if ($process.ExitCode -ne 0) { throw 'Lexnip exited with an error. Read app/lexnip-diagnostics.log in this bundle.' }

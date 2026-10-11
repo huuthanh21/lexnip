@@ -8,15 +8,15 @@ This checklist consolidates physical acceptance for tickets 04–07. Agent verif
 
 ## Build and launch
 
-Integration branch at acceptance: `integration/initial-design`; V1 is now consolidated on `main`. Verified build revision before the requested Git attribution rewrite: `b2b703b8cf6f77d66696e5e701fb4bf9ad14ea4e`, corresponding to published source revision `42bfc7505a79db11ea5441b6fa3469e5a3f74ecf`. See the [publication record](../../docs/v1-publication.md) and [history map](../../docs/v1-history-map.tsv). Later tracker-only commits do not change this build. The complete self-contained bundle is at `C:\Repos\lexnip\.artifacts\v1\b2b703b8cf6f`.
+Integration branch at acceptance: `integration/initial-design`; V1 is now consolidated on `main`. Verified build revision before the requested Git attribution rewrite: `b2b703b8cf6f77d66696e5e701fb4bf9ad14ea4e`, corresponding to published source revision `42bfc7505a79db11ea5441b6fa3469e5a3f74ecf`. See the [publication record](../../docs/v1-publication.md) and [history map](../../docs/v1-history-map.tsv). Later tracker-only commits do not change this build. During the subsequent launcher cleanup, the complete accepted bundle was archived intact at `C:\Repos\lexnip-backups\launch-cleanup-20261011-173704\legacy-artifacts\v1\b2b703b8cf6f`. Its original executable and acceptance metadata are retained as historical evidence/rollback.
 
-Run this in PowerShell:
+For normal startup from `main`, double-click `Run.cmd` or run:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Repos\lexnip\.artifacts\v1\b2b703b8cf6f\Launch.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Repos\lexnip\Run.ps1"
 ```
 
-The launcher registers the signed sparse identity and starts Lexnip in the tray; its command waits until Quit. Open Settings through the tray. Keep the complete bundle folder in place. Quit an existing Lexnip/prototype instance before relaunching. The SDK is not needed to run this bundle.
+The launcher uses the stable `.artifacts/Lexnip` bundle, registers the signed sparse identity and starts Lexnip in the tray, then returns. Open Settings through the tray. Keep the complete current bundle folder in place. `Build.ps1` rebuilds source separately; `Run.ps1 -Build` rebuilds and launches. Quit an existing Lexnip/prototype instance before relaunching or rebuilding. The SDK is needed to build, but is not needed to run an existing complete bundle.
 
 English Windows OCR, the existing `Lexnip.Prototype` 0.2.0.0 identity, and the dedicated development certificate are verified on this Windows account. Its public certificate is already trusted in LocalMachine/TrustedPeople and is valid until October 11, 2027. The bundle reused the existing protected ChatGPT connection without consent. No further installation or consent action is currently needed. On another Windows setup, English OCR must be installed and the bundle's development certificate trusted; the explicit `Launch.ps1 -TrustCertificate` setup command requires an elevated PowerShell window. An account connection must be established through official consent there; the working grant is not distributed with the build.
 
