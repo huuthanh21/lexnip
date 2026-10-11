@@ -13,10 +13,11 @@ internal static class Program
         }
         using var instance = new Mutex(true, "Local\\Lexnip.OverlayPrototype", out var created);
         if (!created) return 2;
-        var diagnostic = args.Contains("--agent-checks") ? "agent-checks.txt" : args.Contains("--translation-smoke") ? "translation-native-smoke.txt" : null;
+        var diagnostic = args.Contains("--agent-checks") ? "agent-checks.txt" : args.Contains("--activation-checks") ? "activation-checks.txt" : args.Contains("--translation-smoke") ? "translation-native-smoke.txt" : null;
         if (diagnostic is not null) File.WriteAllText(Path.Combine(AppContext.BaseDirectory, diagnostic), "RUNNING; no completed result for this run.\n");
         try
         {
+            if (args.Contains("--activation-checks")) return AgentChecks.RunActivationOnlyAsync().GetAwaiter().GetResult();
             if (args.Contains("--agent-checks")) return AgentChecks.RunAsync().GetAwaiter().GetResult();
             if (args.Contains("--translation-smoke")) return AgentChecks.RunTranslationNativeCheckAsync().GetAwaiter().GetResult();
             WinRT.ComWrappersSupport.InitializeComWrappers();

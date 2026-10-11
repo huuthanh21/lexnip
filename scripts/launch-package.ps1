@@ -49,3 +49,9 @@ if ($NoWait -and -not $process.WaitForExit(1000)) { return }
 $process.WaitForExit()
 if ($process.ExitCode -eq 2) { throw 'Lexnip is already running. Quit it through the tray before relaunching.' }
 if ($process.ExitCode -ne 0) { throw 'Lexnip exited with an error. Read app/lexnip-diagnostics.log in this bundle.' }
+if ($AgentChecks) {
+    $activationProcess = Start-Process -FilePath $exe -ArgumentList '--activation-checks' -PassThru -WindowStyle Hidden
+    $null = $activationProcess.Handle
+    $activationProcess.WaitForExit()
+    if ($activationProcess.ExitCode -ne 0) { throw 'Activation checks failed. Read app/activation-checks.txt in this bundle.' }
+}

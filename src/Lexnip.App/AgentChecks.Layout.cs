@@ -7,7 +7,8 @@ internal static partial class AgentChecks
     static async Task RunLayoutChecksAsync()
     {
         var snapshot = new OcrSnapshot([new CapturedLine([new("detective", new(20, 20, 180, 50))])], 1920, 1080, 0, 0, 0);
-        using var controller = new LookupController(new TranslationCapture(snapshot), new FailureProvider()) { TranslationProvider = new FailingTranslationProvider() };
+        var capture = new MutableCapture(snapshot);
+        using var controller = new LookupController(capture, new FailureProvider()) { TranslationProvider = new FailingTranslationProvider() };
         using var overlay = new DefinitionOverlay(controller);
         overlay.Start(installHooks: false);
         await controller.ActivateAsync(new(40, 30)); await controller.TranslateAsync();
@@ -105,5 +106,53 @@ internal static partial class AgentChecks
         await WaitUntilAsync(() => controller.State.Context is not null, TimeSpan.FromSeconds(5), "selection without popper");
         overlay.InvokeOnThread(() => { SendMessage(overlay.Hwnd, DefinitionOverlay.StateMessage, 0, 0); InvalidateRect(overlay.Hwnd, 0, false); UpdateWindow(overlay.Hwnd); });
         Check(overlay.Panel.Width > 0 && !overlay.ContextExpanded, "selecting a grouped word opens its definition with Context collapsed");
+
+        capture.Snapshot = new OcrSnapshot([
+            new([new("detective", new(300, 50, 460, 80))]),
+            new([new("detective", new(600, 200, 760, 230))]),
+            new([new("nearby", new(620, 260, 720, 290))]),
+            new([new("42", new(1300, 200, 1360, 230))])], 1920, 1080, 0, 0, 0);
+        await controller.ActivateAsync(new(900, 700));
+        overlay.InvokeOnThread(() =>
+        {
+            overlay.Monitor = new(0, 0, 1920, 1080); overlay.Scale = 1;
+            SendMessage(overlay.Hwnd, DefinitionOverlay.StateMessage, 0, 0);
+        });
+        SendMessage(overlay.Hwnd, DefinitionOverlay.ClickMessage, 650, 210);
+        await WaitUntilAsync(() => controller.State.Definition is not null, TimeSpan.FromSeconds(5), "selection placement");
+        overlay.InvokeOnThread(() => SendMessage(overlay.Hwnd, DefinitionOverlay.StateMessage, 0, 0));
+        Check(overlay.Panel.Top == 238 && overlay.Panel.Left == 600,
+            $"selection definition opens beneath the selected word even with nearby text (panel={overlay.Panel.Left},{overlay.Panel.Top})");
+        var selectedPanel = overlay.Panel;
+        SendMessage(overlay.Hwnd, DefinitionOverlay.ClickMessage, 1320, 210);
+        SendMessage(overlay.Hwnd, DefinitionOverlay.ClickMessage, 1400, 400);
+        Check(overlay.Panel.Equals(selectedPanel) && controller.State.Context?.Word == "detective",
+            "non-target and blank clicks keep the definition anchored to the selected occurrence");
+
+        foreach (var origin in new[] { new Point(0, 0), new Point(-1920, -1080) })
+        {
+            capture.Snapshot = new OcrSnapshot([
+                new([new("detective", new(origin.X + 600, origin.Y + 200, origin.X + 760, origin.Y + 230))]),
+                new([new("detective", new(origin.X + 1800, origin.Y + 1000, origin.X + 1900, origin.Y + 1030))])], 1920, 1080, 0, 0, 0);
+            await controller.ActivateAsync(new(origin.X + 900, origin.Y + 700));
+            overlay.InvokeOnThread(() =>
+            {
+                overlay.Monitor = new(origin.X, origin.Y, origin.X + 1920, origin.Y + 1080); overlay.Scale = 2;
+                SendMessage(overlay.Hwnd, DefinitionOverlay.StateMessage, 0, 0);
+            });
+            SendMessage(overlay.Hwnd, DefinitionOverlay.ClickMessage, origin.X + 650, origin.Y + 210);
+            await WaitUntilAsync(() => controller.State.Definition is not null, TimeSpan.FromSeconds(5), "scaled selection placement");
+            overlay.InvokeOnThread(() => SendMessage(overlay.Hwnd, DefinitionOverlay.StateMessage, 0, 0));
+            Check(overlay.Panel.Left == 600 && overlay.Panel.Top == 246,
+                $"selection placement uses word bounds and a scaled gap at monitor origin {origin.X},{origin.Y}");
+
+            long selectedGeneration = controller.State.Generation;
+            SendMessage(overlay.Hwnd, DefinitionOverlay.ClickMessage, origin.X + 1850, origin.Y + 1010);
+            await WaitUntilAsync(() => controller.State.Generation > selectedGeneration && controller.State.Definition is not null,
+                TimeSpan.FromSeconds(5), "edge selection placement");
+            overlay.InvokeOnThread(() => SendMessage(overlay.Hwnd, DefinitionOverlay.StateMessage, 0, 0));
+            Check(overlay.Panel.Right == 1904 && overlay.Panel.Bottom == 984 && overlay.Panel.Top >= 16,
+                $"selecting another occurrence near the bottom right keeps the definition above its word and on screen at origin {origin.X},{origin.Y}");
+        }
     }
 }

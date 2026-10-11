@@ -42,17 +42,21 @@ internal sealed partial class DefinitionOverlay
         // Panel actions continue through the shared handler. All other clicks retain selection.
         if (ViewState.Context is not null && Panel.Contains(local)) return;
         handled = true;
-        var target = ViewState.Snapshot?.LookupTargets.FirstOrDefault(w => w.Bounds.Contains(screen));
+        var target = ViewState.Snapshot?.LookupTargets.FirstOrDefault(w => w.Bounds.Contains(screen) && LookupController.IsLookupTarget(w.Text));
         if (target is not null) { Cursor = screen; LayoutPanel(); }
         _ = controller.SelectAsync(screen);
     }
     void PlaceSelectionPanel()
     {
-        var width = Panel.Width; var height = Panel.Height;
-        var candidates = new[] { Panel, new Rect(16,16,16+width,16+height), new Rect(Monitor.Width-width-16,16,Monitor.Width-16,16+height), new Rect(16,Monitor.Height-height-16,16+width,Monitor.Height-16), new Rect(Monitor.Width-width-16,Monitor.Height-height-16,Monitor.Width-16,Monitor.Height-16) };
-        int Covered(Rect panel) => ViewState.Snapshot!.Words.Count(w => w.Bounds.Left - Monitor.Left < panel.Right && w.Bounds.Right - Monitor.Left > panel.Left && w.Bounds.Top - Monitor.Top < panel.Bottom && w.Bounds.Bottom - Monitor.Top > panel.Top);
-        Panel = candidates.OrderBy(Covered).First();
-        LayoutActions();
+        var target = ViewState.Snapshot!.LookupTargets.FirstOrDefault(w => w.Bounds.Contains(Cursor) && LookupController.IsLookupTarget(w.Text));
+        if (target is null) return;
+        int width = Panel.Width, height = Panel.Height, gap = Px(8);
+        int left = Math.Clamp(target.Bounds.Left - Monitor.Left, 16, Monitor.Width - width - 16);
+        int top = target.Bounds.Bottom - Monitor.Top + gap;
+        // Keep the definition next to its word when the lower screen edge leaves no room.
+        if (top + height > Monitor.Height - 16) top = target.Bounds.Top - Monitor.Top - height - gap;
+        top = Math.Clamp(top, 16, Monitor.Height - height - 16);
+        Panel = new(left, top, left + width, top + height);
     }
     partial void PaintSelection(nint dc)
     {

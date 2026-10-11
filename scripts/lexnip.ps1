@@ -23,4 +23,11 @@ try {
     $process.WaitForExit()
     if ($process.ExitCode -eq 2) { throw 'Lexnip is already running. Quit that instance first.' }
     if ($process.ExitCode -ne 0) { throw 'Lexnip failed; read lexnip-diagnostics.log and the diagnostic report in the build directory.' }
+    if ($AgentChecks) {
+        # Activation checks need their own native window class lifetime.
+        $activationProcess = Start-Process -FilePath $exe -ArgumentList '--activation-checks' -PassThru -WindowStyle Hidden
+        $null = $activationProcess.Handle
+        $activationProcess.WaitForExit()
+        if ($activationProcess.ExitCode -ne 0) { throw 'Activation checks failed; read activation-checks.txt in the build directory.' }
+    }
 } finally { Pop-Location }

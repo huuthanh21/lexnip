@@ -143,6 +143,8 @@ internal sealed partial class DefinitionOverlay : IDisposable
             switch (msg)
             {
                 case ActivateMessage:
+                    // Retire the old frame before moving or starting the fresh capture.
+                    ShowWindow(hwnd, 0);
                     Cursor = new((int)wp, (int)lp); Monitor = MonitorBounds(Cursor); router.Bounds = Monitor; router.Active = true;
                     hover = new(Cursor.X - Monitor.Left, Cursor.Y - Monitor.Top);
                     SetWindowPos(hwnd, -1, Monitor.Left, Monitor.Top, Monitor.Width, Monitor.Height, 0x0010);
@@ -161,13 +163,12 @@ internal sealed partial class DefinitionOverlay : IDisposable
                     if (scrollGeneration != ViewState.Generation) { ContentOffset = TranslationOffset = 0; ContextExpanded = false; scrollGeneration = ViewState.Generation; }
                     if (ViewState.IsOpen) LayoutPanel();
                     router.Active = ViewState.IsOpen;
-                    ShowWindow(hwnd, router.Active && !captureHidden ? 8 : 0);
-                    InvalidateRect(hwnd, 0, false); return 0;
+                    PresentState(hwnd); return 0;
                 case HideMessage: captureHidden = true; ShowWindow(hwnd, 0); DwmFlush(); return 0;
                 case RestoreMessage:
                     captureHidden = false;
                     var current = controller.State;
-                    if (current.IsOpen && current.Generation == ViewState.Generation) ShowWindow(hwnd, 8);
+                    if (current.IsOpen && current.Generation == ViewState.Generation) PresentState(hwnd);
                     return 0;
                 case 0x000F: Paint(hwnd); return 0;
                 case 0x001A: case 0x031A: palette = OverlayPalette.SystemTheme(); InvalidateRect(hwnd, 0, false); return 0;
@@ -192,6 +193,23 @@ internal sealed partial class DefinitionOverlay : IDisposable
     }
     internal void HideForCapture() { if (IsWindow(Hwnd)) SendMessage(Hwnd, HideMessage, 0, 0); }
     internal void RestoreAfterCapture() { if (IsWindow(Hwnd)) SendMessage(Hwnd, RestoreMessage, 0, 0); }
+    void PresentState(nint hwnd)
+    {
+        // Capture completion is earlier than OCR completion. Neither the initial
+        // loading state nor capture restoration has a frame worth presenting.
+        bool hasFrame = ViewState.Context is not null || ViewState.Snapshot is not null || ViewState.Error is not null;
+        if (!ViewState.IsOpen || captureHidden || !hasFrame) { ShowWindow(hwnd, 0); return; }
+        if (!IsWindowVisible(hwnd))
+        {
+            // A hidden HWND cannot be painted reliably. Keep the layered window
+            // transparent until the entire new frame has reached its surface.
+            Require(SetLayeredWindowAttributes(hwnd, 0x00FF00FF, 0, 3), "overlay presentation preparation");
+            ShowWindow(hwnd, 8);
+            InvalidateRect(hwnd, 0, false); UpdateWindow(hwnd);
+            Require(SetLayeredWindowAttributes(hwnd, 0x00FF00FF, 255, 1), "overlay presentation reveal");
+        }
+        else InvalidateRect(hwnd, 0, false);
+    }
     int HoverControl(Point point)
     {
         if (CloseBounds.Contains(point)) return 1;
