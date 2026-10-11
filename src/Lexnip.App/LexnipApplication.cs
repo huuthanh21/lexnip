@@ -126,7 +126,7 @@ internal sealed partial class LexnipApplication(bool smoke, bool settingsSmoke =
                 throw new InvalidOperationException("Application/account identity changed.");
             var report = $"PASS real integrated direct and selection definitions plus clicked Vietnamese translations; 4 real requests; own-process controlled text; exactly two monitor captures/OCR; no inference on away activation; no translation before click; saved renewable plan account reused without consent; host and account identity preserved.\n" +
                 $"Definition model=gpt-6-luna; effort=none; directCaptureMs={state.Snapshot.CaptureMs:F1}; directOcrMs={state.Snapshot.OcrMs:F1}; directTotalOcrMs={state.Snapshot.TotalMs:F1}; directFirstMeaningMs={state.FirstMeaningMs:F1}; directCompletedMs={directCompletedMs:F1}; selectionTotalOcrMs={selectionState.Snapshot!.TotalMs:F1}; selectionFirstMeaningMs={selectionState.FirstMeaningMs:F1}.\n" +
-                "Validated definition fields and original synthetic sentence rendered. Game and physical mouse acceptance remain in ticket 08.\n";
+                "Validated definition fields and original synthetic sentence rendered in the controlled fixture. Overall V1 acceptance is recorded in docs/v1-release.md.\n";
             report += $"Translation model=gpt-6.1-sol; effort=low; directMs={translationMs:F1}; selectionMs={selectionTranslationMs:F1}; English definitions/source unchanged in both modes.\n";
             SendMessage(Overlay.Hwnd, DefinitionOverlay.DismissMessage, 0, 0);
             await Task.Delay(100);

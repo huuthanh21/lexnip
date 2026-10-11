@@ -17,7 +17,7 @@ internal sealed partial record LookupState(long Generation, LookupMode Mode, boo
     internal bool IsOpen => Mode != LookupMode.Closed;
 }
 
-// One request lifetime owns the capture, definition and (in ticket 06) translation.
+// One request lifetime owns the capture, definition and translation.
 // Consumers receive immutable state. Replaced/closed lifetimes can never publish again.
 internal sealed partial class LookupController(IMonitorCapture capture, IDefinitionProvider provider) : IDisposable
 {

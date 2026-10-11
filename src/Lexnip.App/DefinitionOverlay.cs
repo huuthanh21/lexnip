@@ -241,7 +241,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
         return definition.Word + "\n" + string.Join(" · ", details) + "\n\n" + definition.Definition +
             (definition.Synonyms.Length > 0 ? "\n\nSynonyms: " + string.Join(", ", definition.Synonyms) : "");
     }
-    // Feature adapters in separate files keep ticket 05/06 changes independent.
+    // Separate adapters handle selection and translation interactions.
     partial void InitializeSelection();
     partial void InitializeTranslation();
     partial void SelectionClick(Point screen, ref bool handled);
