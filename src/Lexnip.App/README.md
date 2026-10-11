@@ -8,6 +8,8 @@ Use root `Run.cmd` for normal startup and `Build.ps1` for a self-contained porta
 
 `LookupController` coordinates one-shot activation, capture, streaming, Retry, cancellation and dismissal. Immutable `LookupState` updates carry generation/request IDs so late results cannot reopen or replace a newer lookup. Selection reuses its captured snapshot; activation explicitly refreshes it.
 
+OCR enlarges monitor captures to twice their native dimensions by default to improve small-text recognition. Uniform scaling is capped at Windows OCR's maximum image dimension; captures exceeding that limit are downsampled. Recognized word bounds map back to native monitor coordinates for lookup and selection. Enlargement increases temporary bitmap memory and OCR time.
+
 `DefinitionOverlay` draws without taking focus. Definition, source and translation regions scroll independently, and definition/translation Retry actions have distinct targets. `AppInputRouter` matches the exact configured mouse/modifier chord and balances intercepted press/release pairs. Native hook callbacks route input and post messages; OCR and network work execute outside the input thread.
 
 `LexnipApplication` owns tray, Settings, account actions and terminal Quit. Closing Settings hides it. Quit cancels pending lookup and browser callbacks and removes the tray, overlay and hooks. Shortcut settings persist atomically and update input routing immediately. Unmodified Left/Right are rejected to preserve ordinary clicking.
@@ -24,7 +26,7 @@ Production diagnostics are beside the executable and record safe timing/count/mo
 
 ## Verification
 
-`--agent-checks` runs 85 isolated controller/input/translation/settings assertions and native layout/rendering checks. These include sampling the presented frame during hover and underline redraws to catch transparent flashes, plus Context expansion and selection without a popper. `--settings-smoke` verifies hidden startup, saved button selection, the WinUI tray flyout, tray Settings, close/reopen and Quit without inference or consent. `--smoke` captures the app's own desktop fixture twice and completes two real definitions plus two clicked translations, checking capture counts, source preservation and actual Quit cleanup. It is separate from physical game acceptance.
+`--agent-checks` runs 90 isolated OCR/controller/input/translation/settings assertions and native layout/rendering checks. These include OCR enlargement, size limits and coordinate mapping, sampling the presented frame during hover and underline redraws to catch transparent flashes, plus Context expansion and selection without a popper. `--settings-smoke` verifies hidden startup, saved button selection, the WinUI tray flyout, tray Settings, close/reopen and Quit without inference or consent. `--smoke` captures the app's own desktop fixture twice and completes two real definitions plus two clicked translations, checking capture counts, source preservation and actual Quit cleanup. It is separate from physical game acceptance.
 
 `--ui-preview` opens the same settings, overlay and tray UI with synthetic definition/translation providers. Sign-in, sign-out and saving shortcuts are disabled. No desktop capture or inference is made; capture exclusion is disabled only in this mode so the UI can be photographed. Quit the running app first, then run `dist/Lexnip/app/Lexnip.exe --ui-preview` after building and registering the portable app.
 

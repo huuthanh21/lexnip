@@ -29,7 +29,8 @@ internal sealed class MonitorOcr
     }
     internal static (int Width, int Height) ImageSize(Rect monitor, int max)
     {
-        double ratio = Math.Min(1, (double)max / Math.Max(monitor.Width, monitor.Height));
+        // Larger glyphs improve small-text recognition; keep both dimensions within the engine limit.
+        double ratio = Math.Min(2, (double)max / Math.Max(monitor.Width, monitor.Height));
         return (Math.Max(1, (int)Math.Floor(monitor.Width * ratio)), Math.Max(1, (int)Math.Floor(monitor.Height * ratio)));
     }
     internal static SoftwareBitmap Capture(Rect monitor, int maximum)
@@ -43,7 +44,7 @@ internal sealed class MonitorOcr
             var info = new BitmapInfo { Size = 40, Width = size.Width, Height = -size.Height, Planes = 1, BitCount = 32 };
             bitmap = CreateDIBSection(desktop, ref info, 0, out var bits, 0, 0); Require(bitmap != 0, "capture DIB");
             old = SelectObject(dc, bitmap);
-            SetStretchBltMode(dc, 4); // HALFTONE when a monitor exceeds the OCR image limit.
+            SetStretchBltMode(dc, 4); // HALFTONE for enlargement or size-limit downsampling.
             Require(StretchBlt(dc, 0, 0, size.Width, size.Height, desktop, monitor.Left, monitor.Top, monitor.Width, monitor.Height, 0x40CC0020), "monitor StretchBlt");
             Require(GdiFlush(), "capture GDI flush before CPU readback");
             var bytes = new byte[checked(size.Width * size.Height * 4)];
