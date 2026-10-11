@@ -15,6 +15,9 @@ public sealed class ChatGptConnection : IDisposable
     private readonly SecureStore store;
     private readonly HttpClient http;
     private readonly IdentityValidator validator = new();
+    private readonly CancellationTokenSource lifetime = new();
+    private CancellationTokenSource signInLifetime = new();
+    private int signInGeneration;
     public static string CredentialDirectory => SecureStore.DefaultDirectory;
 
     public ChatGptConnection() : this(new HttpClientHandler { AllowAutoRedirect = false }, null) { }
@@ -23,7 +26,24 @@ public sealed class ChatGptConnection : IDisposable
         store = new SecureStore(directory, legacyDirectories);
         http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(60) };
     }
-    public void Dispose() => http.Dispose();
+    public void Dispose() { lifetime.Cancel(); signInLifetime.Cancel(); http.Dispose(); }
+
+    public async Task SignOutAsync(CancellationToken ct = default)
+    {
+        Interlocked.Increment(ref signInGeneration);
+        signInLifetime.Cancel();
+        signInLifetime = new();
+        using var lease = await store.LockAsync(ct);
+        var state = store.Load();
+        state.PendingClientId = null;
+        foreach (var account in state.Accounts)
+        {
+            account.AccessToken = account.RefreshToken = account.IdToken = "";
+            account.Scopes = []; account.ExpiresAt = DateTimeOffset.MinValue; account.EarliestRefreshAt = null;
+        }
+        // Keep host/client/subject registration and chosen model for returning official consent.
+        store.Save(state);
+    }
 
     public async Task<ConnectionStatus> StatusAsync(CancellationToken ct = default)
     {
@@ -44,6 +64,9 @@ public sealed class ChatGptConnection : IDisposable
 
     public async Task SignInAsync(bool newAccount = false, CancellationToken ct = default)
     {
+        var generation = Volatile.Read(ref signInGeneration);
+        using var operation = CancellationTokenSource.CreateLinkedTokenSource(ct, lifetime.Token, signInLifetime.Token);
+        ct = operation.Token;
         SavedState initial;
         using (var lease = await store.LockAsync(ct)) { initial = store.Load(); store.Save(initial); }
         var previous = newAccount ? null : initial.Accounts.FirstOrDefault(a => a.ClientId == initial.ActiveClientId);
@@ -80,6 +103,8 @@ public sealed class ChatGptConnection : IDisposable
                 using (var lease = await store.LockAsync(ct))
                 {
                     var current = store.Load();
+                    ct.ThrowIfCancellationRequested();
+                    if (generation != Volatile.Read(ref signInGeneration)) throw new OperationCanceledException(ct);
                     current.Accounts.RemoveAll(a => a.ClientId == account.ClientId);
                     current.Accounts.Add(account); current.ActiveClientId = account.ClientId;
                     current.PendingClientId = null; store.Save(current);

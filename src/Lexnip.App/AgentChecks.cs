@@ -69,6 +69,7 @@ internal static partial class AgentChecks
         var recognizing = closedCapture.ActivateAsync(p); closedCapture.Dismiss();
         slowCapture.Result.SetResult(snapshot); await recognizing;
         Check(!closedCapture.State.IsOpen && unused.Samples.Count == 0, "late capture after dismissal cannot start inference or reopen UI");
+        await RunSettingsChecksAsync();
         await RunSelectionChecksAsync();
         var quitCapture = new TestCapture(snapshot);
         using var quitController = new LookupController(quitCapture, new TestProvider());
@@ -125,3 +126,5 @@ internal static partial class AgentChecks
         }
     }
 }
+
+

@@ -25,7 +25,7 @@ internal static class Program
             {
                 SynchronizationContext.SetSynchronizationContext(new Microsoft.UI.Dispatching.DispatcherQueueSynchronizationContext(
                     Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread()));
-                _ = new LexnipApplication(args.Contains("--smoke"));
+                _ = new LexnipApplication(args.Contains("--smoke"), args.Contains("--settings-smoke"));
             });
             return Environment.ExitCode;
         }
