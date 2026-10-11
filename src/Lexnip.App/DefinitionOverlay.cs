@@ -159,6 +159,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
             {
                 SetBkMode(dc, 1); SetTextColor(dc, 0x00F2F3F5);
                 PaintSelection(dc);
+                if (ViewState.Mode == LookupMode.Selection && ViewState.Context is null && ViewState.Error is null) return;
                 string text = ViewState.Context is null ? (ViewState.IsLoading ? "Recognizing text…" : "No word under cursor. Activate over an English word.") :
                     (ViewState.Definition is null ? ViewState.Context.Word + "\n\n" + (ViewState.Meaning.Length > 0 ? ViewState.Meaning : "Finding contextual meaning…") : DefinitionText(ViewState.Definition));
                 if (ViewState.IsLoading) text += "\n\nLoading…";

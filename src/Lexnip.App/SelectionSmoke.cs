@@ -1,0 +1,61 @@
+using Lexnip.OverlayPrototype;
+using static Lexnip.OverlayPrototype.Native;
+namespace Lexnip.App;
+internal static partial class AgentChecks
+{
+    internal static async Task<int> RunSelectionSmokeAsync()
+    {
+        var report = new List<string>();
+        try
+        {
+            GetCursorPos(out var cursor); var monitor = MonitorBounds(cursor);
+            using var fixture = new LiveFixture(monitor) { OcrText = "Harbor lamps flickered in the rain.\nA weary detective watched the empty street." };
+            fixture.ChangeColor(0x00FFFFFF);
+            var capture = new DesktopCapture(new MonitorOcr());
+            using var controller = new LookupController(capture,new TestProvider());
+            using var overlay = new DefinitionOverlay(controller); capture.Overlay = overlay; overlay.Start();
+            var blank = new Point(monitor.Left+10,monitor.Top+10);
+            SendMessage(overlay.Hwnd,DefinitionOverlay.ActivateMessage,blank.X,blank.Y);
+            await WaitFor(() => !controller.State.IsLoading);
+            var snapshot = controller.State.Snapshot ?? throw new InvalidOperationException("No real OCR snapshot.");
+            var word = snapshot.Words.First(w => OcrSnapshot.CleanWord(w.Text) == "detective");
+            var target = new Point((word.Bounds.Left+word.Bounds.Right)/2,(word.Bounds.Top+word.Bounds.Bottom)/2);
+            if (controller.State.Mode != LookupMode.Selection || capture.Count != 1) throw new InvalidOperationException("Away routing failed.");
+            fixture.OcrText = "Harbor lamps flickered in the rain.\nA weary navigator watched the empty street.";
+            // Own-process text repaint, while native selection remains visible. No input injection.
+            fixture.ChangeColor(0x00FFFFFF);
+            SendMessage(overlay.Hwnd,DefinitionOverlay.ClickMessage,target.X,target.Y);
+            await WaitFor(() => controller.State.Definition is not null);
+            if (controller.State.Context?.Word != "detective" || capture.Count != 1 || !ReferenceEquals(snapshot,controller.State.Snapshot)) throw new InvalidOperationException("Changing fixture invalidated snapshot.");
+            report.Add("PASS changing live desktop text retains original detective positions/context and capture count=1 on selection click.");
+            await Task.Delay(100);
+            SendMessage(overlay.Hwnd,DefinitionOverlay.ClickMessage,blank.X,blank.Y);
+            await Task.Delay(50);
+            if (controller.State.Mode != LookupMode.Selection) throw new InvalidOperationException("Blank click dismissed selection.");
+            SendMessage(overlay.Hwnd,DefinitionOverlay.ActivateMessage,blank.X,blank.Y);
+            await WaitFor(() => capture.Count == 2 && !controller.State.IsLoading);
+            var refreshed = controller.State.Snapshot!;
+            if (refreshed.Words.Any(w => OcrSnapshot.CleanWord(w.Text) == "detective") || !refreshed.Words.Any(w => OcrSnapshot.CleanWord(w.Text) == "navigator")) throw new InvalidOperationException("Explicit refresh did not use changed fixture.");
+            if (refreshed.Words.Any(w => w.Text.Contains("Synonyms",StringComparison.OrdinalIgnoreCase) || w.Text.Contains("Finding",StringComparison.OrdinalIgnoreCase) || w.Text.Contains("Retry",StringComparison.OrdinalIgnoreCase) || w.Text.Contains("Lexnip",StringComparison.OrdinalIgnoreCase))) throw new InvalidOperationException("Lexnip overlay contaminated refreshed OCR.");
+            report.Add($"PASS explicit activation refresh captures navigator with own overlay excluded; capture count=2; firstOcrMs={snapshot.TotalMs:F1}; refreshedOcrMs={refreshed.TotalMs:F1}.");
+            SendMessage(overlay.Hwnd,DefinitionOverlay.DismissMessage,0,0);
+            await WaitFor(() => !controller.State.IsOpen && !IsWindowVisible(overlay.Hwnd));
+            overlay.Dispose();
+            if (!overlay.HooksRemoved || IsWindow(overlay.Hwnd)) throw new InvalidOperationException("Native selection cleanup failed.");
+            report.Add("PASS native blank click retains selection; dismiss message closes selection/definition; Quit removes both hooks/window.");
+            File.WriteAllLines(Path.Combine(AppContext.BaseDirectory,"selection-smoke.txt"), report);
+            return 0;
+        }
+        catch (Exception error) { File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"selection-smoke.txt"),"FAIL "+error.Message); return 1; }
+    }
+    static async Task WaitFor(Func<bool> ready)
+    {
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        while (!ready()) { if (timer.Elapsed > TimeSpan.FromSeconds(20)) throw new TimeoutException("Selection smoke timed out."); await Task.Delay(20); }
+    }
+}
+internal sealed class SelectionSmokeApplication : Microsoft.UI.Xaml.Application
+{
+    protected override async void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
+    { Environment.ExitCode = await AgentChecks.RunSelectionSmokeAsync(); Exit(); }
+}
