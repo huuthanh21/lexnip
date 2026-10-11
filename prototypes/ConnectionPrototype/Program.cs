@@ -48,10 +48,30 @@ internal static class Program
             throw new ConnectionFailure("connection", "incomplete_connection", "Finish sign-in, select a model, and establish renewable plan permission first.");
         if (renew)
         {
+            var verificationStore = new SecureStore();
+            SavedAccount before;
+            using (var lease = await verificationStore.LockAsync(default))
+                before = verificationStore.Load().Accounts.Single(a => a.ClientId == account.ClientId);
             var renewal = await connection.RenewAsync(true);
             Evidence.Write("token-renewal", new { renewal.Renewed, renewal.ExpiresAt, renewal.EarliestRefreshAt });
             if (!renewal.Renewed)
                 throw new ConnectionFailure("connection", "renewal_not_due", "OpenAI's earliest renewal time has not arrived. Retry this check after that time.");
+            SavedState persisted;
+            using (var lease = await verificationStore.LockAsync(default)) persisted = verificationStore.Load();
+            var after = persisted.Accounts.Single(a => a.ClientId == account.ClientId);
+            var accessTokenReplaced = after.AccessToken.Length > 0 && after.AccessToken != before.AccessToken;
+            var refreshTokenReplaced = after.RefreshToken.Length > 0 && after.RefreshToken != before.RefreshToken;
+            var identityPreserved = persisted.HostId == status.HostId && persisted.ActiveClientId == account.ClientId &&
+                after.Subject == before.Subject && after.ClientId == before.ClientId;
+            var choicePreserved = after.Model == before.Model && after.ModelEffort == before.ModelEffort;
+            var metadataPersisted = after.ExpiresAt == renewal.ExpiresAt &&
+                after.EarliestRefreshAt == renewal.EarliestRefreshAt && after.PlanEnabled;
+            // Booleans only: never log old/new credentials, hashes, or account subject.
+            Evidence.Write("renewal-persistence-verified", new
+                { accessTokenReplaced, refreshTokenReplaced, identityPreserved, choicePreserved, metadataPersisted });
+            if (!(accessTokenReplaced && refreshTokenReplaced && identityPreserved && choicePreserved && metadataPersisted))
+                throw new ConnectionFailure("connection", "renewal_verification_failed",
+                    "Renewal returned, but rotating-token replacement or persisted identity could not be verified.");
         }
         var models = await connection.ModelsAsync();
         Evidence.Write("models-discovered", new { models });

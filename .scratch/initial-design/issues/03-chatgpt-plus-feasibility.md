@@ -1,6 +1,6 @@
 # 03: Prove Plus-backed definitions and sentence translation
 
-Status: ready-for-human
+Status: resolved
 Type: prototype
 Blocked by: None (can start immediately)
 
@@ -11,7 +11,7 @@ Blocked by: None (can start immediately)
 - [x] Implement official Sign in with ChatGPT and verify the granted permission for plan usage, following ADR 0001; do not substitute an API-key route or reuse another app's credentials.
 - [x] Discover models accessible to this connection and verify a completed real request; select a candidate using observed quality and latency rather than assumed entitlement.
 - [x] Display the word, part of speech, contextual English definition, and source sentence; request Vietnamese translation only when clicked.
-- [ ] Exercise connection/token renewal and distinguish connection, permission, usage-limit, and inference failures; do not log credentials or source text as lookup history.
+- [x] Exercise connection/token renewal and distinguish connection, permission, usage-limit, and inference failures; do not log credentials or source text as lookup history.
 - [x] Measure first-definition-text latency against the three-second target and record the account-access verdict and definition/translation examples.
 - [x] If plan-backed inference is unavailable, record the blocker for a design decision instead of expanding the full app around an unverified route.
 - [x] Provide a reusable connection for subsequent implementation on this Windows user account, using secure local credential storage outside Git. Verify a fresh process can use or renew the connection without new consent while the grant remains valid; record the application identity and model choice without secrets. Do not rely on a token embedded in the prototype process.
@@ -23,6 +23,8 @@ Agents implement and test the sign-in/inference workflow with simulated callback
 Complete the agent work and make the handoff runnable before requesting human validation. Keep unverified acceptance criteria unchecked; record implementation readiness separately from verification, and do not resolve a feasibility gate based on mocks or substitute desktop fixtures alone.
 
 ## Comments
+
+- October 11, 2026, 12:40 +07:00: The authorized automatic renewal/reuse check passed. Fresh process 20636 renewed at 12:40:19, saved changed access and rotating refresh tokens, and verified persisted identity, model/effort, plan scope and expiration metadata using boolean-only diagnostics. It completed a real structured definition. Independent fresh process 24436 then used the persisted replacement without renewal or browser consent and completed another structured definition. Release built with zero warnings/errors; all 65 regression assertions passed. Together with the recorded human acceptance, all criteria pass; resolved only ticket 03. Tickets 04–08 remain unstarted.
 
 - October 11, 2026: User tested and accepted the richer Structured Outputs version: **“Content and delay are acceptable.”** Then requested removal of the Estimated label from CEFR; the card now displays the level alone, such as B2. The prompt still treats it as an estimate and supports null when uncertain. All **65 assertions**, visible-window smoke, completed real strict-schema requests and fresh-process reuse passed. Only actual renewal remains pending; its authorized 12:39 automatic follow-up is retained. The model split remains Luna / none for definitions and Sol / low for clicked translation.
 
@@ -52,7 +54,7 @@ Release build: **zero warnings/errors**. **54 assertions passed** using isolated
 
 These synthetic checks establish implementation readiness. Actual entitlement, model access, completed inference, fresh-process reuse and user quality/delay acceptance were subsequently verified below; only real renewal remains pending.
 
-## Real-account evidence (gate still open)
+## Real-account evidence before scheduled renewal
 
 The user completed official sign-in/consent at 11:44:45 +07:00 on October 11, 2026. Signed identity validation succeeded and granted scopes enabled plan-backed inference and renewable access. The persisted application registration is `oaiapp_SBkseeexMPw4y6qNQek6yzvva`, app hint `Lexnip`, host ID `urn:uuid:d7815ff1-5efb-4ffa-b2c8-bb7f8d6b1ea4`. No API key or another app's credentials were used. Account email/subject and tokens are not recorded here.
 
@@ -123,4 +125,21 @@ Official references: [Structured Outputs and streaming](https://developers.opena
 powershell -NoProfile -ExecutionPolicy Bypass -File C:\Repos\lexnip\scripts\connection.ps1
 ```
 
-Official sign-in, consent and the final human quality/delay checkpoint are complete; launching reuses the saved connection. The updated window is open with GPT-6-Luna selected for definitions and GPT-6.1-Sol for clicked translation. Use `-PreferredModel gpt-6-luna -NoBuild` to reopen the built candidate. No further human step is currently required. Actual renewal is the pending automatic check. Full commands and limits are in the linked README. No ticket 04–08 work is included.
+Official sign-in, consent, human quality/delay acceptance and actual renewal/reuse are complete. Launching reuses the saved connection. Use `-PreferredModel gpt-6-luna -NoBuild` to reopen the built candidate, with GPT-6-Luna definitions and GPT-6.1-Sol clicked translation. No further human step is required for this gate. Full commands and limits are in the linked README. No ticket 04–08 work is included.
+
+## Answer
+
+**Passed: official ChatGPT plan-backed inference and a reusable secure Windows connection are feasible.** The user completed Lexnip's official consent, the granted scope enabled plan usage, and the live catalog and completed real requests verified the selected models. The user accepted the richer content and delay: “Content and delay are acceptable.”
+
+Use **GPT-6-Luna with reasoning none for definitions**, strict Structured Outputs and validated typed fields; use **GPT-6.1-Sol with reasoning low for clicked Vietnamese sentence translation**. Include the fuller contextual meaning, part of speech, applicable usage labels, synonyms, IPA and CEFR. Display CEFR as the level alone, per the user's preference. Preserve the registered app `oaiapp_SBkseeexMPw4y6qNQek6yzvva` and host `urn:uuid:d7815ff1-5efb-4ffa-b2c8-bb7f8d6b1ea4`; encrypted credentials remain outside Git under the current Windows account.
+
+The scheduled check ran after the provider's first allowed renewal time of 12:38:43 +07:00. Actual renewal succeeded at **12:40:19 +07:00 on October 11, 2026**. The check compared old/new tokens in memory and reread the encrypted store, logging only booleans: accessTokenReplaced, refreshTokenReplaced, identityPreserved, choicePreserved and metadataPersisted were all true. The replacement access expires at **13:40:19 +07:00** and its next earliest refresh is **13:34:18 +07:00**. No credential, hash, signed subject or account email was recorded.
+
+| Final real check | Process | First definition (ms) | Completed (ms) | Result |
+| --- | --- | --- | --- | --- |
+| Actual renewal, persisted replacement, structured volition definition | 20636 | 3557.3 | 5143.7 | Passed; first-definition target missed |
+| Independent process using the saved replacement, no renewal/consent | 24436 | 2449.7 | 4101.1 | Passed; first-definition target met |
+
+Reproduction used `scripts/connection.ps1 -VerifyReuse -Renew` (rebuilt the check harness to verify actual token changes without exposing them), then `-VerifyReuse -NoBuild` in another fresh process, then `-Checks -NoBuild`. Release had zero warnings/errors and all **65 assertions passed**, including failure-category, atomic rotation/persistence and strict-format regressions. Both real requests reached completed Responses events and passed structured-field validation; partial streamed text was not treated as success.
+
+Latency remains variable: the earlier richer requests included 4.49 and 7.76 second misses, and the final renewal-process request missed at 3.56 seconds. These are retained alongside the user's accepted quality/delay decision; this gate establishes feasibility, not a fixed upper bound or integrated game/OCR performance. Expiration or revocation can still require reauthorization. Tokens/source lookup history are not logged. Tickets 04–08 and the overall implementation remain unstarted/incomplete as applicable; this run stops after ticket 03.

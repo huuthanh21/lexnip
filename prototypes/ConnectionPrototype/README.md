@@ -2,6 +2,8 @@
 
 Standalone Windows check window for official ChatGPT sign-in, contextual English definitions and clicked Vietnamese sentence translation. The reusable C# module is in `src/Lexnip.Connection`; the verified game overlay remains WinUI 3/native Win32. This small WPF check window is separate from that overlay. Tickets 04–08 are not started.
 
+**Ticket 03 is resolved.** The authorized October 11 renewal check succeeded at 12:40:19 PM Asia/Saigon: both tokens changed and were persisted with the same identity, selected model/effort and plan permission. Another fresh process completed structured inference using the saved replacement without renewal or new consent. First-definition times were 3557.3 ms (missed target) and 2449.7 ms; all 65 regression assertions passed. The user already accepted the richer content and delay. The preparation chronology below retains earlier pending states and missed measurements.
+
 ## Launch and attended acceptance
 
 From PowerShell:
@@ -53,6 +55,8 @@ These commands explicitly request four built-in definitions and one sentence tra
 
 `-VerifyReuse` starts a separate process and completes a real definition from the saved account/model without browser consent. `-Renew` additionally requires an actual successful refresh before inference, respecting any returned earliest renewal time. If renewal is not yet allowed, the check remains pending until that time. No test revokes the user's working grant. Failed temporary requests preserve it; a terminal refresh failure clears unusable tokens while retaining the client/account registration for reauthorization.
 
+The renewal harness rereads encrypted storage and verifies that access/refresh tokens changed and identity, model/effort, scope and returned expiry metadata persisted. It logs only boolean outcomes, never credentials or their hashes. The October 11 replacement access expires at 1:40:19 PM Asia/Saigon and cannot refresh before 1:34:18 PM. Normal inference renews when needed; rerunning a forced-renewal check before the next allowed time will report pending.
+
 ## Security and integration contract
 
 The application hint is **Lexnip**. A persistent UUID host identifier is established before first authorization. The issued OpenAI client ID, verified subject and credentials stay associated per account. Identity validation uses a maintained JWT library, OpenAI discovery/JWKS, signature, exact issuer/audience, expiration and attempt nonce. Granted `chatgpt.tokens.use.direct` scope is required for inference; identity alone is insufficient.
@@ -79,4 +83,4 @@ First-streamed-text and response-completion timings include credential preparati
 - [GPT-6.1-Sol supported reasoning settings](https://developers.openai.com/api/docs/models/gpt-6.1-sol)
 - [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs?api-mode=responses)
 
-The real-account gate remains unresolved until official consent, completed inference, renewal/reuse and user quality acceptance are verified. See [ticket 03](../../.scratch/initial-design/issues/03-chatgpt-plus-feasibility.md).
+Official consent, completed inference, actual renewal, independent-process reuse and user quality/delay acceptance passed. See the final Answer in [ticket 03](../../.scratch/initial-design/issues/03-chatgpt-plus-feasibility.md).
