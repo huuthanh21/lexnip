@@ -14,11 +14,14 @@ internal static partial class AgentChecks
 
     static async Task RunActivationChecksAsync()
     {
-        var monitor = MonitorBounds(new(0, 0));
-        var direct = new Point(monitor.Left + 60, monitor.Top + 30);
-        var away = new Point(monitor.Right - 30, monitor.Bottom - 30);
-        var snapshot = new OcrSnapshot([new([new("detective", new(monitor.Left + 40, monitor.Top + 20,
-            monitor.Left + 180, monitor.Top + 50))])], monitor.Width, monitor.Height, 0, 0, 0);
+        Require(GetCursorPos(out var direct), "activation fixture cursor");
+        var monitor = MonitorBounds(direct);
+        var away = new Point(direct.X < monitor.Left + monitor.Width / 2 ? monitor.Right - 30 : monitor.Left + 30,
+            direct.Y < monitor.Top + monitor.Height / 2 ? monitor.Bottom - 30 : monitor.Top + 30);
+        // Keep the real cursor still over the fixture word: direct reveal needs
+        // an arrow, while selection reveal needs a hand without a mouse event.
+        var snapshot = new OcrSnapshot([new([new("detective", new(direct.X - 20, direct.Y - 10,
+            direct.X + 120, direct.Y + 20))])], monitor.Width, monitor.Height, 0, 0, 0);
         var capture = new ActivationCapture();
         using var controller = new LookupController(capture, new TestProvider());
         using var overlay = new DefinitionOverlay(controller);
@@ -47,6 +50,9 @@ internal static partial class AgentChecks
                 overlay.HideForCapture();
                 overlay.RestoreAfterCapture();
                 if (IsWindowVisible(overlay.Hwnd)) failures.Add($"{mode}/{refresh}: overlay restored before OCR frame");
+                // Activation can inherit a busy cursor from the underlying app.
+                // Do not send mouse movement/WM_SETCURSOR before checking the reveal.
+                overlay.InvokeOnThread(() => SetCursor(LoadCursor(0, refresh == 0 ? 32514 : 32650)));
                 capture.Result.SetResult(snapshot);
                 await WaitUntilAsync(() => !controller.State.IsLoading, TimeSpan.FromSeconds(5), "activation frame");
                 overlay.InvokeOnThread(() => SendMessage(overlay.Hwnd, DefinitionOverlay.StateMessage, 0, 0));
@@ -54,6 +60,8 @@ internal static partial class AgentChecks
                     $"{mode}/{refresh}: completed activation becomes visible in the requested mode");
                 overlay.InvokeOnThread(() =>
                 {
+                    Check(GetCursor() == LoadCursor(0, mode == LookupMode.Selection ? 32649 : 32512),
+                        $"{mode}/{refresh}: revealing an activation replaces an inherited busy cursor without mouse movement");
                     var dc = GetDC(overlay.Hwnd);
                     var sample = mode == LookupMode.Direct ? new Point(overlay.Panel.Left + 12, overlay.Panel.Top + 16) :
                         new Point(monitor.Width - 10, monitor.Height - 10);

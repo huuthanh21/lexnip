@@ -218,6 +218,10 @@ internal sealed partial class DefinitionOverlay : IDisposable
             Require(SetLayeredWindowAttributes(hwnd, 0x00FF00FF, 255, 1), "overlay presentation reveal");
         }
         else InvalidateRect(hwnd, 0, false);
+        // Showing/updating a no-activate overlay need not send WM_SETCURSOR.
+        // Replace any inherited busy cursor even when the mouse stays still.
+        if (GetCursorPos(out var cursor) && Monitor.Contains(cursor))
+            UpdateCursor(new(cursor.X - Monitor.Left, cursor.Y - Monitor.Top));
     }
     int HoverControl(Point point)
     {
