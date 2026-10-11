@@ -50,6 +50,8 @@ When agent preparation is complete, record the build/checklist/evidence, set Sta
 
 ## Answer
 
+Publication follow-up, October 11, 2026: at the user's request, consolidated V1 on `main`, cleaned merged branches and the remaining redundant checkout, and created the private `huuthanh21/lexnip` repository. All published history uses `huuthanh21 <ththanh.work@gmail.com>` as author and committer. Historical hashes map through [publication provenance](../../../docs/v1-publication.md); the accepted local executable and secure connection are preserved. The previously untouched local formatter preference and frontend design skill were included in cleanup, with 76 integrated and 68 isolated connection checks passing. Original history/local changes and removed-worktree diagnostic reports have local recovery backups.
+
 Shipped and agent-verified build `b2b703b8cf6f77d66696e5e701fb4bf9ad14ea4e` on `integration/initial-design`, with the reproducible self-contained bundle and [recorded launch/checklist](../final-acceptance.md). 76 integrated checks, 68 isolated connection checks, native Settings/tray/Quit verification, real direct/selection definitions and clicked translations, and independent review/fix verification passed. The existing architecture, signed application identity, exact model split and protected connection were retained.
 
 The user gave final acceptance on October 11, 2026: "It works fine. I'll give it a pass". This closes the consolidated human gate. All eight tickets are resolved and the v1 spec is complete. Provider latency remains variable; accepted measurements and missed targets stay in the evidence. The accepted executable revision is unchanged; this closure updates records and acceptance metadata only.

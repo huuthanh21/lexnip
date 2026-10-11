@@ -8,7 +8,7 @@ This checklist consolidates physical acceptance for tickets 04–07. Agent verif
 
 ## Build and launch
 
-Integration branch: `integration/initial-design`. Verified build revision: `b2b703b8cf6f77d66696e5e701fb4bf9ad14ea4e`. Later tracker-only commits do not change this build. The complete self-contained bundle is at `C:\Repos\lexnip\.artifacts\v1\b2b703b8cf6f`.
+Integration branch at acceptance: `integration/initial-design`; V1 is now consolidated on `main`. Verified build revision before the requested Git attribution rewrite: `b2b703b8cf6f77d66696e5e701fb4bf9ad14ea4e`, corresponding to published source revision `42bfc7505a79db11ea5441b6fa3469e5a3f74ecf`. See the [publication record](../../docs/v1-publication.md) and [history map](../../docs/v1-history-map.tsv). Later tracker-only commits do not change this build. The complete self-contained bundle is at `C:\Repos\lexnip\.artifacts\v1\b2b703b8cf6f`.
 
 Run this in PowerShell:
 
