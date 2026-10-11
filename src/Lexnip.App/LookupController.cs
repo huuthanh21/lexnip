@@ -114,8 +114,9 @@ internal sealed partial class LookupController(IMonitorCapture capture, IDefinit
         }
     }
     bool Current(long request) => state.IsOpen && request == generation;
-    void Publish(LookupState value) { state = value; Changed?.Invoke(value); }
+    void Publish(LookupState value) { var previousGeneration = state.Generation; state = value; TranslationLookupChanged(value, previousGeneration); Changed?.Invoke(value); }
     void Cancel() { lifetime?.Cancel(); lifetime?.Dispose(); lifetime = null; }
+    partial void TranslationLookupChanged(LookupState value, long previousGeneration);
     internal void Dismiss()
     { lock (sync) { Cancel(); Publish(new(++generation, LookupMode.Closed)); } }
     public void Dispose() => Dismiss();

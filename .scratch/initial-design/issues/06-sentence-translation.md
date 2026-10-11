@@ -1,6 +1,6 @@
 # 06: Deliver on-demand Vietnamese sentence translation
 
-Status: ready-for-agent
+Status: claimed
 Type: task
 Blocked by: 04
 

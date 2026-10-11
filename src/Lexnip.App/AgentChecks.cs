@@ -4,7 +4,7 @@ using static Lexnip.OverlayPrototype.Native;
 
 namespace Lexnip.App;
 
-internal static class AgentChecks
+internal static partial class AgentChecks
 {
     static int count;
     static readonly List<string> assertions = [];
@@ -12,6 +12,7 @@ internal static class AgentChecks
     { if (!value) throw new InvalidOperationException(message); count++; assertions.Add("PASS " + message); }
     internal static async Task<int> RunAsync()
     {
+        await RunTranslationChecksAsync();
         var line = new CapturedLine([
             new("A", new(10, 10, 30, 35)), new("weary", new(35, 10, 100, 35)),
             new("detective", new(105, 10, 220, 35)), new("waited.", new(225, 10, 310, 35))]);

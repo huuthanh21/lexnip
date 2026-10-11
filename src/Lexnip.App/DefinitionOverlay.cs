@@ -107,6 +107,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
                 case DismissMessage: controller.Dismiss(); return 0;
                 case StateMessage:
                     while (updates.TryDequeue(out var update)) ViewState = update;
+                    if (ViewState.IsOpen) LayoutPanel();
                     router.Active = ViewState.IsOpen;
                     ShowWindow(hwnd, router.Active && !captureHidden ? 8 : 0);
                     InvalidateRect(hwnd, 0, false); return 0;
@@ -130,7 +131,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
     internal void RestoreAfterCapture() { if (IsWindow(Hwnd)) SendMessage(Hwnd, RestoreMessage, 0, 0); }
     void LayoutPanel()
     {
-        int width = Math.Min((int)(560 * Scale), Monitor.Width - 32), height = Math.Min((int)(660 * Scale), Monitor.Height - 32);
+        int width = Math.Min((int)(560 * Scale), Monitor.Width - 32), height = Math.Min((int)((660 + TranslationExtraHeight()) * Scale), Monitor.Height - 32);
         int left = Math.Clamp(Cursor.X - Monitor.Left + 24, 16, Monitor.Width - width - 16);
         int top = Math.Clamp(Cursor.Y - Monitor.Top + 24, 16, Monitor.Height - height - 16);
         Panel = new(left, top, left + width, top + height);
@@ -163,7 +164,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
                 if (ViewState.IsLoading) text += "\n\nLoading…";
                 if (ViewState.Context is not null) text += "\n\nSource\n" + ViewState.Context.Sentence;
                 if (ViewState.Error is not null) text += "\n\n" + ViewState.Error;
-                var content = Panel; content.Bottom = RetryBounds.Top - 12;
+                var content = Panel; content.Bottom = TranslationContentBottom(RetryBounds.Top - 12);
                 Fill(dc, Panel, 0x00302016); Box(dc, content, text, 0x00302016);
                 if (ViewState.Error is not null) Box(dc, RetryBounds, "Retry", 0x00624B2E);
                 else Box(dc, RetryBounds, "Esc to close", 0x00302016);
@@ -193,6 +194,8 @@ internal sealed partial class DefinitionOverlay : IDisposable
     partial void TranslationClick(Point local, ref bool handled);
     partial void PaintSelection(nint dc);
     partial void PaintTranslation(nint dc);
+    private partial int TranslationExtraHeight();
+    private partial int TranslationContentBottom(int fallback);
     public void Dispose()
     {
         controller.Changed -= StateChanged;
