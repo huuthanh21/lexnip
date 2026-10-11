@@ -1,0 +1,48 @@
+namespace Lexnip.Connection;
+
+public record AccountStatus(string ClientId, string Email, bool PlanEnabled, bool Renewable,
+    DateTimeOffset ExpiresAt, DateTimeOffset? EarliestRefreshAt, string? Model, string? ReasoningEffort = null)
+{
+    public string Label => $"{Email} · {ClientId}";
+}
+public record ConnectionStatus(string HostId, string? ActiveClientId, IReadOnlyList<AccountStatus> Accounts);
+public record AvailableModel(string Slug, string DisplayName);
+public record LookupSample(string Word, string Sentence, string Block);
+public record InferenceResult(string Text, double FirstTextMs, double CompletedMs, string? RequestId, string? Model = null, string? ReasoningEffort = null);
+public record RenewalResult(bool Renewed, DateTimeOffset ExpiresAt, DateTimeOffset? EarliestRefreshAt);
+
+public sealed class ConnectionFailure(string category, string code, string guidance,
+    int? status = null, string? requestId = null, string? bodyShape = null) : Exception(guidance)
+{
+    public string Category { get; } = category;
+    public string Code { get; } = code;
+    public int? Status { get; } = status;
+    public string? RequestId { get; } = requestId;
+    public string? BodyShape { get; } = bodyShape;
+    public override string ToString() => $"{Category}: {Code}; HTTP={Status}; request={RequestId}; shape={BodyShape}; {Message}";
+}
+
+internal sealed class SavedState
+{
+    public string HostId { get; set; } = "urn:uuid:" + Guid.NewGuid();
+    public string? ActiveClientId { get; set; }
+    public string? PendingClientId { get; set; }
+    public List<SavedAccount> Accounts { get; set; } = [];
+}
+
+internal sealed class SavedAccount
+{
+    public string ClientId { get; set; } = "";
+    public string Subject { get; set; } = "";
+    public string Email { get; set; } = "";
+    public string Issuer { get; set; } = "https://auth.openai.com";
+    public string AccessToken { get; set; } = "";
+    public string RefreshToken { get; set; } = "";
+    public string IdToken { get; set; } = "";
+    public string[] Scopes { get; set; } = [];
+    public DateTimeOffset ExpiresAt { get; set; }
+    public DateTimeOffset? EarliestRefreshAt { get; set; }
+    public string? Model { get; set; }
+    public string? ModelEffort { get; set; }
+    public bool PlanEnabled => Scopes.Contains("chatgpt.tokens.use.direct", StringComparer.Ordinal);
+}

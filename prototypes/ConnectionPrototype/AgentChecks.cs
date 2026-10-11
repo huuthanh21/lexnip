@@ -1,0 +1,213 @@
+using System.Diagnostics;
+using System.IdentityModel.Tokens.Jwt;
+using System.Net;
+using System.Security.AccessControl;
+using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Lexnip.Connection;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using Microsoft.IdentityModel.Tokens;
+
+namespace ConnectionPrototype;
+
+internal static class AgentChecks
+{
+    private static readonly List<string> passed = [];
+    private static void Check(bool value, string name)
+    { if (!value) throw new InvalidOperationException("Agent assertion failed: " + name); passed.Add("PASS " + name); }
+    private static void Reject(Action action, string name)
+    {
+        try { action(); } catch (Exception ex) when (ex is ConnectionFailure or SecurityTokenException) { Check(true, name); return; }
+        throw new InvalidOperationException("Expected rejection: " + name);
+    }
+    private static async Task RejectAsync(Func<Task> action, string code, string name)
+    {
+        try { await action(); }
+        catch (ConnectionFailure ex) when (ex.Code == code) { Check(true, name); return; }
+        throw new InvalidOperationException("Expected failure " + code + ": " + name);
+    }
+
+    internal static async Task<int> RunAsync()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "LexnipConnectionChecks-" + Guid.NewGuid());
+        try
+        {
+            var oauth = new OAuthAttempt("urn:uuid:" + Guid.NewGuid(), "http://127.0.0.1:12345/auth/callback", null);
+            var query = OAuthAttempt.ParseQuery(new Uri(oauth.AuthorizationUrl()).Query);
+            Check(query["client_id"] == "dynamic_agent_client" && query["agent_name_hint"] == "Lexnip", "dedicated initial registration");
+            Check(query["scope"].Split(' ').Contains("chatgpt.tokens.use.direct") && query["scope"].Contains("offline_access"), "plan and renewable permissions requested");
+            Check(query["code_challenge_method"] == "S256" && query["code_challenge"] != oauth.Verifier, "PKCE S256 challenge");
+            Check(query["redirect_uri"] == oauth.RedirectUri && query["resource"] == "https://api.openai.com/v1", "exact loopback URI and resource");
+            Reject(() => oauth.AcceptCallback(new Dictionary<string, string> { ["state"] = "wrong" }), "reject wrong state before exchange");
+            Reject(() => oauth.AcceptCallback(new Dictionary<string, string> { ["state"] = oauth.State, ["code"] = "code" }), "reject missing issued client ID");
+            var successful = new OAuthAttempt("urn:uuid:test", oauth.RedirectUri, null);
+            var callback = successful.AcceptCallback(new Dictionary<string, string> { ["state"] = successful.State, ["client_id"] = "oaiapp_fixture", ["code"] = "synthetic" });
+            Check(callback.ClientId == "oaiapp_fixture", "use issued client for exchange");
+            Reject(() => successful.AcceptCallback(new Dictionary<string, string>()), "one-time callback consumption");
+            Reject(() => OAuthAttempt.ParseQuery("?state=a&state=b"), "reject duplicate callback parameters");
+            var denied = new OAuthAttempt("urn:uuid:test", oauth.RedirectUri, null);
+            Reject(() => denied.AcceptCallback(new Dictionary<string, string> { ["state"] = denied.State, ["error"] = "access_denied" }), "handle denied consent without code exchange");
+            var previous = new SavedAccount { ClientId = "oaiapp_saved", Subject = "fixture-sub", IdToken = "synthetic-hint" };
+            var returning = new OAuthAttempt("urn:uuid:stable", oauth.RedirectUri, previous);
+            var returningQuery = OAuthAttempt.ParseQuery(new Uri(returning.AuthorizationUrl()).Query);
+            Check(returningQuery["client_id"] == previous.ClientId && !returningQuery.ContainsKey("agent_name_hint") && returningQuery["id_token_hint"] == previous.IdToken, "returning client and hint reuse");
+            Reject(() => returning.AcceptCallback(new Dictionary<string, string> { ["state"] = returning.State, ["client_id"] = "other", ["code"] = "code" }), "reject returning client substitution");
+
+            using var rsa = RSA.Create(2048);
+            var key = new RsaSecurityKey(rsa) { KeyId = "fixture-key" };
+            var config = new OpenIdConnectConfiguration { Issuer = "https://auth.openai.com" }; config.SigningKeys.Add(key);
+            string Token(string audience = "oaiapp_fixture", string issuer = "https://auth.openai.com", string nonce = "fixture-nonce", int minutes = 5) =>
+                new JwtSecurityTokenHandler().WriteToken(new JwtSecurityToken(issuer, audience,
+                    [new Claim("sub", "fixture-sub"), new Claim("email", "fixture@example.test"), new Claim("nonce", nonce),
+                     new Claim("iat", DateTimeOffset.UtcNow.AddMinutes(-10).ToUnixTimeSeconds().ToString(), ClaimValueTypes.Integer64)],
+                    DateTime.UtcNow.AddMinutes(-10), DateTime.UtcNow.AddMinutes(minutes), new SigningCredentials(key, SecurityAlgorithms.RsaSha256)));
+            var identity = IdentityValidator.Validate(Token(), "oaiapp_fixture", "fixture-nonce", null, config);
+            Check(identity.Subject == "fixture-sub", "signed subject validated");
+            Reject(() => IdentityValidator.Validate(Token("other"), "oaiapp_fixture", "fixture-nonce", null, config), "reject wrong audience");
+            Reject(() => IdentityValidator.Validate(Token(issuer: "https://wrong.test"), "oaiapp_fixture", "fixture-nonce", null, config), "reject wrong issuer");
+            Reject(() => IdentityValidator.Validate(Token(nonce: "other"), "oaiapp_fixture", "fixture-nonce", null, config), "reject wrong nonce");
+            Reject(() => IdentityValidator.Validate(Token(minutes: -1), "oaiapp_fixture", "fixture-nonce", null, config), "reject expired identity");
+            Reject(() => IdentityValidator.Validate(Token(), "oaiapp_fixture", "fixture-nonce", "other-sub", config), "reject account substitution");
+            using var wrongRsa = RSA.Create(2048);
+            var wrongConfig = new OpenIdConnectConfiguration { Issuer = config.Issuer }; wrongConfig.SigningKeys.Add(new RsaSecurityKey(wrongRsa) { KeyId = key.KeyId });
+            Reject(() => IdentityValidator.Validate(Token(), "oaiapp_fixture", "fixture-nonce", null, wrongConfig), "reject wrong signature");
+
+            var store = new SecureStore(directory);
+            var state = new SavedState { ActiveClientId = "oaiapp_fixture", Accounts = [Account()] };
+            using (await store.LockAsync(default)) store.Save(state);
+            Check(!Encoding.UTF8.GetString(File.ReadAllBytes(store.DataPath)).Contains("access-fixture"), "credentials encrypted at rest");
+            var reopened = new SecureStore(directory);
+            Check(reopened.Load().HostId == state.HostId && reopened.Load().Accounts[0].RefreshToken == "refresh-fixture", "DPAPI store and host survive reopen");
+            var rules = new DirectoryInfo(directory).GetAccessControl().GetAccessRules(true, true, typeof(System.Security.Principal.SecurityIdentifier));
+            Check(new DirectoryInfo(directory).GetAccessControl().AreAccessRulesProtected && rules.Count == 1, "owner-only protected directory ACL");
+            using (await store.LockAsync(default))
+            {
+                using var timeout = new CancellationTokenSource(180);
+                try { using var unexpected = await reopened.LockAsync(timeout.Token); throw new InvalidOperationException("Concurrent lock entered."); }
+                catch (OperationCanceledException) { Check(true, "cross-instance exclusive lock"); }
+            }
+            var handler = new FixtureHandler();
+            using var connection = new ChatGptConnection(handler, directory);
+            var otherHandler = new FixtureHandler();
+            using var otherConnection = new ChatGptConnection(otherHandler, directory);
+            await Task.WhenAll(connection.RenewAsync(), otherConnection.RenewAsync());
+            Check(handler.Refreshes + otherHandler.Refreshes == 1, "concurrent instances perform exactly one token refresh");
+            Check(store.Load().Accounts[0].RefreshToken == "replacement-fixture", "replacement rotating token saved atomically");
+            Check(store.Load().Accounts[0].ClientId == "oaiapp_fixture" && store.Load().Accounts[0].Subject == "fixture-sub", "renewal retains registration identity");
+            var models = await connection.ModelsAsync();
+            Check(models.Count == 2 && models[0].Slug == "model-fixture" && models[1].Slug == "other-fixture", "current model catalog order and visibility");
+            await connection.SelectModelAsync("model-fixture");
+            var modelCalls = handler.ModelCalls;
+            await connection.SelectModelAsync("model-fixture");
+            Check(handler.ModelCalls == modelCalls, "unchanged selected model avoids per-click catalog reload");
+            Reject(() => ModelPolicy.ValidateEffort("gpt-6.1-sol", "none"), "reject unsupported no-reasoning setting for Sol");
+            Check(ModelPolicy.ValidateEffort("gpt-5.6-luna", "none") == "none", "verified Luna no-reasoning setting available");
+            var result = await connection.DefineAsync(Samples.All[0]);
+            Check(result.Text.Contains("Definition:") && result.CompletedMs >= result.FirstTextMs, "stream through completed definition with missing MIME header");
+            Check(DefinitionProbe.Validate(result.Text, "volition").Part == "noun", "validate definition fields and target");
+            Check(handler.Inferences == 1, "definition never triggers translation");
+            var translated = await connection.TranslateAsync(Samples.All[0]);
+            Check(translated.Text.Contains("ý chí") && handler.Inferences == 2, "separate clicked translation and UTF-8 output");
+            Check(handler.SafeBody, "store false, stream true, only public Responses route");
+            await RejectAsync(async () => await connection.SelectModelAsync("unlisted"), "model_not_available", "unlisted model rejected");
+            var deniedState = store.Load(); deniedState.Accounts[0].Scopes = [];
+            using (await store.LockAsync(default)) store.Save(deniedState);
+            await RejectAsync(async () => await connection.ModelsAsync(), "plan_scope_missing", "identity alone does not grant inference");
+            using (await store.LockAsync(default)) store.Save(state);
+            using var broken = new ChatGptConnection(new FixtureHandler { RefreshError = "invalid_grant" }, directory);
+            await RejectAsync(async () => await broken.RenewAsync(true), "invalid_grant", "terminal renewal failure requires consent");
+            Check(store.Load().Accounts[0].AccessToken.Length == 0 && store.Load().Accounts[0].ClientId == "oaiapp_fixture", "unusable tokens cleared with registration retained");
+            using (await store.LockAsync(default)) store.Save(state);
+            using var unavailable = new ChatGptConnection(new FixtureHandler { TemporaryFailure = true }, directory);
+            await RejectAsync(async () => await unavailable.RenewAsync(true), "admission_failure", "temporary refresh outage reported");
+            Check(store.Load().Accounts[0].RefreshToken == "refresh-fixture", "temporary refresh failure preserves credentials");
+            var futureState = store.Load(); futureState.Accounts[0].EarliestRefreshAt = DateTimeOffset.UtcNow.AddMinutes(5);
+            using (await store.LockAsync(default)) store.Save(futureState);
+            var waitingHandler = new FixtureHandler(); using var waiting = new ChatGptConnection(waitingHandler, directory);
+            var delayedRenewal = await waiting.RenewAsync(true);
+            Check(!delayedRenewal.Renewed && waitingHandler.Refreshes == 0, "respect server earliest renewal time");
+
+            foreach (var (body, code, name) in new[]
+            {
+                (Delta("partial") + Event("response.failed", ",\"response\":{\"error\":{\"code\":\"subscription_sharing_usage_limit_exceeded\"}}"), "subscription_sharing_usage_limit_exceeded", "late usage limit is failure"),
+                (Delta("partial"), "interrupted_stream", "partial stream is not success"),
+                (Delta("partial") + Event("response.completed"), "invalid_terminal", "completion requires completed response payload"),
+                ("data: not-json\n\n", "invalid_stream_event", "malformed stream event is inference failure"),
+                (Event("response.incomplete"), "incomplete", "incomplete response is failure"),
+                (Event("error", ",\"code\":\"subscription_sharing_usage_unavailable\""), "subscription_sharing_usage_unavailable", "top-level stream error distinguished"),
+                (Event("response.completed", ",\"response\":{\"status\":\"completed\"}"), "empty_response", "empty completion rejected")
+            }) await RejectAsync(async () => { using var stream = new MemoryStream(Encoding.UTF8.GetBytes(body)); await ProviderProtocol.ReadStreamAsync(stream, Stopwatch.StartNew(), null, "fixture-request", default); }, code, name);
+            Check(ProviderProtocol.Failure(403, "{\"detail\":\"region restriction\"}", "fixture").Category == "permission", "unstructured admission failure distinguished");
+            Check(ProviderProtocol.Failure(429, "{\"error\":{\"code\":\"subscription_sharing_usage_limit_exceeded\"}}", null).Category == "usage-limit", "usage limit category");
+            Check(ProviderProtocol.Failure(503, "{\"detail\":\"routing unavailable\"}", null).Category == "connection", "routing outage preserves connection");
+            Check(ProviderProtocol.Failure(400, "{\"error\":{\"code\":\"unsupported_model\"}}", null).Category == "inference", "inference failure category");
+            Reject(() => DefinitionProbe.Validate("Word: other\nPart of speech: noun\nDefinition: x", "volition"), "reject wrong definition target");
+            File.WriteAllLines(Path.Combine(AppContext.BaseDirectory, "agent-checks.txt"), passed.Append($"{passed.Count} assertions passed. Synthetic credentials/responses only; no real account verdict."));
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            File.WriteAllLines(Path.Combine(AppContext.BaseDirectory, "agent-checks.txt"), passed.Append("FAIL " + ex.GetType().Name + ": " + ex.Message));
+            return 1;
+        }
+        finally
+        {
+            // The only recursive cleanup is the explicitly created isolated test directory.
+            if (Directory.Exists(directory) && Path.GetFullPath(directory).StartsWith(Path.GetFullPath(Path.GetTempPath()), StringComparison.OrdinalIgnoreCase))
+                Directory.Delete(directory, true);
+        }
+    }
+
+    private static SavedAccount Account() => new()
+    {
+        ClientId = "oaiapp_fixture", Subject = "fixture-sub", Email = "fixture@example.test",
+        AccessToken = "access-fixture", RefreshToken = "refresh-fixture", Scopes = ["chatgpt.tokens.use.direct", "offline_access"],
+        ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(-1), Model = "model-fixture"
+    };
+    private static string Event(string type, string fields = "") => "data: {\"type\":\"" + type + "\"" + fields + "}\n\n";
+    private static string Delta(string text) => Event("response.output_text.delta", ",\"delta\":" + JsonSerializer.Serialize(text));
+
+    private sealed class FixtureHandler : HttpMessageHandler
+    {
+        internal int Refreshes;
+        internal int Inferences;
+        internal int ModelCalls;
+        internal bool SafeBody = true;
+        internal string? RefreshError;
+        internal bool TemporaryFailure;
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            if (request.RequestUri!.AbsolutePath.EndsWith("/oauth/token", StringComparison.Ordinal))
+            {
+                Refreshes++;
+                var form = OAuthAttempt.ParseQuery(await request.Content!.ReadAsStringAsync(ct));
+                if (form["client_id"] != "oaiapp_fixture" || form["refresh_token"] != "refresh-fixture" || form.ContainsKey("scope"))
+                    throw new InvalidOperationException("Wrong refresh identity/token/scope.");
+                await Task.Delay(60, ct);
+                if (TemporaryFailure) return Response("{\"detail\":\"temporary outage\"}", HttpStatusCode.ServiceUnavailable);
+                if (RefreshError is not null) return Response("{\"error\":\"" + RefreshError + "\"}", HttpStatusCode.BadRequest);
+                return Response("{\"access_token\":\"replacement-access\",\"refresh_token\":\"replacement-fixture\",\"token_type\":\"Bearer\",\"expires_in\":3600,\"scope\":\"chatgpt.tokens.use.direct offline_access\"}");
+            }
+            if (request.Headers.Authorization?.Parameter != "replacement-access") throw new InvalidOperationException("Wrong bearer after renewal.");
+            if (request.RequestUri.AbsolutePath == "/v1/models")
+            {
+                ModelCalls++;
+                return Response("{\"models\":[{\"slug\":\"model-fixture\",\"display_name\":\"Fixture\",\"visibility\":\"list\"},{\"slug\":\"hidden\",\"visibility\":\"hide\"},{\"slug\":\"other-fixture\",\"display_name\":\"Other\",\"visibility\":\"list\"}]}");
+            }
+            if (request.RequestUri.AbsoluteUri != "https://api.openai.com/v1/responses") throw new InvalidOperationException("Unexpected inference route.");
+            Inferences++;
+            var body = await request.Content!.ReadAsStringAsync(ct);
+            using var doc = JsonDocument.Parse(body);
+            SafeBody &= !doc.RootElement.GetProperty("store").GetBoolean() && doc.RootElement.GetProperty("stream").GetBoolean();
+            var text = body.Contains("Translate only") ? "Bằng ý chí của mình, người thám tử cưỡng lại thôi thúc thú nhận." :
+                "Word: volition\nPart of speech: noun\nDefinition: The power to choose or act by one's own will.";
+            var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Delta(text) + Event("response.completed", ",\"response\":{\"status\":\"completed\"}"), Encoding.UTF8, "text/event-stream") };
+            response.Content.Headers.ContentType = null;
+            return response;
+        }
+        private static HttpResponseMessage Response(string text, HttpStatusCode status = HttpStatusCode.OK) =>
+            new(status) { Content = new StringContent(text, Encoding.UTF8, "application/json") };
+    }
+}
