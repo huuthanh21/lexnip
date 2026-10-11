@@ -22,7 +22,8 @@ internal sealed partial class LexnipApplication(bool smoke, bool settingsSmoke =
         panel.Children.Add(new TextBlock { Text = "Lexnip", FontSize = 28 });
         var status = new TextBlock { TextWrapping = TextWrapping.Wrap, Text = "Configure activation and your ChatGPT connection. Closing Settings keeps Lexnip in the system tray." };
         panel.Children.Add(status);
-        Shell.Content = panel; Shell.AppWindow.Resize(new Windows.Graphics.SizeInt32(640, 560));
+        Shell.Content = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        Shell.AppWindow.Resize(new Windows.Graphics.SizeInt32(640, 560));
         try
         {
             Connection = new(); Capture = new(new MonitorOcr());
