@@ -20,4 +20,10 @@ Review totals: Standards 1 finding (worst P3); Spec 3 findings (worst P2).
 
 ## Fix verification
 
-In progress: one implementer owns all findings, cross-feature regression checks and native integrated smoke. The final build/checklist will record the resulting revision and evidence before ticket 08 becomes ready-for-human.
+One implementer fixed all findings in `258bff7`, merged as `b2b703b` on the integration branch. Definition Retry clears cancelled translation loading; native Retry regions are independent; English/source and Vietnamese text have separate overflow controls; target validation is shared by direct hits, selection hits and highlighting.
+
+Meaningful red/green checks reproduced the stuck loading and overlapping native Retry defects. The final suite passes 76 assertions, including native scrolling to the final lines at a controlled 200% layout without taking focus. Native Settings verified its selected saved button; the suspected before-items initialization issue did not reproduce, and the changed initialization order is defensive. Failed-check reports now replace stale PASS output.
+
+Both independent reviewers re-reviewed `439af7d...258bff7`: all prior findings addressed, no new concrete issue identified. The final signed bundle `b2b703b8cf6f77d66696e5e701fb4bf9ad14ea4e` passed its bundled checks and full real direct/selection translation smoke using the existing grant, with exactly two captures and four requests. The final smoke reports separate direct completion timing; earlier raw `completedMs=19853.7` represented the whole workflow and is retained with that caveat.
+
+Closed findings: Standards 1/1 (worst original P3); Spec 3/3 (worst original P2). [Ticket 08's handoff](final-acceptance.md) retains pending physical game/display/input acceptance; the overall spec remains incomplete.

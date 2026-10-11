@@ -1,6 +1,6 @@
 # Lexnip implementation strategy
 
-User-authorized on October 11, 2026. This changes execution and verification ownership, not v1 product behavior. Tickets 01–07 are resolved; ticket 08 integrated review/build preparation is in progress, with final human acceptance pending.
+User-authorized on October 11, 2026. This changes execution and verification ownership, not v1 product behavior. Tickets 01–07 are resolved; ticket 08 integrated review/build preparation is complete and ready-for-human, with final human acceptance pending.
 
 Use [spec.md](spec.md) and [tickets.md](tickets.md) as the product and task-graph pointers. Follow the local tracker in [issue-tracker.md](../../docs/agents/issue-tracker.md). There are still eight tickets with the same dependency edges.
 
@@ -51,4 +51,4 @@ This is the remaining planned human step after the autonomous implementation run
 - On verified completion, append an Answer, set Status: resolved, and update the map with the result and link. Only resolved blockers open dependent tickets.
 - Never tick a human criterion from a mock result. Do not reopen a resolved feasibility gate merely to repeat its routine checks; reopen or record a blocker when new evidence actually invalidates its assumptions.
 
-Current execution: 01–07 resolved, 08 claimed for integrated preparation. The user authorized this implementation run; final game acceptance and overall spec completion remain pending.
+Current execution: 01–07 resolved, 08 ready-for-human with a verified build and checklist. The user authorized this implementation run; final game acceptance and overall spec completion remain pending.

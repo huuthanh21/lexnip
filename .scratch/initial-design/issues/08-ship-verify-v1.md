@@ -1,6 +1,6 @@
 # 08: Ship and verify the Disco Elysium v1 build
 
-Status: claimed
+Status: ready-for-human
 Type: task
 Blocked by: 05, 06, 07
 
@@ -10,10 +10,10 @@ This is the consolidated final human checkpoint. Tickets 04–07 may be resolved
 
 ## Agent preparation
 
-- [ ] Build the integrated application, verify the reproducible package/install/manual-launch path as far as tools permit, and document any remaining user action.
-- [ ] Run automated cross-feature checks once 05, 06, and 07 are integrated: translation in both lookup modes, request cancellation, settings/connection lifecycle, and Quit cleanup. Review the implementation and fix findings before the human handoff.
-- [ ] Supply a concise numbered game checklist covering every final acceptance criterion, the build revision, exact launch command, prerequisites, and instructions for reporting observed failures.
-- [ ] Provide latency instrumentation and record agent check results separately from human results. Reuse the secure working connection; do not put secrets in the handoff or Git.
+- [x] Build the integrated application, verify the reproducible package/install/manual-launch path as far as tools permit, and document any remaining user action.
+- [x] Run automated cross-feature checks once 05, 06, and 07 are integrated: translation in both lookup modes, request cancellation, settings/connection lifecycle, and Quit cleanup. Review the implementation and fix findings before the human handoff.
+- [x] Supply a concise numbered game checklist covering every final acceptance criterion, the build revision, exact launch command, prerequisites, and instructions for reporting observed failures.
+- [x] Provide latency instrumentation and record agent check results separately from human results. Reuse the secure working connection; do not put secrets in the handoff or Git.
 
 ## Final acceptance criteria
 
@@ -38,3 +38,7 @@ When agent preparation is complete, record the build/checklist/evidence, set Sta
 - October 11, 2026: User approved the eight-ticket breakdown. Published to the local tracker with the approved blocking edges. Human checkpoints clarify execution responsibilities without changing ticket scope or dependencies.
 
 - October 11, 2026: User authorized consolidating the 04–07 manual game checks here. This remains a mixed agent-preparation/human-acceptance ticket, not an unattended implementation ticket. See [execution strategy](../implementation-strategy.md).
+
+- October 11, 2026: Agent preparation completed on `integration/initial-design`. Verified build `b2b703b8cf6f77d66696e5e701fb4bf9ad14ea4e` is in the permanent self-contained bundle `.artifacts/v1/b2b703b8cf6f`. Publish/signing, bundled offline launcher (76 assertions), signed identity relocation/launch and real direct/selection translation smoke passed. The secure connection harness passed 68 isolated assertions; native Settings/tray/Quit checks passed. Independent reviews found one Standards suggestion and three Spec defects; one implementer fixed them, added meaningful regression checks, and both reviewers verified the fixes. [Review record](../integrated-review.md).
+- Final bundle fixture measurements: capture/OCR 143.0/119.7 ms; direct/selection first meaning 3186.1/2347.3 ms; clicked translations 5408.6/4166.0 ms. Direct first meaning missed the three-second target; provider latency varies. Same saved host/account, model choices and signed package family preserved without consent/sign-out. Agent evidence is separate from future game diagnostics.
+- Set `Status: ready-for-human`; this ticket is **unresolved**. All final criteria remain unchecked. [Final acceptance handoff](../final-acceptance.md) contains the exact launch command, development/signing prerequisites, build revision, agent results, diagnostic locations and ten numbered game checks. Physical input, actual display setup, game recognition/latency and final sign-out/browser reconnection remain for the user. No PR was created or marked ready; the repository has no configured remote.

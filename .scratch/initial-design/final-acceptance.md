@@ -1,10 +1,43 @@
 # Lexnip v1 final acceptance
 
-Status: preparation in progress. Ticket 08 and the overall spec remain unresolved.
+Status: ready-for-human. Ticket 08 and the overall spec remain unresolved; no final human criteria have been marked passed.
 
 This checklist consolidates physical acceptance for tickets 04–07. Agent verification does not check these boxes. Run actual sign-out/reconnection last to preserve the working connection during earlier checks.
 
-Build revision, launch command, prerequisites, diagnostic locations and agent measurements will be recorded here after the integrated build is verified.
+## Build and launch
+
+Integration branch: `integration/initial-design`. Verified build revision: `b2b703b8cf6f77d66696e5e701fb4bf9ad14ea4e`. Later tracker-only commits do not change this build. The complete self-contained bundle is at `C:\Repos\lexnip\.artifacts\v1\b2b703b8cf6f`.
+
+Run this in PowerShell:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Repos\lexnip\.artifacts\v1\b2b703b8cf6f\Launch.ps1"
+```
+
+The launcher registers the signed sparse identity and starts Lexnip in the tray; its command waits until Quit. Open Settings through the tray. Keep the complete bundle folder in place. Quit an existing Lexnip/prototype instance before relaunching. The SDK is not needed to run this bundle.
+
+English Windows OCR, the existing `Lexnip.Prototype` 0.2.0.0 identity, and the dedicated development certificate are verified on this Windows account. Its public certificate is already trusted in LocalMachine/TrustedPeople and is valid until October 11, 2027. The bundle reused the existing protected ChatGPT connection without consent. No further installation or consent action is currently needed. On another Windows setup, English OCR must be installed and the bundle's development certificate trusted; the explicit `Launch.ps1 -TrustCertificate` setup command requires an elevated PowerShell window. An account connection must be established through official consent there; the working grant is not distributed with the build.
+
+To reproduce the build, use a clean checkout of the recorded revision, the local .NET 10.0.401 SDK at `%LOCALAPPDATA%\Lexnip\tooling\dotnet`, restored Windows SDK BuildTools 10.0.26100.4654, and this account's existing nonexportable development signing key, then run `scripts/package.ps1 -OutputDirectory <absolute-bundle-path>`. `scripts/overlay.ps1 -AgentChecks` establishes the recorded local tooling if absent. The signed bundle contains only the public certificate. `build-info.json` records the revision, identity, models and pending human acceptance.
+
+## Verified agent results
+
+- Clean Release build/publish; no compiler warnings or errors. Signed sparse package verified as valid; bundled launcher installed the same `Lexnip.Prototype_b0hzhfm474tr8` family at the permanent bundle path.
+- 76 integrated offline assertions passed, including direct/selection translation, punctuation fallback, cancellation and late-result rejection, definition Retry during translation, independent simultaneous Retry actions, binding persistence, isolated connection sign-out/reconnection, and terminal Quit guards. Native checks cover separate Retry click targets, long-text scrolling to the final lines at a controlled 200% layout, outside dismissal, and preservation of foreground focus. This is not physical monitor/game acceptance.
+- 68 secure-connection regression assertions passed using isolated synthetic credentials/responses. The working user grant was preserved.
+- Native Settings checks passed: saved mouse button selected, hidden startup/tray, open, close-to-tray, reopen, and Quit cleanup. The previously suspected ComboBox initialization problem did not reproduce; explicit initialization after adding items remains.
+- Independent Standards and Spec reviews completed; all 1 Standards and 3 Spec findings fixed and re-reviewed with no new concrete findings. See [integrated review](integrated-review.md).
+- Final bundled real smoke passed two definitions plus two clicked Vietnamese translations with exactly two monitor captures, no inference on away activation, no translation before click, own-UI exclusion on refresh, unchanged source/definitions, saved host/account/model preservation, and actual Quit removing the tray/overlay/hooks. It used only the app's controlled text fixture.
+
+| Final bundled measurement | Direct lookup | Selection lookup |
+| --- | ---: | ---: |
+| Capture plus OCR | 143.0 ms | 119.7 ms |
+| Activation/selection to first meaning | 3186.1 ms | 2347.3 ms |
+| Clicked Vietnamese translation | 5408.6 ms | 4166.0 ms |
+
+Both OCR measurements met the one-second target; direct first meaning missed the three-second target. A prior integrated run measured 6043.3 ms direct first meaning, so provider delay remains variable as previously accepted. Direct completed definition presentation in the final bundle took 4810.8 ms. These are agent fixture measurements; actual game recognition and latency remain pending.
+
+Reports are in the bundle's `app` folder: `agent-checks.txt`, `integrated-smoke.txt`, `settings-smoke.txt`, and `agent-preparation.log`. Root `.artifacts/evidence/` preserves connection and prior feature/review reports. The old review smoke's `completedMs=19853.7` meant the whole four-request workflow, not direct completion; the final bundle reports separate direct timing correctly. Agent diagnostic history was moved to `agent-preparation.log` before handoff. Your manual run creates a fresh `app\lexnip-diagnostics.log` containing timing/counts/model and safe error categories, without captures, source text, answers or credentials. Use timestamps from your game session when reporting latency.
 
 ## Human checklist
 
