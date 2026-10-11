@@ -82,6 +82,21 @@ internal static class AgentChecks
             Check(reopened.Load().HostId == state.HostId && reopened.Load().Accounts[0].RefreshToken == "refresh-fixture", "DPAPI store and host survive reopen");
             var rules = new DirectoryInfo(directory).GetAccessControl().GetAccessRules(true, true, typeof(System.Security.Principal.SecurityIdentifier));
             Check(new DirectoryInfo(directory).GetAccessControl().AreAccessRulesProtected && rules.Count == 1, "owner-only protected directory ACL");
+            var migratedDirectory = Path.Combine(directory, "migrated");
+            using var migratedConnection = new ChatGptConnection(new FixtureHandler(), migratedDirectory, [directory]);
+            var migratedStatus = await migratedConnection.StatusAsync();
+            Check(migratedStatus.HostId == state.HostId && migratedStatus.ActiveClientId == "oaiapp_fixture" &&
+                migratedStatus.Accounts.Single().PlanEnabled && migratedStatus.Accounts.Single().Renewable,
+                "legacy Lexnip connection migrates with identity and account permission intact");
+            using (await store.LockAsync(default)) store.Save(new SavedState());
+            Check((await migratedConnection.StatusAsync()).HostId == state.HostId,
+                "existing durable connection is never replaced by a later legacy state");
+            var migrationRules = new DirectoryInfo(migratedDirectory).GetAccessControl();
+            Check(migrationRules.AreAccessRulesProtected && migrationRules.GetAccessRules(true, true,
+                typeof(System.Security.Principal.SecurityIdentifier)).Count == 1 &&
+                !Encoding.UTF8.GetString(File.ReadAllBytes(Path.Combine(migratedDirectory, "accounts.dpapi"))).Contains("access-fixture"),
+                "migration retains owner-only ACL and DPAPI encryption");
+            using (await store.LockAsync(default)) store.Save(state);
             using (await store.LockAsync(default))
             {
                 using var timeout = new CancellationTokenSource(180);

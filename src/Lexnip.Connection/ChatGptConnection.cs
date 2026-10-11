@@ -18,9 +18,9 @@ public sealed class ChatGptConnection : IDisposable
     public static string CredentialDirectory => SecureStore.DefaultDirectory;
 
     public ChatGptConnection() : this(new HttpClientHandler { AllowAutoRedirect = false }, null) { }
-    internal ChatGptConnection(HttpMessageHandler handler, string? directory)
+    internal ChatGptConnection(HttpMessageHandler handler, string? directory, string[]? legacyDirectories = null)
     {
-        store = new SecureStore(directory);
+        store = new SecureStore(directory, legacyDirectories);
         http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(60) };
     }
     public void Dispose() => http.Dispose();

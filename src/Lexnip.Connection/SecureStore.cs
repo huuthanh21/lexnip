@@ -11,14 +11,16 @@ namespace Lexnip.Connection;
 internal sealed class SecureStore
 {
     internal static string DefaultDirectory => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "AppData", "Local", "Lexnip", "Connection");
+        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".lexnip", "connection");
     private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("Lexnip.Connection.v1");
     internal string DirectoryPath { get; }
     internal string DataPath => Path.Combine(DirectoryPath, "accounts.dpapi");
+    private readonly string[] legacyDirectories;
 
-    internal SecureStore(string? directory = null)
+    internal SecureStore(string? directory = null, string[]? legacyDirectories = null)
     {
         DirectoryPath = directory ?? DefaultDirectory;
+        this.legacyDirectories = legacyDirectories ?? (directory is null ? LegacyDirectories() : []);
         Directory.CreateDirectory(DirectoryPath);
         var sid = WindowsIdentity.GetCurrent().User ?? throw new InvalidOperationException("Windows identity unavailable.");
         var acl = new DirectorySecurity();
@@ -43,10 +45,69 @@ internal sealed class SecureStore
 
     internal SavedState Load()
     {
-        if (!File.Exists(DataPath)) return new SavedState();
-        var plaintext = ProtectedData.Unprotect(File.ReadAllBytes(DataPath), Entropy, DataProtectionScope.CurrentUser);
+        if (!File.Exists(DataPath)) return MigrateLegacy() ?? new SavedState();
+        return Read(DataPath);
+    }
+
+    private static SavedState Read(string path)
+    {
+        var plaintext = ProtectedData.Unprotect(File.ReadAllBytes(path), Entropy, DataProtectionScope.CurrentUser);
         try { return JsonSerializer.Deserialize<SavedState>(plaintext) ?? throw new InvalidDataException("Invalid connection store."); }
         finally { CryptographicOperations.ZeroMemory(plaintext); }
+    }
+
+    private static string[] LegacyDirectories()
+    {
+        var local = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "AppData", "Local");
+        var paths = new List<string> { Path.Combine(local, "Lexnip", "Connection") };
+        var packages = Path.Combine(local, "Packages");
+        if (Directory.Exists(packages))
+            foreach (var package in Directory.EnumerateDirectories(packages, "OpenAI.Codex_*"))
+                // Only Lexnip's dedicated legacy file, never the parent application's credentials.
+                paths.Add(Path.Combine(package, "LocalCache", "Local", "Lexnip", "Connection"));
+        return paths.ToArray();
+    }
+
+    private SavedState? MigrateLegacy()
+    {
+        SavedState? selected = null;
+        DateTime selectedTime = DateTime.MinValue;
+        var leases = new List<FileStream>();
+        var seenEncryptedFiles = new List<byte[]>();
+        try
+        {
+            foreach (var directory in legacyDirectories.Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                var path = Path.Combine(directory, "accounts.dpapi");
+                if (!File.Exists(path) || Path.GetFullPath(path).Equals(Path.GetFullPath(DataPath), StringComparison.OrdinalIgnoreCase)) continue;
+                // AppData virtualization can expose one legacy file through two names.
+                // Identical encrypted documents need only one source lease.
+                if (seenEncryptedFiles.Any(bytes => bytes.AsSpan().SequenceEqual(File.ReadAllBytes(path)))) continue;
+                try { leases.Add(new FileStream(Path.Combine(directory, "session.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None)); }
+                catch (IOException)
+                {
+                    throw new ConnectionFailure("connection", "legacy_connection_busy", "Close the old Lexnip prototype, then retry connection migration.");
+                }
+                var candidate = Read(path);
+                seenEncryptedFiles.Add(File.ReadAllBytes(path));
+                if (candidate.Accounts.Count == 0) continue;
+                if (!candidate.HostId.StartsWith("urn:uuid:", StringComparison.Ordinal) ||
+                    !Guid.TryParse(candidate.HostId[9..], out _) ||
+                    candidate.Accounts.Any(a => string.IsNullOrWhiteSpace(a.ClientId) || string.IsNullOrWhiteSpace(a.Subject)) ||
+                    candidate.Accounts.Select(a => a.ClientId).Distinct().Count() != candidate.Accounts.Count ||
+                    !candidate.Accounts.Any(a => a.ClientId == candidate.ActiveClientId))
+                    throw new ConnectionFailure("connection", "invalid_legacy_connection", "The saved Lexnip connection could not be validated. Preserve it and reconnect through Settings.");
+                if (selected is not null && (selected.HostId != candidate.HostId ||
+                    !selected.Accounts.Select(a => (a.ClientId, a.Subject)).OrderBy(a => a.ClientId)
+                        .SequenceEqual(candidate.Accounts.Select(a => (a.ClientId, a.Subject)).OrderBy(a => a.ClientId))))
+                    throw new ConnectionFailure("connection", "ambiguous_legacy_connection", "Multiple different legacy Lexnip connections exist. Choose the intended connection before migration.");
+                var modified = File.GetLastWriteTimeUtc(path);
+                if (selected is null || modified > selectedTime) { selected = candidate; selectedTime = modified; }
+            }
+            if (selected is not null) Save(selected);
+            return selected;
+        }
+        finally { foreach (var lease in leases) lease.Dispose(); }
     }
 
     internal void Save(SavedState state)
