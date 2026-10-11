@@ -21,3 +21,9 @@ The final redundant `direct-lookup` checkout was clean and detached after its br
 The user requested normal startup without a commit hash in the path. Root `Run.cmd` and `Run.ps1` launch the stable `.artifacts/Lexnip` bundle; `Build.ps1` publishes current source in a staging folder before replacing that bundle, retaining one previous build. Startup returns while the app remains in the tray. Rebuilding is explicit with `Run.ps1 -Build`, and a missing build is built on first launch.
 
 The original accepted bundle and obsolete experiment outputs were moved to `C:\Repos\lexnip-backups\launch-cleanup-20261011-173704\legacy-artifacts`. Windows package registration was verified at `.artifacts/Lexnip/app` before moving any old registered location. The accepted executable copy was verified by SHA-256. V1 evidence remains locally in `.artifacts/evidence`; all generated outputs remain ignored by Git. Account storage and the signing identity were preserved.
+
+## Portable repository launch
+
+The user subsequently clarified that the app should remain runnable from the repository and must not be installed to a Windows Programs directory. Root launch/build scripts now use `dist/Lexnip`, a portable app distribution with its complete runtime dependencies. The existing signed application identity points at this repo location; no Programs-directory deployment or Start Menu/Desktop shortcut is created. Build replacement retains the old folder only during replacement for failure recovery, removing it after success.
+
+The previous `.artifacts` directory, original verification reports and compiled intermediates are archived outside the workspace under `C:\Repos\lexnip-backups`. The source repository and its resolved tracker remain intact, as do the dedicated protected connection, application identity and exact model split. Normal startup needs only `Run.cmd` and the portable app files; rebuilding uses `Build.ps1`.

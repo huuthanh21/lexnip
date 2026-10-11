@@ -50,11 +50,7 @@ $msix = Join-Path $identityDir 'Lexnip.Prototype.msix'
 if ($LASTEXITCODE -ne 0) { throw 'Identity package build failed.' }
 & (Join-Path $sdkTools 'signtool.exe') sign /fd SHA256 /sha1 $cert.Thumbprint /s My $msix
 if ($LASTEXITCODE -ne 0) { throw 'Identity package signing failed.' }
-$stagingDir = Join-Path (Split-Path $PSScriptRoot -Parent) '.artifacts/identity'
-New-Item -ItemType Directory -Force -Path $stagingDir | Out-Null
-$stagedMsix = Join-Path $stagingDir 'Lexnip.Prototype.msix'
-Copy-Item -LiteralPath $msix -Destination $stagedMsix
-if ($PrepareOnly) { Write-Host "Prepared signed identity: $stagedMsix"; return }
+if ($PrepareOnly) { Write-Host "Prepared signed identity: $msix"; return }
 if ($existing) {
     # Windows refuses changing a sparse package's ExternalLocation in-place
     # (0x80073D0B). Reinstall the same signed family/application identity. This
@@ -63,12 +59,12 @@ if ($existing) {
     $previousLocation = (Get-Content -LiteralPath $registrationPath -Raw).Trim()
     if (-not (Test-Path -LiteralPath $previousLocation)) { throw 'Previous identity location is unavailable; refusing relocation without rollback.' }
     Remove-AppxPackage -Package $existing.PackageFullName
-    try { Add-AppxPackage -Path $stagedMsix -ExternalLocation $ExternalLocation }
+    try { Add-AppxPackage -Path $msix -ExternalLocation $ExternalLocation }
     catch {
         $relocationFailure = $_
-        Add-AppxPackage -Path $stagedMsix -ExternalLocation $previousLocation
+        Add-AppxPackage -Path $msix -ExternalLocation $previousLocation
         throw $relocationFailure
     }
-} else { Add-AppxPackage -Path $stagedMsix -ExternalLocation $ExternalLocation }
+} else { Add-AppxPackage -Path $msix -ExternalLocation $ExternalLocation }
 Set-Content -LiteralPath $registrationPath -Value $ExternalLocation
 Write-Host 'Registered the Lexnip development identity for the current user.'

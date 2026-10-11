@@ -19,7 +19,7 @@ try {
     & $dotnetExe publish src/Lexnip.App/Lexnip.App.csproj -c Release -o $appDirectory --nologo
     if ($LASTEXITCODE -ne 0) { throw 'Lexnip publish failed.' }
     & (Join-Path $PSScriptRoot 'identity.ps1') -ExternalLocation $appDirectory -PrepareOnly
-    Copy-Item -LiteralPath (Join-Path $repoRoot '.artifacts/identity/Lexnip.Prototype.msix') -Destination $OutputDirectory
+    Copy-Item -LiteralPath (Join-Path $env:USERPROFILE '.lexnip/tooling/identity/Lexnip.Prototype.msix') -Destination $OutputDirectory
     Copy-Item -LiteralPath (Join-Path $env:USERPROFILE '.lexnip/tooling/identity/Lexnip-development.cer') -Destination $OutputDirectory
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'launch-package.ps1') -Destination (Join-Path $OutputDirectory 'Launch.ps1')
     [ordered]@{ revision = $revision; builtAt = [DateTimeOffset]::Now.ToString('O');
