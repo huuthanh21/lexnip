@@ -12,8 +12,16 @@ Runtime native/OCR code and the identity manifest are owned by `src/Lexnip.App`.
 
 The executable/product labels are Lexnip. The existing signed package family, application ID, singleton mutex, account registration, protected grant and verified model split are preserved. Definitions use GPT-6-Luna / none; clicked translations use GPT-6.1-Sol / low. No new account consent is required by this cleanup.
 
+## Cleanup verification
+
+The maintained V1 app was rebuilt on October 11, 2026. All 76 integrated assertions and 68 isolated connection assertions passed. Native Settings checks passed for saved shortcut selection, hidden startup, tray opening, close/reopen, and complete Quit cleanup.
+
+Normal launch through both `Run.cmd` and `dist/Lexnip/app/Lexnip.exe` was verified: each opened Settings through its own tray and exited successfully through Quit, removing the tray. The package signature is valid, its original OCR identity is retained, and the decrypted secure connection contents were unchanged across these checks. These cleanup checks required no new consent or real inference requests.
+
+Generated check reports and compiler intermediates were moved to the external cleanup backup. The portable distribution remains runnable in `dist/Lexnip`. Future builds regenerate intermediates; normal use can create diagnostic logs.
+
 ## Evidence and recovery
 
 V1 acceptance and the original implementation history remain in Git. Original source/build evidence and retired prototypes are also backed up outside the workspace in `C:\Repos\lexnip-backups`. A verified original build is preserved there; commit attribution was subsequently rewritten to `huuthanh21 <ththanh.work@gmail.com>` as requested. The original accepted source identifier `b2b703b8cf6f77d66696e5e701fb4bf9ad14ea4e` corresponds to `42bfc7505a79db11ea5441b6fa3469e5a3f74ecf` in the published history.
 
-The completed initial-design scratch tracker is retired after app cleanup and verification. Maintained user instructions are in the root README; architecture vocabulary and provider decisions remain in `GLOSSARY.md` and `docs/adr/`.
+The completed `.scratch/initial-design` tracker was removed as the final cleanup step after app verification. Maintained user instructions are in the root README; architecture vocabulary and provider decisions remain in `GLOSSARY.md` and `docs/adr/`.
