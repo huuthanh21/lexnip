@@ -71,6 +71,8 @@
 - Consume the activation chord and its matching release, while passing ordinary Forward input through normally.
 - Published [eight local tickets](tickets.md) with the approved dependency edges and explicit agent-work versus human-verification responsibilities. All start ready-for-agent; none is claimed or resolved. The initial frontier is 01, 02, and 03.
 
+- [Ticket 05](issues/05-selection-mode.md) implements selection from the activation snapshot, balanced click interception, cancellation and explicit refresh. 33 lookup/input checks and a real changing-desktop OCR fixture passed (119.5/90.0 ms, capture counts 1 then 2, overlay excluded). Physical game selection and cross-feature acceptance remain in 08.
+
 ## Fog
 
 - After the attended feasibility phase, fresh browser consent is an exceptional blocker if the working grant expires or is revoked. Agents cannot guarantee an indefinitely unattended account connection. Routine game checks for 04–07 are deferred to 08; final acceptance still requires the user.
