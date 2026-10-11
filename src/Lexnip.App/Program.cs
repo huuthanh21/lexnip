@@ -7,6 +7,8 @@ internal static class Program
     {
         using var instance = new Mutex(true, "Local\\Lexnip.OverlayPrototype", out var created);
         if (!created) return 2;
+        var diagnostic = args.Contains("--agent-checks") ? "agent-checks.txt" : args.Contains("--translation-smoke") ? "translation-native-smoke.txt" : null;
+        if (diagnostic is not null) File.WriteAllText(Path.Combine(AppContext.BaseDirectory, diagnostic), "RUNNING; no completed result for this run.\n");
         try
         {
             if (args.Contains("--agent-checks")) return AgentChecks.RunAsync().GetAwaiter().GetResult();
@@ -32,6 +34,7 @@ internal static class Program
         catch (Exception error)
         {
             AppEvidence.Write("fatal", error is Lexnip.Connection.ConnectionFailure f ? f.Category + "/" + f.Code : error.GetType().Name);
+            if (diagnostic is not null) File.WriteAllText(Path.Combine(AppContext.BaseDirectory, diagnostic), "FAIL " + error.Message + "\n");
             if (args.Contains("--translation-smoke")) File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "translation-native-error.txt"), error.Message);
             return 1;
         }

@@ -8,6 +8,9 @@ internal sealed partial class LexnipApplication
         try
         {
             await Task.Delay(500);
+            if (shortcutButton.SelectedIndex != settings.Load().Button - 1 || shortcutButton.SelectedItem is null)
+                throw new InvalidOperationException("Saved shortcut button is not selected in Settings.");
+            report += "PASS Settings selects the saved mouse button after populating its options.\n";
             if (Tray is not { Added: true } || Capture is null || Overlay is null) throw new InvalidOperationException("Tray startup failed.");
             if (IsWindowVisible(Capture.ShellHwnd)) throw new InvalidOperationException("Manual startup unexpectedly showed Settings.");
             report += "PASS manual startup creates native tray icon and keeps Settings hidden.\n";

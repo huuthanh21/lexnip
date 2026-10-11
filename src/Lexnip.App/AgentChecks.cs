@@ -71,11 +71,15 @@ internal static partial class AgentChecks
         Check(!closedCapture.State.IsOpen && unused.Samples.Count == 0, "late capture after dismissal cannot start inference or reopen UI");
         await RunSettingsChecksAsync();
         await RunSelectionChecksAsync();
+        await RunLayoutChecksAsync();
         var quitCapture = new TestCapture(snapshot);
         using var quitController = new LookupController(quitCapture, new TestProvider());
         quitController.Dispose();
         await quitController.ActivateAsync(new(150, 20));
         await quitController.RetryAsync();
+        await quitController.SelectAsync(new(150, 20));
+        await quitController.TranslateAsync();
+        await quitController.RetryTranslationAsync();
         Check(!quitController.State.IsOpen && quitCapture.Count == 0,
             "Quit permanently prevents queued activation or Retry from starting new work");
         File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "agent-checks.txt"), $"PASS {count} lookup/input assertions\n" + string.Join("\n", assertions) + "\n");

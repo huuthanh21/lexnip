@@ -10,14 +10,17 @@ internal sealed partial class LexnipApplication
     TextBlock connectionStatus = null!, shortcutStatus = null!;
     Button signIn = null!, signOut = null!;
     bool connecting;
+    ComboBox shortcutButton = null!;
     partial void InitializeSettings(StackPanel panel)
     {
         var shortcut = settings.Load(); Overlay!.SetShortcut(shortcut);
         shortcutStatus = new TextBlock { Text = "Activation: " + ShortcutSettings.Display(shortcut) };
         panel.Children.Add(shortcutStatus);
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        var button = new ComboBox { Width = 120, SelectedIndex = shortcut.Button - 1 };
+        var button = new ComboBox { Width = 120 };
+        shortcutButton = button;
         foreach (var name in new[] { "Left", "Right", "Middle", "Back", "Forward" }) button.Items.Add(name);
+        button.SelectedIndex = shortcut.Button - 1;
         var ctrl = new CheckBox { Content = "Ctrl", IsChecked = shortcut.Control };
         var alt = new CheckBox { Content = "Alt", IsChecked = shortcut.Alt };
         var shift = new CheckBox { Content = "Shift", IsChecked = shortcut.Shift };

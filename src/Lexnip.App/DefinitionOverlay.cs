@@ -21,6 +21,9 @@ internal sealed partial class DefinitionOverlay : IDisposable
     internal Rect Monitor, Panel, RetryBounds;
     internal Point Cursor;
     internal double Scale = 1;
+    internal Rect ContentUpBounds, ContentDownBounds, TranslationUpBounds, TranslationDownBounds;
+    internal int ContentOffset, TranslationOffset, ContentOverflow, TranslationOverflow;
+    long scrollGeneration;
     bool captureHidden;
     bool installInputHooks = true;
     Exception? startupFailure;
@@ -113,6 +116,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
                 case DismissMessage: controller.Dismiss(); return 0;
                 case StateMessage:
                     while (updates.TryDequeue(out var update)) ViewState = update;
+                    if (scrollGeneration != ViewState.Generation) { ContentOffset = TranslationOffset = 0; scrollGeneration = ViewState.Generation; }
                     if (ViewState.IsOpen) LayoutPanel();
                     router.Active = ViewState.IsOpen;
                     ShowWindow(hwnd, router.Active && !captureHidden ? 8 : 0);
@@ -141,13 +145,14 @@ internal sealed partial class DefinitionOverlay : IDisposable
         int left = Math.Clamp(Cursor.X - Monitor.Left + 24, 16, Monitor.Width - width - 16);
         int top = Math.Clamp(Cursor.Y - Monitor.Top + 24, 16, Monitor.Height - height - 16);
         Panel = new(left, top, left + width, top + height);
-        RetryBounds = new(left + 16, Panel.Bottom - (int)(58 * Scale), left + (int)(140 * Scale), Panel.Bottom - 16);
+        RetryBounds = new(left + 16, Panel.Bottom - Math.Min((int)(58 * Scale), Panel.Height / 5), Math.Min(left + (int)(140 * Scale), left + Panel.Width / 2 - 8), Panel.Bottom - 16);
     }
     internal void HandleClick(Point screen)
     {
         var local = new Point(screen.X - Monitor.Left, screen.Y - Monitor.Top);
         bool handled = false;
         SelectionClick(screen, ref handled); if (handled) return;
+        if (ScrollClick(local)) return;
         TranslationClick(local, ref handled); if (handled) return;
         if (ViewState.Error is not null && RetryBounds.Contains(local)) { _ = controller.RetryAsync(); return; }
         if (!Panel.Contains(local)) controller.Dismiss();
@@ -172,7 +177,8 @@ internal sealed partial class DefinitionOverlay : IDisposable
                 if (ViewState.Context is not null) text += "\n\nSource\n" + ViewState.Context.Sentence;
                 if (ViewState.Error is not null) text += "\n\n" + ViewState.Error;
                 var content = Panel; content.Bottom = TranslationContentBottom(RetryBounds.Top - 12);
-                Fill(dc, Panel, 0x00302016); Box(dc, content, text, 0x00302016);
+                Fill(dc, Panel, 0x00302016);
+                ScrollBox(dc, content, text, 0x00302016, false);
                 if (ViewState.Error is not null) Box(dc, RetryBounds, "Retry", 0x00624B2E);
                 else Box(dc, RetryBounds, "Esc to close", 0x00302016);
                 PaintTranslation(dc);
@@ -185,6 +191,47 @@ internal sealed partial class DefinitionOverlay : IDisposable
     { var brush = CreateSolidBrush(color); try { FillRect(dc, ref rect, brush); } finally { DeleteObject(brush); } }
     internal static void Box(nint dc, Rect rect, string text, uint color)
     { Fill(dc, rect, color); rect.Left += 16; rect.Top += 12; rect.Right -= 16; DrawText(dc, text, text.Length, ref rect, 0x0010 | 0x0800); }
+    void ScrollBox(nint dc, Rect area, string text, uint color, bool translation)
+    {
+        Fill(dc, area, color);
+        int controls = (int)(52 * Scale), pad = (int)(12 * Scale);
+        var viewport = new Rect(area.Left + pad, area.Top + pad, area.Right - controls - pad, area.Bottom - pad);
+        var measured = new Rect(0, 0, viewport.Width, 0);
+        DrawText(dc, text, text.Length, ref measured, 0x10 | 0x400);
+        int overflow = Math.Max(0, measured.Height - viewport.Height);
+        int offset = Math.Clamp(translation ? TranslationOffset : ContentOffset, 0, overflow);
+        var up = new Rect(area.Right - controls, area.Top + pad, area.Right - pad, area.Top + pad + (int)(36 * Scale));
+        var down = new Rect(up.Left, area.Bottom - pad - (int)(36 * Scale), up.Right, area.Bottom - pad);
+        if (translation) { TranslationOffset = offset; TranslationOverflow = overflow; TranslationUpBounds = up; TranslationDownBounds = down; }
+        else { ContentOffset = offset; ContentOverflow = overflow; ContentUpBounds = up; ContentDownBounds = down; }
+        int saved = SaveDC(dc);
+        try
+        {
+            IntersectClipRect(dc, viewport.Left, viewport.Top, viewport.Right, viewport.Bottom);
+            var draw = new Rect(viewport.Left, viewport.Top - offset, viewport.Right, viewport.Top - offset + measured.Height);
+            DrawText(dc, text, text.Length, ref draw, 0x10 | 0x800);
+        }
+        finally { RestoreDC(dc, saved); }
+        if (overflow > 0)
+        {
+            Fill(dc, up, 0x00624B2E); Fill(dc, down, 0x00624B2E);
+            DrawText(dc, "↑", 1, ref up, 0x1 | 0x4 | 0x20);
+            DrawText(dc, "↓", 1, ref down, 0x1 | 0x4 | 0x20);
+        }
+    }
+    bool ScrollClick(Point local)
+    {
+        int step = Math.Max(1, (int)(120 * Scale));
+        if (ContentOverflow > 0 && ContentUpBounds.Contains(local)) ContentOffset = Math.Max(0, ContentOffset - step);
+        else if (ContentOverflow > 0 && ContentDownBounds.Contains(local)) ContentOffset = Math.Min(ContentOverflow, ContentOffset + step);
+        else if (TranslationOverflow > 0 && TranslationUpBounds.Contains(local)) TranslationOffset = Math.Max(0, TranslationOffset - step);
+        else if (TranslationOverflow > 0 && TranslationDownBounds.Contains(local)) TranslationOffset = Math.Min(TranslationOverflow, TranslationOffset + step);
+        else return false;
+        InvalidateRect(Hwnd, 0, false); return true;
+    }
+    [DllImport("gdi32.dll")] static extern int SaveDC(nint dc);
+    [DllImport("gdi32.dll")] static extern bool RestoreDC(nint dc, int saved);
+    [DllImport("gdi32.dll")] static extern int IntersectClipRect(nint dc, int left, int top, int right, int bottom);
     internal static string DefinitionText(Lexnip.Connection.WordDefinition definition)
     {
         var details = new List<string> { definition.PartOfSpeech };

@@ -128,17 +128,18 @@ internal sealed partial class DefinitionOverlay
         string label = ViewState.IsTranslationLoading ? "Translating to Vietnamese…" :
             ViewState.TranslationError is not null ? ViewState.TranslationError :
             ViewState.Translation is not null ? "Vietnamese\n" + ViewState.Translation : "Translate sentence → Vietnamese";
-        Box(dc, TranslationBounds, label, ViewState.TranslationError is null ? 0x0042382DU : 0x00624B2EU);
+        ScrollBox(dc, TranslationBounds, label, ViewState.TranslationError is null ? 0x0042382DU : 0x00624B2EU, true);
         if (ViewState.TranslationError is not null) Box(dc, TranslationRetryBounds, "Retry translation", 0x00624B2EU);
     }
 
     void UpdateTranslationBounds()
     {
         bool expanded = ViewState.IsTranslationLoading || ViewState.Translation is not null || ViewState.TranslationError is not null;
-        TranslationBounds = expanded
-            ? new(Panel.Left + 16, Panel.Bottom - (int)(300 * Scale), Panel.Right - 16, Panel.Bottom - (int)(80 * Scale))
-            : new(Panel.Left + 16, Panel.Bottom - (int)(190 * Scale), Panel.Right - 16, Panel.Bottom - (int)(86 * Scale));
-        TranslationRetryBounds = new(Panel.Left + 16, Panel.Bottom - (int)(68 * Scale), Panel.Left + (int)(170 * Scale), Panel.Bottom - 16);
+        int bottom = RetryBounds.Top - (int)(12 * Scale);
+        int available = Math.Max(0, bottom - Panel.Top);
+        int height = Math.Min((int)((expanded ? 220 : 104) * Scale), available / 2);
+        TranslationBounds = new(Panel.Left + 16, bottom - height, Panel.Right - 16, bottom);
+        TranslationRetryBounds = new(Math.Max(Panel.Left + Panel.Width / 2 + 8, Panel.Right - (int)(210 * Scale)), RetryBounds.Top, Panel.Right - 16, RetryBounds.Bottom);
     }
 
     private partial int TranslationExtraHeight() => ViewState.Context is null ? 0 :

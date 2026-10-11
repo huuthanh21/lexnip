@@ -11,7 +11,7 @@ internal sealed partial class LookupController
             if (state.Mode != LookupMode.Selection || state.Snapshot is null) return Task.CompletedTask;
             var snapshot = state.Snapshot;
             var target = snapshot.Words.FirstOrDefault(w => w.Bounds.Contains(point) &&
-                System.Text.RegularExpressions.Regex.IsMatch(OcrSnapshot.CleanWord(w.Text), @"^[A-Za-z]+(?:['’-][A-Za-z]+)*$"));
+                IsLookupTarget(w.Text));
             if (target is null) return Task.CompletedTask;
             Cancel(); lifetime = new(); clock = Stopwatch.StartNew();
             Publish(new(++generation, LookupMode.Selection, IsLoading: true, Snapshot: snapshot, Context: snapshot.Context(target)));
@@ -38,7 +38,7 @@ internal sealed partial class DefinitionOverlay
         var candidates = new[] { Panel, new Rect(16,16,16+width,16+height), new Rect(Monitor.Width-width-16,16,Monitor.Width-16,16+height), new Rect(16,Monitor.Height-height-16,16+width,Monitor.Height-16), new Rect(Monitor.Width-width-16,Monitor.Height-height-16,Monitor.Width-16,Monitor.Height-16) };
         int Covered(Rect panel) => ViewState.Snapshot!.Words.Count(w => w.Bounds.Left - Monitor.Left < panel.Right && w.Bounds.Right - Monitor.Left > panel.Left && w.Bounds.Top - Monitor.Top < panel.Bottom && w.Bounds.Bottom - Monitor.Top > panel.Top);
         Panel = candidates.OrderBy(Covered).First();
-        RetryBounds = new(Panel.Left+16,Panel.Bottom-(int)(58*Scale),Panel.Left+(int)(140*Scale),Panel.Bottom-16);
+        RetryBounds = new(Panel.Left+16,Panel.Bottom-Math.Min((int)(58*Scale),Panel.Height/5),Math.Min(Panel.Left+(int)(140*Scale),Panel.Left+Panel.Width/2-8),Panel.Bottom-16);
     }
     partial void PaintSelection(nint dc)
     {
@@ -46,7 +46,7 @@ internal sealed partial class DefinitionOverlay
         PlaceSelectionPanel();
         foreach (var word in ViewState.Snapshot.Words)
         {
-            if (!System.Text.RegularExpressions.Regex.IsMatch(OcrSnapshot.CleanWord(word.Text), @"^[A-Za-z]+(?:['’-][A-Za-z]+)*$")) continue;
+            if (!LookupController.IsLookupTarget(word.Text)) continue;
             var bounds = word.Bounds;
             var underline = new Rect(bounds.Left - Monitor.Left, bounds.Bottom - Monitor.Top,
                 bounds.Right - Monitor.Left, bounds.Bottom - Monitor.Top + Math.Max(2, (int)(2 * Scale)));
