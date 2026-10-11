@@ -1,4 +1,4 @@
-param([switch]$AgentChecks, [switch]$Smoke, [switch]$NoBuild)
+param([switch]$AgentChecks, [switch]$Smoke, [switch]$SelectionSmoke, [switch]$NoBuild)
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path $PSScriptRoot -Parent
 $dotnetExe = Join-Path $env:LOCALAPPDATA 'Lexnip/tooling/dotnet/dotnet.exe'
@@ -7,7 +7,7 @@ $env:DOTNET_ROOT = Split-Path $dotnetExe -Parent
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
 Push-Location $repoRoot
 try {
-    if ($AgentChecks -and $Smoke) { throw 'Select only one diagnostic mode.' }
+    if (@($AgentChecks, $Smoke, $SelectionSmoke).Where({ $_ }).Count -gt 1) { throw 'Select only one diagnostic mode.' }
     if (-not $NoBuild) {
         & $dotnetExe build src/Lexnip.App/Lexnip.App.csproj -c Release --nologo
         if ($LASTEXITCODE -ne 0) { throw 'Lexnip build failed.' }
@@ -19,6 +19,7 @@ try {
     $startArgs = @{ FilePath = $exe; PassThru = $true; WindowStyle = 'Hidden' }
     if ($AgentChecks) { $startArgs.ArgumentList = '--agent-checks' }
     if ($Smoke) { $startArgs.ArgumentList = '--smoke' }
+    if ($SelectionSmoke) { $startArgs.ArgumentList = '--selection-smoke' }
     $process = Start-Process @startArgs
     $null = $process.Handle
     $process.WaitForExit()

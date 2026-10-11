@@ -1,0 +1,58 @@
+using Lexnip.OverlayPrototype;
+using static Lexnip.OverlayPrototype.Native;
+namespace Lexnip.App;
+internal static partial class AgentChecks
+{
+    static async Task RunSelectionChecksAsync()
+    {
+        var snapshot = new OcrSnapshot([new CapturedLine([new("weary", new(35,10,100,35)), new("detective",new(105,10,220,35)),new("42",new(225,10,260,35))])],1920,1080,0,0,0);
+        var capture = new TestCapture(snapshot); var provider = new TestProvider();
+        using var controller = new LookupController(capture, provider);
+        await controller.ActivateAsync(new(800,500));
+        await controller.SelectAsync(new(150,20));
+        Check(controller.State.Mode == LookupMode.Selection && controller.State.Context?.Word == "detective" && capture.Count == 1, "selection uses captured positions and context without recapture");
+        await controller.SelectAsync(new(800,500)); await controller.SelectAsync(new(240,20));
+        Check(controller.State.Context?.Word == "detective" && controller.State.Mode == LookupMode.Selection && provider.Samples.Count == 1, "blank and non-English target clicks retain selection and current definition");
+        await controller.SelectAsync(new(65,20));
+        Check(controller.State.Context?.Word == "weary" && provider.Samples.Count == 2 && capture.Count == 1, "repeated selections use same snapshot without text validation");
+        var first = new DelayedProvider(); var changing = new MutableCapture(snapshot);
+        using var replacement = new LookupController(changing, new SwitchProvider(first));
+        await replacement.ActivateAsync(new(800,500));
+        var old = replacement.SelectAsync(new(150,20)); await first.Started.Task;
+        var switched = replacement.SelectAsync(new(65,20));
+        Check(first.Cancellation.IsCancellationRequested && replacement.State.Context?.Word == "weary", "new selection cancels previous request and immediately replaces target");
+        await switched; first.Finish("detective"); await old;
+        Check(replacement.State.Definition?.Word == "weary" && replacement.State.Meaning != "Late result", "selection suppresses previous word late stream and completion");
+        changing.Snapshot = new OcrSnapshot([new CapturedLine([new("harbor",new(400,10,500,35))])],1920,1080,0,0,0);
+        await replacement.SelectAsync(new(150,20));
+        Check(replacement.State.Context?.Word == "detective" && changing.Count == 1 && ReferenceEquals(replacement.State.Snapshot,snapshot), "changed text surface cannot change captured positions or context until activation");
+        await replacement.ActivateAsync(new(800,500));
+        await replacement.SelectAsync(new(150,20));
+        Check(changing.Count == 2 && replacement.State.Context is null && replacement.State.Mode == LookupMode.Selection, "explicit away activation refreshes OCR and discards old positions");
+        await replacement.ActivateAsync(new(450,20));
+        Check(changing.Count == 3 && replacement.State.Mode == LookupMode.Direct && replacement.State.Context?.Word == "harbor", "explicit word activation refreshes OCR and reapplies direct routing");
+        var failCapture = new TestCapture(snapshot);
+        using var failing = new LookupController(failCapture,new FailureProvider());
+        await failing.ActivateAsync(new(800,500)); await failing.SelectAsync(new(150,20));
+        Check(failing.State.Mode == LookupMode.Selection && failing.State.Error is not null, "provider failure keeps selection available");
+        await failing.RetryAsync();
+        Check(failing.State.Mode == LookupMode.Selection && failing.State.Definition is not null && failCapture.Count == 1, "selection Retry uses same captured context without OCR");
+        var closeProvider = new DelayedProvider();
+        using var closing = new LookupController(new TestCapture(snapshot), closeProvider);
+        await closing.ActivateAsync(new(800,500)); var pending = closing.SelectAsync(new(150,20)); await closeProvider.Started.Task;
+        closing.Dismiss(); closeProvider.Finish("detective"); await pending;
+        Check(closeProvider.Cancellation.IsCancellationRequested && !closing.State.IsOpen && closing.State.Snapshot is null && closing.State.Context is null, "Esc dismisses selection snapshot and definition and suppresses late completion");
+        var route = new AppInputRouter { Active = true, Bounds = new(0,0,1920,1080) };
+        Check(route.Mouse(0x201,0,false,false,false,false,new(150,20)).Consume && route.Mouse(0x202,0,false,false,false,false,new(150,20)) is {Consume:true,Click:true}, "selection word click press and release are both intercepted");
+        Check(route.Mouse(0x201,0,false,false,false,false,new(800,500)).Consume && route.Mouse(0x202,0,false,false,false,false,new(800,500)) is {Consume:true,Click:true}, "selection blank-space click press and release are both intercepted");
+        Check(route.Mouse(0x20B,2,true,false,false,false,new(800,500)) is {Consume:true,Activate:true} && route.Mouse(0x20C,2,false,false,false,false,new(800,500)) is {Consume:true,Click:false}, "selection Ctrl Forward refresh consumes balanced chord without selecting");
+        route.Escape(true,false); route.Escape(false,true);
+        Check(!route.Mouse(0x201,0,false,false,false,false,new(800,500)).Consume && !route.Mouse(0x202,0,false,false,false,false,new(800,500)).Consume, "Esc restores ordinary game click input");
+    }
+}
+internal sealed class MutableCapture(OcrSnapshot snapshot) : IMonitorCapture
+{
+    internal OcrSnapshot Snapshot = snapshot;
+    internal int Count;
+    public Task<OcrSnapshot> CaptureAsync(Point cursor, CancellationToken ct) { Count++; return Task.FromResult(Snapshot); }
+}
