@@ -4,7 +4,8 @@ namespace Lexnip.App;
 internal sealed record ActivationShortcut(int Button = 5, bool Control = true, bool Alt = false, bool Shift = false, bool Windows = false);
 internal sealed class AppInputRouter
 {
-    internal ActivationShortcut Shortcut { get; set; } = new();
+    ActivationShortcut shortcut = new();
+    internal ActivationShortcut Shortcut { get => Volatile.Read(ref shortcut); set => Volatile.Write(ref shortcut, value); }
     internal bool Active;
     internal Rect Bounds;
     int swallowed, passed, activationReleases;
