@@ -5,7 +5,8 @@ namespace Lexnip.App;
 internal sealed partial class DefinitionOverlay : IDisposable
 {
     internal const uint ActivateMessage = 0x8001, ClickMessage = 0x8002, DismissMessage = 0x8003;
-    const uint StateMessage = 0x8004, HideMessage = 0x8005, RestoreMessage = 0x8006;
+    internal const uint StateMessage = 0x8004;
+    const uint HideMessage = 0x8005, RestoreMessage = 0x8006;
     readonly LookupController controller;
     readonly Thread thread;
     readonly ManualResetEventSlim ready = new();
@@ -21,6 +22,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
     internal Point Cursor;
     internal double Scale = 1;
     bool captureHidden;
+    bool installInputHooks = true;
     Exception? startupFailure;
     internal DefinitionOverlay(LookupController controller)
     {
@@ -30,8 +32,9 @@ internal sealed partial class DefinitionOverlay : IDisposable
         controller.Changed += StateChanged;
         InitializeSelection(); InitializeTranslation();
     }
-    internal void Start()
+    internal void Start(bool installHooks = true)
     {
+        installInputHooks = installHooks;
         thread.Start();
         if (!ready.Wait(TimeSpan.FromSeconds(15))) throw new TimeoutException("Overlay startup timed out.");
         if (startupFailure is not null) throw new InvalidOperationException("Overlay startup failed.", startupFailure);
@@ -50,8 +53,11 @@ internal sealed partial class DefinitionOverlay : IDisposable
             Require(Hwnd != 0, "overlay window");
             Require(SetLayeredWindowAttributes(Hwnd, 0x00FF00FF, 255, 1), "layered transparency");
             SetWindowDisplayAffinity(Hwnd, 0x11);
-            mouseHook = SetWindowsHookEx(14, mouse, instance, 0); Require(mouseHook != 0, "mouse hook");
-            keyHook = SetWindowsHookEx(13, keyboard, instance, 0); Require(keyHook != 0, "keyboard hook");
+            if (installInputHooks)
+            {
+                mouseHook = SetWindowsHookEx(14, mouse, instance, 0); Require(mouseHook != 0, "mouse hook");
+                keyHook = SetWindowsHookEx(13, keyboard, instance, 0); Require(keyHook != 0, "keyboard hook");
+            }
             ready.Set();
             while (GetMessage(out var msg, 0, 0, 0) > 0) { TranslateMessage(ref msg); DispatchMessage(ref msg); }
         }
@@ -107,6 +113,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
                 case DismissMessage: controller.Dismiss(); return 0;
                 case StateMessage:
                     while (updates.TryDequeue(out var update)) ViewState = update;
+                    if (ViewState.IsOpen) LayoutPanel();
                     router.Active = ViewState.IsOpen;
                     ShowWindow(hwnd, router.Active && !captureHidden ? 8 : 0);
                     InvalidateRect(hwnd, 0, false); return 0;
@@ -130,7 +137,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
     internal void RestoreAfterCapture() { if (IsWindow(Hwnd)) SendMessage(Hwnd, RestoreMessage, 0, 0); }
     void LayoutPanel()
     {
-        int width = Math.Min((int)(560 * Scale), Monitor.Width - 32), height = Math.Min((int)(660 * Scale), Monitor.Height - 32);
+        int width = Math.Min((int)(560 * Scale), Monitor.Width - 32), height = Math.Min((int)((660 + TranslationExtraHeight()) * Scale), Monitor.Height - 32);
         int left = Math.Clamp(Cursor.X - Monitor.Left + 24, 16, Monitor.Width - width - 16);
         int top = Math.Clamp(Cursor.Y - Monitor.Top + 24, 16, Monitor.Height - height - 16);
         Panel = new(left, top, left + width, top + height);
@@ -164,7 +171,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
                 if (ViewState.IsLoading) text += "\n\nLoading…";
                 if (ViewState.Context is not null) text += "\n\nSource\n" + ViewState.Context.Sentence;
                 if (ViewState.Error is not null) text += "\n\n" + ViewState.Error;
-                var content = Panel; content.Bottom = RetryBounds.Top - 12;
+                var content = Panel; content.Bottom = TranslationContentBottom(RetryBounds.Top - 12);
                 Fill(dc, Panel, 0x00302016); Box(dc, content, text, 0x00302016);
                 if (ViewState.Error is not null) Box(dc, RetryBounds, "Retry", 0x00624B2E);
                 else Box(dc, RetryBounds, "Esc to close", 0x00302016);
@@ -194,6 +201,8 @@ internal sealed partial class DefinitionOverlay : IDisposable
     partial void TranslationClick(Point local, ref bool handled);
     partial void PaintSelection(nint dc);
     partial void PaintTranslation(nint dc);
+    private partial int TranslationExtraHeight();
+    private partial int TranslationContentBottom(int fallback);
     public void Dispose()
     {
         controller.Changed -= StateChanged;

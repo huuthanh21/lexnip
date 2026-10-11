@@ -10,6 +10,7 @@ internal static class Program
         try
         {
             if (args.Contains("--agent-checks")) return AgentChecks.RunAsync().GetAwaiter().GetResult();
+            if (args.Contains("--translation-smoke")) return AgentChecks.RunTranslationNativeCheckAsync().GetAwaiter().GetResult();
             WinRT.ComWrappersSupport.InitializeComWrappers();
             if (args.Contains("--selection-smoke"))
             {
@@ -29,6 +30,10 @@ internal static class Program
             return Environment.ExitCode;
         }
         catch (Exception error)
-        { AppEvidence.Write("fatal", error is Lexnip.Connection.ConnectionFailure f ? f.Category + "/" + f.Code : error.GetType().Name); return 1; }
+        {
+            AppEvidence.Write("fatal", error is Lexnip.Connection.ConnectionFailure f ? f.Category + "/" + f.Code : error.GetType().Name);
+            if (args.Contains("--translation-smoke")) File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "translation-native-error.txt"), error.Message);
+            return 1;
+        }
     }
 }
