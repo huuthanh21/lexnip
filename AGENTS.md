@@ -1,3 +1,25 @@
+## Project context
+
+Lexnip is a Windows tray app for language learners: local OCR identifies English
+words on screen, ChatGPT explains them in context, and sentence translation into
+Vietnamese is available on request. The C#/.NET app combines a WinUI shell with
+native Win32 overlays and input handling.
+
+## Routing
+
+- **Build, run, or verify:** start with root `README.md` for supported commands
+  and setup. `Build.ps1`, `Run.ps1`, and `scripts/` own tooling and packaging;
+  `dist/` is generated output.
+- **App behavior or UI:** read `src/Lexnip.App/README.md` for behavior boundaries
+  and diagnostics, then work in `src/Lexnip.App/`. Its `Platform/` directory owns
+  native interop, capture, and OCR; `Identity/` owns the Windows OCR identity.
+- **ChatGPT connection:** work in `src/Lexnip.Connection/` for authentication,
+  secure account storage, provider requests, and response validation.
+- **Regression checks:** app checks and native diagnostic modes live alongside
+  the app source; isolated connection checks live in
+  `tests/Lexnip.Connection.Checks/`. Use the READMEs to select relevant checks.
+- **Accepted V1 scope or release evidence:** read `docs/v1-release.md`.
+
 ## Agent skills
 
 ### Issue tracker
