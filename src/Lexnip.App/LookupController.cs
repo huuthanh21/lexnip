@@ -23,6 +23,7 @@ internal sealed partial class LookupController(IMonitorCapture capture, IDefinit
 {
     readonly object sync = new();
     CancellationTokenSource? lifetime;
+    bool disposed;
     long generation;
     Point lastCursor;
     Stopwatch clock = new();
@@ -33,6 +34,7 @@ internal sealed partial class LookupController(IMonitorCapture capture, IDefinit
     {
         lock (sync)
         {
+            if (disposed) return Task.CompletedTask;
             Cancel(); lastCursor = cursor; clock = Stopwatch.StartNew();
             lifetime = new();
             Publish(new(++generation, LookupMode.Direct, IsLoading: true));
@@ -113,12 +115,19 @@ internal sealed partial class LookupController(IMonitorCapture capture, IDefinit
             AppEvidence.Write("lookup-failure", $"generation={request}; kind={(error is ConnectionFailure f ? f.Category + "/" + f.Code : error.GetType().Name)}");
         }
     }
-    bool Current(long request) => state.IsOpen && request == generation;
+    bool Current(long request) => !disposed && state.IsOpen && request == generation;
     void Publish(LookupState value) { state = value; Changed?.Invoke(value); }
     void Cancel() { lifetime?.Cancel(); lifetime?.Dispose(); lifetime = null; }
     internal void Dismiss()
-    { lock (sync) { Cancel(); Publish(new(++generation, LookupMode.Closed)); } }
-    public void Dispose() => Dismiss();
+    { lock (sync) { if (disposed) return; Cancel(); Publish(new(++generation, LookupMode.Closed)); } }
+    public void Dispose()
+    {
+        lock (sync)
+        {
+            if (disposed) return;
+            disposed = true; Cancel(); Publish(new(++generation, LookupMode.Closed));
+        }
+    }
 }
 
 internal sealed class ChatGptDefinitionProvider(ChatGptConnection connection) : IDefinitionProvider
