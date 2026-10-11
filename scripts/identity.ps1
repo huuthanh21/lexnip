@@ -1,6 +1,17 @@
-param([string]$ExternalLocation, [switch]$TrustCertificate)
+param([string]$ExternalLocation, [switch]$TrustCertificate, [switch]$PrepareOnly)
 $ErrorActionPreference = 'Stop'
-$identityDir = Join-Path $env:LOCALAPPDATA 'Lexnip/tooling/identity'
+$identityDir = Join-Path $env:USERPROFILE '.lexnip/tooling/identity'
+New-Item -ItemType Directory -Force -Path $identityDir | Out-Null
+# Migrate our own non-secret registration metadata out of inherited AppData
+# virtualization. Certificate keys remain in the Windows certificate store.
+$legacyIdentityDir = Join-Path $env:LOCALAPPDATA 'Lexnip/tooling/identity'
+foreach ($metadata in @('external-location.txt', 'Lexnip-development.cer')) {
+    $destination = Join-Path $identityDir $metadata
+    $legacy = Join-Path $legacyIdentityDir $metadata
+    if (-not (Test-Path -LiteralPath $destination) -and (Test-Path -LiteralPath $legacy)) {
+        Copy-Item -LiteralPath $legacy -Destination $destination
+    }
+}
 if ($TrustCertificate) {
     $publicCert = Join-Path $identityDir 'Lexnip-development.cer'
     $certificate = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($publicCert)
@@ -13,7 +24,7 @@ $ExternalLocation = (Resolve-Path -LiteralPath $ExternalLocation).Path
 $packageName = 'Lexnip.Prototype'
 $existing = Get-AppxPackage -Name $packageName
 $registrationPath = Join-Path $identityDir 'external-location.txt'
-if ($existing -and $existing.Version -eq '0.2.0.0' -and (Test-Path -LiteralPath $registrationPath) -and (Get-Content -LiteralPath $registrationPath -Raw).Trim() -eq $ExternalLocation) { return }
+if (-not $PrepareOnly -and $existing -and $existing.Version -eq '0.2.0.0' -and (Test-Path -LiteralPath $registrationPath) -and (Get-Content -LiteralPath $registrationPath -Raw).Trim() -eq $ExternalLocation) { return }
 $packageDir = Join-Path $identityDir 'package'
 New-Item -ItemType Directory -Force -Path (Join-Path $packageDir 'Assets') | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../prototypes/OverlayPrototype/identity/AppxManifest.xml') -Destination $packageDir
@@ -43,6 +54,7 @@ $stagingDir = Join-Path (Split-Path $PSScriptRoot -Parent) '.artifacts/identity'
 New-Item -ItemType Directory -Force -Path $stagingDir | Out-Null
 $stagedMsix = Join-Path $stagingDir 'Lexnip.Prototype.msix'
 Copy-Item -LiteralPath $msix -Destination $stagedMsix
+if ($PrepareOnly) { Write-Host "Prepared signed identity: $stagedMsix"; return }
 if ($existing) {
     # Windows refuses changing a sparse package's ExternalLocation in-place
     # (0x80073D0B). Reinstall the same signed family/application identity. This
