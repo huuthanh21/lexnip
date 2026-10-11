@@ -35,7 +35,7 @@ internal sealed partial class LexnipApplication(bool smoke, bool settingsSmoke =
         }
         catch (Exception error)
         { status.Text = error.Message; AppEvidence.Write("startup-prerequisite-failure", error.GetType().Name); Environment.ExitCode = 1; }
-        Shell.AppWindow.Closing += (_, eventArgs) => { if (!quitting) { eventArgs.Cancel = true; Shell.AppWindow.Hide(); } };
+        Shell.AppWindow.Closing += (_, eventArgs) => { if (!quitting && Tray is { Added: true }) { eventArgs.Cancel = true; Shell.AppWindow.Hide(); } };
         Shell.Closed += (_, _) => Cleanup();
         if (Tray is null) Shell.Activate();
         if (smoke) _ = SmokeAsync();
