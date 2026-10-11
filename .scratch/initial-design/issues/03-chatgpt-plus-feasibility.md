@@ -24,6 +24,10 @@ Complete the agent work and make the handoff runnable before requesting human va
 
 ## Comments
 
+- October 11, 2026: User tested and accepted the richer Structured Outputs version: **“Content and delay are acceptable.”** Then requested removal of the Estimated label from CEFR; the card now displays the level alone, such as B2. The prompt still treats it as an estimate and supports null when uncertain. All **65 assertions**, visible-window smoke, completed real strict-schema requests and fresh-process reuse passed. Only actual renewal remains pending; its authorized 12:39 automatic follow-up is retained. The model split remains Luna / none for definitions and Sol / low for clicked translation.
+
+- October 11, 2026: User refined the definition preference from a reference card and explicitly requested all text details: fuller contextual meaning, part of speech, usage labels, synonyms, IPA and an estimated CEFR level. The previous three-line plain-text prompt was too simple. Updating only ticket 03 to verify strict Structured Outputs on the existing plan connection and measure the richer response. Prior acceptance establishes the model split, but does not accept the newly changed content/latency; that affected checkpoint is reopened. Tickets 04–08 remain unstarted.
+
 - October 11, 2026: User accepted the final model split and its quality/delay: **“This split is acceptable.”** GPT-6-Luna / `none` provides definitions; GPT-6.1-Sol / `low` provides clicked Vietnamese translation. The latest attended volition definition began at 2044.0 ms, inland at 4054.3 ms (missed the three-second target), and inland's Sol translation completed at 3508.1 ms. The user accepted this measured configuration; targets remain measurements, not guarantees. Only actual token renewal remains unverified. Keep the ticket unresolved until the authorized 12:39 automatic check passes.
 
 - October 11, 2026: User reported “I feel like 6.1 Sol does better at translation.” The updated prototype uses **GPT-6-Luna / reasoning none for definitions** and **GPT-6.1-Sol / reasoning low for clicked translation**. Both were verified in the connected account's catalog. Definition-model changes are saved when selected, before the next lookup; the unchanged lookup path avoids catalog HTTP work. Release build, all 54 assertions and another visible-window smoke passed. The updated split's final human quality/delay acceptance remains pending.
@@ -38,7 +42,7 @@ Complete the agent work and make the handoff runnable before requesting human va
 
 - October 11, 2026: User will attend feasibility tickets 01–03. Follow [the execution strategy](../implementation-strategy.md). Preserve the Lexnip application identity and secure connection for tickets 04–07. Fresh consent cannot be guaranteed indefinitely; an expired or revoked grant is an explicit exception requiring a user handoff, not permission to borrow credentials or change providers.
 
-## Agent preparation and evidence
+## Initial agent preparation and evidence
 
 The separate WPF feasibility window uses a reusable C# connection module; the verified game overlay remains WinUI 3/native Win32. Official dynamic registration uses app hint `Lexnip`, a persistent `urn:uuid:` host ID, random one-time state/nonce and PKCE S256, and a loopback `/auth/callback` listener started before the browser. The issued client ID is retained per verified subject/account; returning sign-in checks the same registration. OpenAI discovery/JWKS and a maintained JWT library validate signature, issuer, audience, expiration and nonce. The granted plan scope is checked separately from identity.
 
@@ -87,6 +91,31 @@ During attended model comparison, changing definition models still required cata
 The final attended window (PID 29376) recorded volition first definition at 2044.0 ms, completion at 2756.7 ms; inland first definition at 4054.3 ms, completion at 6054.4 ms; and the clicked inland translation with GPT-6.1-Sol / low first text at 2542.6 ms, completion at 3508.1 ms. Inland missed the three-second first-definition target even after catalog work was removed; this is recorded as real latency variability. The user then answered **“This split is acceptable”** to the quality-and-delay acceptance question for this configuration.
 
 The user authorized a single automatic follow-up at 12:39 +07:00 on October 11, 2026 (`verify-lexnip-ticket-03-token-renewal`). It will require actual renewal and completed inference, then check another fresh process against the persisted replacement. Keep this ticket unresolved until that actual check passes; the current split's human quality/delay acceptance is complete.
+
+### Richer definition and Structured Outputs revision
+
+The user supplied a dictionary-card reference and requested all text details: fuller contextual meaning, part of speech, applicable usage labels, synonyms, IPA and CEFR. Updated the approved spec to carry this preference into later implementation. The user subsequently asked to display CEFR without an Estimated label and accepted that imperfect levels are sufficient.
+
+The former format was prompted plain text with three labels. Definitions now send Responses `text.format` with `type: json_schema`, `strict: true`, seven required fields and `additionalProperties: false`: definition, word, partOfSpeech, usageLabels, synonyms, ipa and cefrLevel. IPA/CEFR allow null; label/synonym arrays are bounded. The reusable result includes typed `WordDefinition`. Completed data is validated before final rendering, including the expected target, required types, allowed CEFR values and field counts. Refusals, malformed data, partial streams and extra fields are failures. Translation remains a separate plain-text request with GPT-6.1-Sol / low.
+
+Meaning is first in the schema. A provisional streaming decoder displays that value while the rest of the JSON arrives, handles escaped quotes and Unicode split across chunks, and never displays JSON syntax. Metadata/synonyms render after validated completion. The original sentence remains the captured sample source rather than being regenerated. The revised prompt asks for enough nuance to distinguish the sense and avoids redundant “here...” retelling.
+
+Release: zero warnings/errors. **65 assertions pass**, including strict request configuration, separate plain-text translation, typed fields, nullable uncertain data, invalid CEFR/missing/extra fields, split streaming escapes and refusal handling. Visible-window smoke passed with four samples, including synthetic. The same saved registration and DPAPI connection completed strict-schema inference in fresh process 11680 without browser consent.
+
+| Richer GPT-6-Luna / none response | First definition (ms) | Completed (ms) |
+| --- | --- | --- |
+| Agent probe: volition | 4486.8 | 6343.2 |
+| Agent probe: inland | 2597.0 | 3858.7 |
+| Agent probe: empire | 2174.5 | 3726.4 |
+| Agent probe: synthetic | 2244.7 | 4105.9 |
+| Fresh process, final schema: volition | 7755.6 | 9202.2 |
+| Attended final window: volition | 2077.6 | 3348.8 |
+
+The actual synthetic probe returned adjective, IPA `sɪnˈθɛtɪk`, B2, synonyms artificial/man-made, no irrelevant usage label, and a meaning describing fabric made using chemical/industrial processes rather than obtained directly from nature. The final-schema fresh-process volition definition was “The conscious power to choose or control one’s actions; ‘by sheer volition’ means through one’s own deliberate will, without being forced.” It returned noun, formal, IPA `vəˈlɪʃən`, C1 and synonyms will/choice/resolve. These are built-in synthetic examples, not lookup history. CEFR is model-estimated; only the level is displayed, per user preference.
+
+First-definition misses at 4486.8 and 7755.6 ms are retained; no fixed latency guarantee or game/OCR end-to-end result is claimed. The final attended volition request began at 2077.6 ms and its separately clicked Sol translation completed at 3922.7 ms. The user answered **“Content and delay are acceptable”** to the richer-version check. That revised checkpoint passed; only actual scheduled token renewal remains pending.
+
+Official references: [Structured Outputs and streaming](https://developers.openai.com/api/docs/guides/structured-outputs?api-mode=responses), [plan-route limitations](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations). Support on this account/route is established by completed real requests above, rather than inferred solely from generic API documentation.
 
 ### Runnable handoff
 

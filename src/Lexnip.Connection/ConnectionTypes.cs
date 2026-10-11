@@ -8,7 +8,7 @@ public record AccountStatus(string ClientId, string Email, bool PlanEnabled, boo
 public record ConnectionStatus(string HostId, string? ActiveClientId, IReadOnlyList<AccountStatus> Accounts);
 public record AvailableModel(string Slug, string DisplayName);
 public record LookupSample(string Word, string Sentence, string Block);
-public record InferenceResult(string Text, double FirstTextMs, double CompletedMs, string? RequestId, string? Model = null, string? ReasoningEffort = null);
+public record InferenceResult(string Text, double FirstTextMs, double CompletedMs, string? RequestId, string? Model = null, string? ReasoningEffort = null, WordDefinition? Definition = null);
 public record RenewalResult(bool Renewed, DateTimeOffset ExpiresAt, DateTimeOffset? EarliestRefreshAt);
 
 public sealed class ConnectionFailure(string category, string code, string guidance,

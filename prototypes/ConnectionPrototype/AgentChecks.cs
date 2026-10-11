@@ -103,14 +103,29 @@ internal static class AgentChecks
             await connection.SelectModelAsync("model-fixture");
             Check(handler.ModelCalls == modelCalls, "unchanged selected model avoids per-click catalog reload");
             Reject(() => ModelPolicy.ValidateEffort("gpt-6.1-sol", "none"), "reject unsupported no-reasoning setting for Sol");
-            Check(ModelPolicy.ValidateEffort("gpt-5.6-luna", "none") == "none", "verified Luna no-reasoning setting available");
+            Check(ModelPolicy.ValidateEffort("gpt-6-luna", "none") == "none", "verified Luna no-reasoning setting available");
             var result = await connection.DefineAsync(Samples.All[0]);
-            Check(result.Text.Contains("Definition:") && result.CompletedMs >= result.FirstTextMs, "stream through completed definition with missing MIME header");
+            Check(result.Definition is not null && result.CompletedMs >= result.FirstTextMs, "stream through completed structured definition with missing MIME header");
             Check(DefinitionProbe.Validate(result.Text, "volition").Part == "noun", "validate definition fields and target");
             Check(handler.Inferences == 1, "definition never triggers translation");
             var translated = await connection.TranslateAsync(Samples.All[0]);
             Check(translated.Text.Contains("ý chí") && handler.Inferences == 2, "separate clicked translation and UTF-8 output");
             Check(handler.SafeBody, "store false, stream true, only public Responses route");
+            Check(handler.SafeDefinitionSchema, "strict schema with every field and no extra properties; translation remains plain text");
+            Check(result.Definition!.Synonyms.Length == 2 && result.Definition.CefrLevel == "C1" &&
+                result.Definition.DisplayText().Contains("C1") && !result.Definition.DisplayText().Contains("Estimated"),
+                "typed richer fields and CEFR display without Estimated label");
+            var partial = new DefinitionStream();
+            Check(partial.Append("{\"definition\":\"Human-made, with ") == "Human-made, with ", "meaning streams before complete JSON");
+            Check(partial.Append("\\\"") == "Human-made, with \"", "escaped quote split across stream chunks");
+            Check(partial.Append("care\\u") == "Human-made, with \"care", "incomplete unicode escape remains provisional");
+            Check(partial.Append("00e9\"") == "Human-made, with \"careé", "unicode escape decoded on completion");
+            var noEstimate = DefinitionFormat.Parse(DefinitionJson.Replace("\"C1\"", "null").Replace("\"vəˈlɪʃən\"", "null"), "volition");
+            Check(noEstimate.CefrLevel is null && noEstimate.Ipa is null &&
+                !noEstimate.DisplayText().Contains("C1"), "uncertain optional pronunciation and level omitted");
+            Reject(() => DefinitionFormat.Parse(DefinitionJson.Replace("\"C1\"", "\"B9\""), "volition"), "reject invalid CEFR estimate");
+            Reject(() => DefinitionFormat.Parse(DefinitionJson.Replace("\"synonyms\"", "\"extra\""), "volition"), "reject missing structured field");
+            Reject(() => DefinitionFormat.Parse(DefinitionJson[..^1] + ",\"extra\":true}", "volition"), "reject additional structured field");
             await RejectAsync(async () => await connection.SelectModelAsync("unlisted"), "model_not_available", "unlisted model rejected");
             var deniedState = store.Load(); deniedState.Accounts[0].Scopes = [];
             using (await store.LockAsync(default)) store.Save(deniedState);
@@ -136,6 +151,7 @@ internal static class AgentChecks
                 (Delta("partial") + Event("response.completed"), "invalid_terminal", "completion requires completed response payload"),
                 ("data: not-json\n\n", "invalid_stream_event", "malformed stream event is inference failure"),
                 (Event("response.incomplete"), "incomplete", "incomplete response is failure"),
+                (Event("response.refusal.delta", ",\"delta\":\"refusal fixture\""), "refused", "structured refusal does not become a definition"),
                 (Event("error", ",\"code\":\"subscription_sharing_usage_unavailable\""), "subscription_sharing_usage_unavailable", "top-level stream error distinguished"),
                 (Event("response.completed", ",\"response\":{\"status\":\"completed\"}"), "empty_response", "empty completion rejected")
             }) await RejectAsync(async () => { using var stream = new MemoryStream(Encoding.UTF8.GetBytes(body)); await ProviderProtocol.ReadStreamAsync(stream, Stopwatch.StartNew(), null, "fixture-request", default); }, code, name);
@@ -143,7 +159,7 @@ internal static class AgentChecks
             Check(ProviderProtocol.Failure(429, "{\"error\":{\"code\":\"subscription_sharing_usage_limit_exceeded\"}}", null).Category == "usage-limit", "usage limit category");
             Check(ProviderProtocol.Failure(503, "{\"detail\":\"routing unavailable\"}", null).Category == "connection", "routing outage preserves connection");
             Check(ProviderProtocol.Failure(400, "{\"error\":{\"code\":\"unsupported_model\"}}", null).Category == "inference", "inference failure category");
-            Reject(() => DefinitionProbe.Validate("Word: other\nPart of speech: noun\nDefinition: x", "volition"), "reject wrong definition target");
+            Reject(() => DefinitionProbe.Validate(DefinitionJson.Replace("\"volition\"", "\"other\""), "volition"), "reject wrong definition target");
             File.WriteAllLines(Path.Combine(AppContext.BaseDirectory, "agent-checks.txt"), passed.Append($"{passed.Count} assertions passed. Synthetic credentials/responses only; no real account verdict."));
             return 0;
         }
@@ -168,6 +184,7 @@ internal static class AgentChecks
     };
     private static string Event(string type, string fields = "") => "data: {\"type\":\"" + type + "\"" + fields + "}\n\n";
     private static string Delta(string text) => Event("response.output_text.delta", ",\"delta\":" + JsonSerializer.Serialize(text));
+    private const string DefinitionJson = """{"definition":"The ability to choose and act by your own will, rather than being forced. Here it refers to the detective deliberately controlling his urge to confess.","word":"volition","partOfSpeech":"noun","usageLabels":["formal"],"synonyms":["will","choice"],"ipa":"vəˈlɪʃən","cefrLevel":"C1"}""";
 
     private sealed class FixtureHandler : HttpMessageHandler
     {
@@ -175,6 +192,7 @@ internal static class AgentChecks
         internal int Inferences;
         internal int ModelCalls;
         internal bool SafeBody = true;
+        internal bool SafeDefinitionSchema = true;
         internal string? RefreshError;
         internal bool TemporaryFailure;
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -201,8 +219,18 @@ internal static class AgentChecks
             var body = await request.Content!.ReadAsStringAsync(ct);
             using var doc = JsonDocument.Parse(body);
             SafeBody &= !doc.RootElement.GetProperty("store").GetBoolean() && doc.RootElement.GetProperty("stream").GetBoolean();
-            var text = body.Contains("Translate only") ? "Bằng ý chí của mình, người thám tử cưỡng lại thôi thúc thú nhận." :
-                "Word: volition\nPart of speech: noun\nDefinition: The power to choose or act by one's own will.";
+            var translating = body.Contains("Translate only");
+            if (translating) SafeDefinitionSchema &= !doc.RootElement.TryGetProperty("text", out _);
+            else
+            {
+                var format = doc.RootElement.GetProperty("text").GetProperty("format");
+                var schema = format.GetProperty("schema");
+                SafeDefinitionSchema &= format.GetProperty("type").GetString() == "json_schema" &&
+                    format.GetProperty("strict").GetBoolean() && !schema.GetProperty("additionalProperties").GetBoolean() &&
+                    schema.GetProperty("required").GetArrayLength() == 7 &&
+                    schema.GetProperty("properties").EnumerateObject().First().Name == "definition";
+            }
+            var text = translating ? "Bằng ý chí của mình, người thám tử cưỡng lại thôi thúc thú nhận." : DefinitionJson;
             var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Delta(text) + Event("response.completed", ",\"response\":{\"status\":\"completed\"}"), Encoding.UTF8, "text/event-stream") };
             response.Content.Headers.ContentType = null;
             return response;

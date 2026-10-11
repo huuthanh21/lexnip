@@ -62,7 +62,7 @@ internal static class Program
         // Built-in synthetic sample only, intentionally exposed for the attended feasibility quality check.
         File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "last-check.txt"),
             $"Fresh process completed using saved encrypted credentials; no new consent. Renewal requested: {renew}\n" +
-            $"Model: {account.Model}\nFirst definition: {probe.FirstDefinitionMs:F1} ms; completed: {result.CompletedMs:F1} ms\n{result.Text}\n");
+            $"Model: {account.Model}\nFirst definition: {probe.FirstDefinitionMs:F1} ms; completed: {result.CompletedMs:F1} ms\n{result.Definition!.DisplayText()}\n");
         return 0;
     }
 
@@ -87,7 +87,7 @@ internal static class Program
             var result = await connection.DefineAsync(Samples.All[index], probe.Append, model: model.Slug, reasoningEffort: effort);
             DefinitionProbe.Validate(result.Text, Samples.All[index].Word);
             Evidence.Result("definition-probe", model.Slug, index, result, probe.FirstDefinitionMs);
-            report.Add($"Sample {index}; first definition: {probe.FirstDefinitionMs:F1} ms; completed: {result.CompletedMs:F1} ms\n{result.Text}");
+            report.Add($"Sample {index}; first definition: {probe.FirstDefinitionMs:F1} ms; completed: {result.CompletedMs:F1} ms\n{result.Definition!.DisplayText()}");
         }
         if (args.Contains("--translation"))
         {

@@ -13,7 +13,7 @@ internal static class Evidence
         File.AppendAllText(PathName, line + Environment.NewLine);
     }
     internal static void Result(string kind, string model, int sampleIndex, InferenceResult result, double? definitionMs = null) =>
-        Write("inference-completed", new { kind, model = result.Model ?? model, result.ReasoningEffort, sampleIndex, result.FirstTextMs, definitionMs,
+        Write("inference-completed", new { kind, model = result.Model ?? model, result.ReasoningEffort, structuredDefinition = result.Definition is not null, sampleIndex, result.FirstTextMs, definitionMs,
             result.CompletedMs, result.RequestId, definitionTargetMet = definitionMs.HasValue ? definitionMs < 3000 : (bool?)null });
     internal static string SafeFailure(Exception ex)
     {

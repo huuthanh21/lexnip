@@ -169,8 +169,9 @@ internal sealed class CheckWindow : Window
         await connection.SelectModelAsync(model.Slug, ct);
         definitionComplete = false; definition.Clear(); translation.Clear(); timing.Text = "Requesting definition…";
         var result = await connection.DefineAsync(Sample, chunk =>
-        { probe.Append(chunk); Dispatcher.Invoke(() => definition.AppendText(chunk)); }, ct, model.Slug);
+        { probe.Append(chunk); Dispatcher.Invoke(() => definition.Text = probe.CurrentDefinition); }, ct, model.Slug);
         DefinitionProbe.Validate(result.Text, Sample.Word);
+        definition.Text = result.Definition!.DisplayText();
         definitionComplete = true;
         Evidence.Result("definition", model.Slug, samples.SelectedIndex, result, probe.FirstDefinitionMs);
         timing.Text = $"First definition text: {probe.FirstDefinitionMs:F1} ms; first streamed text: {result.FirstTextMs:F1} ms; completed: {result.CompletedMs:F1} ms. Target: 3000 ms.";
@@ -188,7 +189,7 @@ internal sealed class CheckWindow : Window
         status.Text = "Translation completed. Check that it translates only the displayed source sentence.";
     }
 
-    internal bool SmokeReady => IsVisible && samples.Items.Count == 3 &&
+    internal bool SmokeReady => IsVisible && samples.Items.Count == Samples.All.Length &&
         source.Text.Contains(Samples.All[0].Sentence, StringComparison.Ordinal) &&
         buttons.Any(b => (string)b.Content == "Continue with ChatGPT") && !translateButton.IsEnabled;
 }

@@ -69,6 +69,9 @@ internal static class ProviderProtocol
             var root = document.RootElement;
             switch (String(root, "type"))
             {
+                case "response.refusal.delta":
+                case "response.refusal.done":
+                    throw new ConnectionFailure("inference", "refused", "The provider declined this request. Choose another word or retry.", requestId: requestId);
                 case "response.output_text.delta":
                     var chunk = String(root, "delta");
                     if (chunk.Length > 0) { first ??= timer.Elapsed.TotalMilliseconds; text.Append(chunk); delta?.Invoke(chunk); }

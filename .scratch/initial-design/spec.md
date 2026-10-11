@@ -23,7 +23,9 @@ A Windows app for personal English learning while playing Disco Elysium in windo
 ## Definition and translation
 
 - Targets are single English words. No phrase selection or dragging across words.
-- Show the word, part of speech, a short contextual English definition, and the original source sentence.
+- Show the word, part of speech, a precise dictionary-style English definition of its contextual sense, and the original source sentence. Use one or two clear sentences with enough nuance to distinguish the sense; avoid vague simplifications and redundant retelling of the source.
+- Include applicable usage labels and up to three sense-appropriate synonyms, IPA pronunciation when confidently available, and a CEFR level when available. Display the level alone (for example B2), without an Estimated label, as requested by the user; the level may be a model estimate. Omit uncertain pronunciation/level and irrelevant labels. These text details were requested by the user on October 11, 2026.
+- Definitions use strict Structured Outputs with validated fields. Stream the meaning first, then render the remaining fields from the validated completed response; keep translation a separate clicked request.
 - Context is the nearby text block containing the word, typically a dialogue paragraph. Do not send the whole monitor's OCR text as context.
 - A "Translate sentence" button requests Vietnamese translation of the source sentence containing the word, displaying it in the same overlay.
 - If sentence punctuation is unclear, translate the captured dialogue block instead.

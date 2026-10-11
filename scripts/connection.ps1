@@ -53,7 +53,7 @@ try {
     $process = Start-Process @startArgs
     $null = $process.Handle
     $process.WaitForExit()
-    if ($Checks) { Get-Content -LiteralPath (Join-Path (Split-Path $exe -Parent) 'agent-checks.txt') }
-    if ($VerifyReuse -or $Smoke -or $Probe -or $process.ExitCode -ne 0) { Get-Content -LiteralPath (Join-Path (Split-Path $exe -Parent) 'last-check.txt') -ErrorAction SilentlyContinue }
+    if ($Checks) { Get-Content -LiteralPath (Join-Path (Split-Path $exe -Parent) 'agent-checks.txt') -Encoding UTF8 }
+    if ($VerifyReuse -or $Smoke -or $Probe -or $process.ExitCode -ne 0) { Get-Content -LiteralPath (Join-Path (Split-Path $exe -Parent) 'last-check.txt') -Encoding UTF8 -ErrorAction SilentlyContinue }
     if ($process.ExitCode -ne 0) { throw "Connection check failed with exit code $($process.ExitCode)." }
 } finally { Pop-Location }
