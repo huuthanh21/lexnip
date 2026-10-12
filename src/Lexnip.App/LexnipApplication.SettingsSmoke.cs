@@ -14,6 +14,28 @@ public sealed partial class LexnipApplication
             if (Tray is not { Added: true } || Capture is null || Overlay is null) throw new InvalidOperationException("Tray startup failed.");
             if (IsWindowVisible(Capture.ShellHwnd)) throw new InvalidOperationException("Manual startup unexpectedly showed Settings.");
             report += "PASS manual startup creates native tray icon and keeps Settings hidden.\n";
+            var expectedPackage = AppProfile.DefaultShift ? "Lexnip.Dev" : "Lexnip.Prototype";
+            if (Windows.ApplicationModel.Package.Current.Id.Name != expectedPackage)
+                throw new InvalidOperationException("The running app has the wrong OCR package identity.");
+            report += "PASS the running app has its channel's Windows package identity.\n";
+#if !LEXNIP_DEV
+            var task = await Windows.ApplicationModel.StartupTask.GetAsync("LexnipStartup");
+            if (startupToggle is null || startupToggle.IsOn != (task.State is Windows.ApplicationModel.StartupTaskState.Enabled or Windows.ApplicationModel.StartupTaskState.EnabledByPolicy))
+                throw new InvalidOperationException("Startup toggle does not reflect Windows state.");
+            report += "PASS startup toggle reflects Windows startup-task state without changing it.\n";
+#endif
+            using (var startup = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!, "--startup") { UseShellExecute = false, CreateNoWindow = true })!)
+            {
+                await startup.WaitForExitAsync();
+                if (startup.ExitCode != 0 || IsWindowVisible(Capture.ShellHwnd)) throw new InvalidOperationException("Duplicate login startup showed Settings or failed.");
+            }
+            using (var relaunch = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false, CreateNoWindow = true })!)
+            {
+                await relaunch.WaitForExitAsync(); await Task.Delay(100);
+                if (relaunch.ExitCode != 0 || !IsWindowVisible(Capture.ShellHwnd)) throw new InvalidOperationException("Second launch did not open existing Settings.");
+            }
+            report += "PASS duplicate login startup stays hidden; a second manual launch opens existing Settings.\n";
+            Shell!.AppWindow.Hide();
             SendMessage(Tray.Hwnd, TrayIcon.Callback, 1, 0x205);
             await Task.Delay(250);
             if (!Tray.IsMenuOpen) throw new InvalidOperationException("Tray right-click did not open the WinUI menu.");

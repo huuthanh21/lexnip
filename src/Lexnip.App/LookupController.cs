@@ -140,7 +140,7 @@ internal sealed class ChatGptDefinitionProvider(ChatGptConnection connection) : 
 }
 internal static class AppEvidence
 {
-    internal static string Path => System.IO.Path.Combine(AppContext.BaseDirectory, "lexnip-diagnostics.log");
+    internal static string Path => AppProfile.LogPath;
     internal static void Write(string kind, string detail)
-    { lock (typeof(AppEvidence)) File.AppendAllText(Path, $"{DateTimeOffset.Now:O} {kind}: {detail}\n"); }
+    { lock (typeof(AppEvidence)) { Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path)!); File.AppendAllText(Path, $"{DateTimeOffset.Now:O} {kind}: {detail}\n"); } }
 }

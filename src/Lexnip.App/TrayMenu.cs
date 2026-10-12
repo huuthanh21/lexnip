@@ -19,7 +19,7 @@ internal sealed class TrayMenu : IDisposable
 
     internal TrayMenu(Action settings, Action quit, bool excludeFromCapture)
     {
-        window = new Window { Title = "Lexnip tray menu", Content = anchor };
+        window = new Window { Title = AppProfile.Name + " tray menu", Content = anchor };
         window.AppWindow.IsShownInSwitchers = false;
         var presenter = OverlappedPresenter.CreateForContextMenu();
         presenter.SetBorderAndTitleBar(false, false);
@@ -28,7 +28,7 @@ internal sealed class TrayMenu : IDisposable
         presenter.IsAlwaysOnTop = true; window.AppWindow.SetPresenter(presenter);
         window.AppWindow.Resize(new(1, 1));
         var open = new MenuFlyoutItem { Text = "Settings", Icon = new FontIcon { Glyph = "\uE713" } };
-        var exit = new MenuFlyoutItem { Text = "Quit Lexnip", Icon = new FontIcon { Glyph = "\uE7E8" } };
+        var exit = new MenuFlyoutItem { Text = "Quit " + AppProfile.Name, Icon = new FontIcon { Glyph = "\uE7E8" } };
         open.Click += (_, _) => settings(); exit.Click += (_, _) => quit();
         flyout.Items.Add(open); flyout.Items.Add(new MenuFlyoutSeparator()); flyout.Items.Add(exit);
         flyout.Closed += (_, _) => { if (!disposed) window.AppWindow.Hide(); };

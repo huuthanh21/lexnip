@@ -4,9 +4,11 @@ Lexnip is a Windows tray app for understanding English words on screen. It recog
 
 V1 is complete and accepted. Source is maintained on `main` in the private [huuthanh21/lexnip](https://github.com/huuthanh21/lexnip) repository. See the [V1 release record](docs/v1-release.md).
 
-## Run
+## Install and use
 
-Double-click **Run.cmd**. Lexnip starts in the tray and the launcher closes. Open Settings from the tray icon; closing Settings returns to the tray. Choose Quit to exit.
+Double-click **Install.cmd** to build and install Lexnip for your Windows account, or update the installed copy. Launch **Lexnip** from Start. It starts quietly in the tray; open Settings from the tray icon. Closing Settings returns to the tray, and Quit exits. Launching it again opens Settings on the existing instance.
+
+The complete self-contained app is installed at `%LOCALAPPDATA%\Programs\Lexnip`, independently of the repository. Installation creates a Start menu shortcut and an entry in Windows Settings → Apps → Installed apps. Enable **Start Lexnip when I sign in** in Lexnip Settings if desired; startup is off by default. Uninstall through Installed apps or root `Uninstall.ps1`; settings and the protected ChatGPT connection are preserved.
 
 - **Ctrl + mouse Forward** over a word: direct lookup.
 - Activate away from a word: selection mode; click a highlighted word.
@@ -16,29 +18,38 @@ Double-click **Run.cmd**. Lexnip starts in the tray and the launcher closes. Ope
 
 Change the shortcut and manage your ChatGPT connection in Settings. The app is intended for windowed or borderless applications, including the verified Disco Elysium setup.
 
-The portable app lives in `dist/Lexnip`. After the first launch establishes its Windows OCR identity, you can also run `dist/Lexnip/app/Lexnip.exe` directly. Keep the complete app folder together. The app runs from this repository; no Programs-directory deployment or shortcuts are created.
+English Windows OCR must be installed. On a fresh machine, build first, explicitly trust the generated public development certificate with `Install.ps1 -TrustCertificate` in an elevated PowerShell, then install and sign in through official Sign in with ChatGPT. This personal installation uses local development signing; public distribution needs production signing. No account connection is included in a build.
+
+See [installation details](docs/installation.md) for layout, migration, rollback, and certificate setup.
+
+## Develop
+
+Double-click **Run.cmd**, or run `Run.ps1`. This builds and runs **Lexnip Dev** with Debug configuration. `Run.ps1 -NoBuild` reuses the build and opens existing Settings on a second launch. A normal rebuild gracefully closes the previous dev instance; installed Lexnip keeps running.
+
+Development output lives in `dist/Lexnip.Dev`. Its executable, package identity, singleton, registration metadata, settings, and protected connection are separate from daily use. Its fresh shortcut is **Ctrl + Shift + Forward**, and it requires its own ChatGPT sign-in for real requests. It has no login startup task. For a fresh machine's dev identity, use `Run.ps1 -TrustCertificate` in elevated PowerShell after building.
 
 ## Build
 
-Quit Lexnip, then run:
+Build the release bundle without installing it:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File Build.ps1
 ```
 
-`Run.ps1 -Build` rebuilds and launches. A missing portable build is built on first launch. Building requires Windows x64; the script installs the pinned .NET 10.0.401 SDK locally if absent and restores its dependencies. Completed output replaces `dist/Lexnip`; failed builds preserve the existing app.
+`Build.ps1 -Development` builds the dev bundle. Building requires Windows x64; the script installs the pinned .NET 10.0.401 SDK locally if absent and restores dependencies. Completed builds replace their own distribution folder; failed builds preserve the existing build. An installed copy can keep running during a build.
 
-English Windows OCR must be installed. On a fresh Windows setup, build first, explicitly trust the generated public development certificate with `Run.ps1 -TrustCertificate` in an elevated PowerShell, then connect through official Sign in with ChatGPT. The existing account connection is never distributed with a build.
+Release output in `dist/Lexnip` includes its own `Install.cmd` and can be copied as a complete folder to install on another machine. `Install.ps1 -NoBuild` installs that existing bundle; `-NoLaunch` installs without starting the app. Installation gracefully exits a running release copy before replacing files. The original V1 build must be quit through its tray for the first migration.
 
 ## Check
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File Build.ps1 -AgentChecks
+powershell -NoProfile -ExecutionPolicy Bypass -File Build.ps1 -Development -AgentChecks
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-connection.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File Run.ps1 -SettingsSmoke
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-deployment.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File Run.ps1 -NoBuild -SettingsSmoke
 ```
 
-The 132 integrated assertions and 68 connection assertions use controlled fixtures and isolated synthetic credentials. Settings smoke verifies native tray/window/Quit behavior without inference or consent. The optional development command `scripts/lexnip.ps1 -Smoke` performs four real requests against the app's own text fixture and uses the connected account's allowance.
+The 134 integrated assertions and 68 connection assertions use controlled fixtures and isolated synthetic credentials. Deployment checks use isolated files and mocked package registration, without installing or starting an app. Settings smoke verifies package identity, repeated launch, startup state, tray/window/Quit behavior without inference or consent. Run desktop checks sequentially; they open native fixture windows. The optional `Run.ps1 -Smoke` performs four real requests against the app's own text fixture and uses the dev account's allowance.
 
 ## Source and data
 
@@ -49,5 +60,7 @@ The 132 integrated assertions and 68 connection assertions use controlled fixtur
 - `docs`: architecture decisions, release record, and repository conventions.
 
 The account grant is protected with Windows DPAPI and an owner-only ACL at `%USERPROFILE%\.lexnip\connection`; shortcuts live separately in `%USERPROFILE%\.lexnip\settings.json`. Definitions use GPT-6-Luna / none; clicked translations use GPT-6.1-Sol / low. No lookup history or screenshots are saved. Diagnostics contain timing, counts, models, and safe failure categories.
+
+Runtime logs are at `%USERPROFILE%\.lexnip\logs\lexnip-diagnostics.log`. Development uses `%USERPROFILE%\.lexnip-dev` for its separate settings, connection, logs, and tooling. Explicit diagnostic reports remain in their build's app directory.
 
 `dist`, compiler intermediates, logs, and credentials are excluded from Git. Retired prototypes, implementation notes, and original verification evidence are recoverable from Git history and local backups outside this workspace.

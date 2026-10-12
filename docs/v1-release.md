@@ -6,6 +6,8 @@ The release provides contextual English word definitions, snapshot selection, ex
 
 ## Maintained app
 
+The following records the V1 handoff. Development and daily-use installation were subsequently separated; current commands and deployment behavior are documented in [installation details](installation.md) and the root README.
+
 Run `Run.cmd` from the repository or launch `dist/Lexnip/app/Lexnip.exe` after its first setup through the script. `Build.ps1` produces a complete portable distribution from source. The app is kept in the repository as requested; no Programs-directory deployment or shortcuts are created.
 
 Runtime native/OCR code and the identity manifest are owned by `src/Lexnip.App`. The retired prototype apps and launch scripts are removed. The useful 68 connection assertions live in a console check project under `tests`; 76 integrated assertions and native diagnostics remain available through the app's explicit check modes.

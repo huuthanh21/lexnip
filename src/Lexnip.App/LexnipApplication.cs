@@ -8,10 +8,11 @@ namespace Lexnip.App;
 
 public sealed partial class LexnipApplication : Application
 {
-    readonly bool smoke, settingsSmoke, uiPreview, selectionSmoke;
-    internal LexnipApplication(bool smoke, bool settingsSmoke = false, bool uiPreview = false, bool selectionSmoke = false)
+    readonly bool smoke, settingsSmoke, uiPreview, selectionSmoke, showSettings;
+    internal LexnipApplication(bool smoke, bool settingsSmoke = false, bool uiPreview = false, bool selectionSmoke = false, bool showSettings = false)
     {
         this.smoke = smoke; this.settingsSmoke = settingsSmoke; this.uiPreview = uiPreview; this.selectionSmoke = selectionSmoke;
+        this.showSettings = showSettings;
         InitializeComponent();
     }
     internal Window? Shell;
@@ -28,7 +29,7 @@ public sealed partial class LexnipApplication : Application
     {
         if (selectionSmoke) { _ = SelectionSmokeAsync(); return; }
         if (settingsSmoke) UnhandledException += (_, e) => File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "settings-smoke.txt"), "FAIL UI at " + startupStage + ": " + e.Exception);
-        Shell = new Window { Title = "Lexnip Settings", SystemBackdrop = new Microsoft.UI.Xaml.Media.MicaBackdrop() };
+        Shell = new Window { Title = AppProfile.Name + " Settings", SystemBackdrop = new Microsoft.UI.Xaml.Media.MicaBackdrop() };
         Shell.AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "Lexnip.ico"));
         var panel = new StackPanel { Spacing = 24, Padding = new Thickness(32, 24, 32, 24), MaxWidth = 880, HorizontalAlignment = HorizontalAlignment.Stretch };
         panel.Children.Add(SettingsDesign.Heading("Settings", 28));
@@ -37,7 +38,7 @@ public sealed partial class LexnipApplication : Application
         var root = new Grid();
         root.RowDefinitions.Add(new() { Height = GridLength.Auto });
         root.RowDefinitions.Add(new() { Height = new(1, GridUnitType.Star) });
-        var titleBar = new TitleBar { Title = "Lexnip", IconSource = new ImageIconSource { ImageSource = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri("ms-appx:///Assets/logo.png")) } };
+        var titleBar = new TitleBar { Title = AppProfile.Name, IconSource = new ImageIconSource { ImageSource = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri("ms-appx:///Assets/logo.png")) } };
         root.Children.Add(titleBar);
         var scroll = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
         Grid.SetRow(scroll, 1); root.Children.Add(scroll);
@@ -73,7 +74,7 @@ public sealed partial class LexnipApplication : Application
             InitializeTranslation(); InitializeSettings(panel);
             if (uiPreview) Controller.TranslationProvider = new PreviewTranslation();
             if (smoke) Controller.TranslationProvider = smokeTranslations = new(new ChatGptTranslationProvider(Connection));
-            var quit = new Button { Content = "Quit Lexnip", VerticalAlignment = VerticalAlignment.Center }; quit.Click += (_, _) => Quit();
+            var quit = new Button { Content = "Quit " + AppProfile.Name, VerticalAlignment = VerticalAlignment.Center }; quit.Click += (_, _) => Quit();
             quit.HorizontalAlignment = HorizontalAlignment.Right;
             panel.Children.Add(quit);
             startupStage = "tray"; Tray = new(ShowSettings, Quit, excludeFromCapture: !uiPreview); startupStage = "ready";
@@ -85,9 +86,9 @@ public sealed partial class LexnipApplication : Application
         if (Tray is null) Shell.Activate();
         if (smoke) _ = SmokeAsync();
         if (settingsSmoke) _ = SettingsSmokeAsync();
-        if (uiPreview) ShowSettings();
+        if (uiPreview || showSettings) ShowSettings();
     }
-    internal void ShowSettings() { if (quitting) return; Shell!.Activate(); if (!uiPreview) _ = RefreshConnectionAsync(); }
+    internal void ShowSettings() { if (quitting) return; Shell!.Activate(); _ = RefreshStartupAsync(); if (!uiPreview) _ = RefreshConnectionAsync(); }
     internal void Quit() { if (quitting) return; quitting = true; Cleanup(); Shell?.Close(); Exit(); }
     bool cleaned;
     void Cleanup()

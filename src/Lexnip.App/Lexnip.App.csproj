@@ -2,7 +2,7 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <AssemblyName>Lexnip</AssemblyName>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Product>Lexnip</Product>
     <Description>Contextual English word definitions and on-demand sentence translation.</Description>
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
@@ -23,6 +23,11 @@
     <!-- Sparse identity on App SDK 1.8 requires this default resource index name. -->
     <ProjectPriFileName>resources.pri</ProjectPriFileName>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(LexnipChannel)' == 'Development'">
+    <AssemblyName>Lexnip.Dev</AssemblyName>
+    <Product>Lexnip Dev</Product>
+    <ApplicationManifest>app.dev.manifest</ApplicationManifest>
+  </PropertyGroup>
   <ItemGroup>
     <Content Update="Assets\Lexnip.ico" CopyToOutputDirectory="PreserveNewest" />
     <Content Update="Assets\logo.png" CopyToOutputDirectory="PreserveNewest" />
@@ -34,6 +39,7 @@
   <Target Name="PublishWinUIResources" BeforeTargets="ComputeFilesToPublish" DependsOnTargets="Build">
     <ItemGroup>
       <ResolvedFileToPublish Include="$(TargetDir)resources.pri" RelativePath="resources.pri" CopyToPublishDirectory="PreserveNewest" />
+      <ResolvedFileToPublish Include="$(TargetDir)App.xbf" RelativePath="App.xbf" CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(TargetDir)App.xbf')" />
     </ItemGroup>
   </Target>
 </Project>

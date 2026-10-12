@@ -10,8 +10,13 @@ namespace Lexnip.Connection;
 // An exclusive file handle serializes reads/refreshes across processes, without thread-affine mutexes.
 internal sealed class SecureStore
 {
+#if LEXNIP_DEV
+    const string ProfileDirectory = ".lexnip-dev";
+#else
+    const string ProfileDirectory = ".lexnip";
+#endif
     internal static string DefaultDirectory => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".lexnip", "connection");
+        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ProfileDirectory, "connection");
     private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("Lexnip.Connection.v1");
     internal string DirectoryPath { get; }
     internal string DataPath => Path.Combine(DirectoryPath, "accounts.dpapi");
@@ -58,6 +63,9 @@ internal sealed class SecureStore
 
     private static string[] LegacyDirectories()
     {
+#if LEXNIP_DEV
+        return [];
+#else
         var local = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "AppData", "Local");
         var paths = new List<string> { Path.Combine(local, "Lexnip", "Connection") };
         var packages = Path.Combine(local, "Packages");
@@ -66,6 +74,7 @@ internal sealed class SecureStore
                 // Only Lexnip's dedicated legacy file, never the parent application's credentials.
                 paths.Add(Path.Combine(package, "LocalCache", "Local", "Lexnip", "Connection"));
         return paths.ToArray();
+#endif
     }
 
     private SavedState? MigrateLegacy()

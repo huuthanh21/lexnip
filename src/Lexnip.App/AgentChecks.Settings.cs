@@ -11,7 +11,9 @@ internal static partial class AgentChecks
         try
         {
             var path = Path.Combine(directory, "settings.json");
-            Check(new ShortcutSettings(path).Load() == new ActivationShortcut(), "fresh settings default to Ctrl + Forward");
+            Check(new ShortcutSettings(path).Load() == AppProfile.DefaultShortcut, "fresh settings use the channel's default shortcut");
+            Check(ChatGptConnection.CredentialDirectory == Path.Combine(AppProfile.DataDirectory, "connection"), "app settings and protected connection use the same isolated channel profile");
+            Check(!AppEvidence.Path.StartsWith(AppContext.BaseDirectory, StringComparison.OrdinalIgnoreCase), "runtime logs are outside replaceable application binaries");
             var binding = new ActivationShortcut(3, false, true, true);
             new ShortcutSettings(path).Save(binding);
             Check(new ShortcutSettings(path).Load() == binding, "shortcut persists through fresh settings instance");

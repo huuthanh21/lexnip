@@ -3,15 +3,15 @@ namespace Lexnip.App;
 
 internal sealed class ShortcutSettings(string? path = null)
 {
-    internal static string DefaultPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".lexnip", "settings.json");
+    internal static string DefaultPath => Path.Combine(AppProfile.DataDirectory, "settings.json");
     readonly string path = path ?? DefaultPath;
     internal static bool IsValid(ActivationShortcut value) => value.Button is >= 1 and <= 5 &&
         (value.Button >= 3 || value.Control || value.Alt || value.Shift || value.Windows);
     internal ActivationShortcut Load()
     {
-        if (!File.Exists(path)) return new();
-        try { var value = JsonSerializer.Deserialize<ActivationShortcut>(File.ReadAllText(path)); return value is not null && IsValid(value) ? value : new(); }
-        catch (JsonException) { return new(); }
+        if (!File.Exists(path)) return AppProfile.DefaultShortcut;
+        try { var value = JsonSerializer.Deserialize<ActivationShortcut>(File.ReadAllText(path)); return value is not null && IsValid(value) ? value : AppProfile.DefaultShortcut; }
+        catch (JsonException) { return AppProfile.DefaultShortcut; }
     }
     internal void Save(ActivationShortcut value)
     {

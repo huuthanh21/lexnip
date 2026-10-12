@@ -1,4 +1,4 @@
-param([string]$OutputDirectory)
+param([string]$OutputDirectory, [switch]$Development)
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path $PSScriptRoot -Parent
 $dotnetExe = & (Join-Path $PSScriptRoot 'dotnet.ps1')
@@ -9,20 +9,30 @@ try {
     $revision = (& git rev-parse HEAD).Trim()
     if ($LASTEXITCODE -ne 0) { throw 'Build from the source Git checkout.' }
     if (-not $OutputDirectory) {
-        & (Join-Path $repoRoot 'Build.ps1')
+        & (Join-Path $repoRoot 'Build.ps1') -Development:$Development
         return
     }
     New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
     $OutputDirectory = (Resolve-Path -LiteralPath $OutputDirectory).Path
     $appDirectory = Join-Path $OutputDirectory 'app'
-    & $dotnetExe publish src/Lexnip.App/Lexnip.App.csproj -c Release -o $appDirectory --nologo
+    $channel = if ($Development) { 'Development' } else { 'Release' }
+    $configuration = if ($Development) { 'Debug' } else { 'Release' }
+    & $dotnetExe publish src/Lexnip.App/Lexnip.App.csproj -c $configuration -p:LexnipChannel=$channel -o $appDirectory --nologo
     if ($LASTEXITCODE -ne 0) { throw 'Lexnip publish failed.' }
-    & (Join-Path $PSScriptRoot 'identity.ps1') -ExternalLocation $appDirectory -PrepareOnly
-    Copy-Item -LiteralPath (Join-Path $env:USERPROFILE '.lexnip/tooling/identity/Lexnip.msix') -Destination $OutputDirectory
-    Copy-Item -LiteralPath (Join-Path $env:USERPROFILE '.lexnip/tooling/identity/Lexnip-development.cer') -Destination $OutputDirectory
+    & (Join-Path $PSScriptRoot 'identity.ps1') -ExternalLocation $appDirectory -PrepareOnly -Development:$Development
+    $identityDir = Join-Path $env:USERPROFILE $(if ($Development) { '.lexnip-dev/tooling/identity' } else { '.lexnip/tooling/identity' })
+    Copy-Item -LiteralPath (Join-Path $identityDir 'Lexnip.msix') -Destination $OutputDirectory
+    Copy-Item -LiteralPath (Join-Path $identityDir 'Lexnip-development.cer') -Destination $OutputDirectory
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'launch-package.ps1') -Destination (Join-Path $OutputDirectory 'Launch.ps1')
-    [ordered]@{ application = 'Lexnip'; version = '1.0.0'; revision = $revision; builtAt = [DateTimeOffset]::Now.ToString('O');
-        packageIdentity = 'Lexnip.Prototype_0.2.0.0'; definitionModel = 'gpt-6-luna';
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'deployment.ps1') -Destination $OutputDirectory
+    if (-not $Development) {
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'install-package.ps1') -Destination (Join-Path $OutputDirectory 'Install.ps1')
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'uninstall-package.ps1') -Destination (Join-Path $OutputDirectory 'Uninstall.ps1')
+        Copy-Item -LiteralPath (Join-Path $repoRoot 'Install.cmd') -Destination $OutputDirectory
+    }
+    [ordered]@{ application = 'Lexnip'; version = '1.1.0'; channel = $channel; revision = $revision; builtAt = [DateTimeOffset]::Now.ToString('O');
+        packageName = $(if ($Development) { 'Lexnip.Dev' } else { 'Lexnip.Prototype' }); packageVersion = '0.3.0.0';
+        executable = $(if ($Development) { 'Lexnip.Dev.exe' } else { 'Lexnip.exe' }); definitionModel = 'gpt-6-luna';
         definitionEffort = 'none'; translationModel = 'gpt-6.1-sol'; translationEffort = 'low' } |
         ConvertTo-Json | Set-Content -LiteralPath (Join-Path $OutputDirectory 'build-info.json') -Encoding UTF8
     Write-Host "Prepared runtime bundle: $OutputDirectory"

@@ -7,6 +7,7 @@ internal sealed class TrayIcon : IDisposable
     internal const uint Callback = 0x8040;
     readonly WindowProc proc;
     readonly Action settings;
+    readonly Action quit;
     readonly TrayMenu menu;
     readonly uint taskbarCreated;
     NotifyData data;
@@ -18,15 +19,15 @@ internal sealed class TrayIcon : IDisposable
     internal void ShowMenu() { GetCursorPos(out var point); menu.Show(point); }
     internal TrayIcon(Action settings, Action quit, bool excludeFromCapture = true)
     {
-        this.settings = settings; proc = WndProc;
+        this.settings = settings; this.quit = quit; proc = WndProc;
         taskbarCreated = RegisterWindowMessage("TaskbarCreated");
-        var wc = new WindowClass { Size = (uint)Marshal.SizeOf<WindowClass>(), Proc = proc, Instance = GetModuleHandle(null), ClassName = "LexnipTray" };
+        var wc = new WindowClass { Size = (uint)Marshal.SizeOf<WindowClass>(), Proc = proc, Instance = GetModuleHandle(null), ClassName = AppProfile.TrayClass };
         Require(RegisterClassEx(ref wc) != 0, "tray class");
         Hwnd = CreateWindowEx(0, wc.ClassName!, "Lexnip tray", 0, 0, 0, 0, 0, 0, 0, wc.Instance, 0);
         Require(Hwnd != 0, "tray window");
         icon = LoadImage(0, Path.Combine(AppContext.BaseDirectory, "Assets", "Lexnip.ico"), 1, GetSystemMetrics(49), GetSystemMetrics(50), 0x10);
         Require(icon != 0, "tray icon asset");
-        data = new() { Size = (uint)Marshal.SizeOf<NotifyData>(), Hwnd = Hwnd, Id = 1, Flags = 7, CallbackMessage = Callback, Icon = icon, Tip = "Lexnip — Look up words on screen", Info = "", InfoTitle = "" };
+        data = new() { Size = (uint)Marshal.SizeOf<NotifyData>(), Hwnd = Hwnd, Id = 1, Flags = 7, CallbackMessage = Callback, Icon = icon, Tip = AppProfile.Name + " — Look up words on screen", Info = "", InfoTitle = "" };
         Added = ShellNotifyIcon(0, ref data);
         if (!Added) { DestroyIcon(icon); DestroyWindow(Hwnd); throw new InvalidOperationException("Could not add Lexnip to the system tray."); }
         try { menu = new(settings, quit, excludeFromCapture); }
@@ -34,6 +35,8 @@ internal sealed class TrayIcon : IDisposable
     }
     nint WndProc(nint hwnd, uint msg, nint wp, nint lp)
     {
+        if (msg == InstanceControl.ShowSettingsMessage) { settings(); return 0; }
+        if (msg == InstanceControl.QuitMessage) { quit(); return 0; }
         if (msg == taskbarCreated) { Added = ShellNotifyIcon(0, ref data); return 0; }
         if (msg == Callback)
         {

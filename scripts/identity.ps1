@@ -1,6 +1,6 @@
-param([string]$ExternalLocation, [switch]$TrustCertificate, [switch]$PrepareOnly)
+param([string]$ExternalLocation, [switch]$TrustCertificate, [switch]$PrepareOnly, [switch]$Development)
 $ErrorActionPreference = 'Stop'
-$identityDir = Join-Path $env:USERPROFILE '.lexnip/tooling/identity'
+$identityDir = Join-Path $env:USERPROFILE $(if ($Development) { '.lexnip-dev/tooling/identity' } else { '.lexnip/tooling/identity' })
 New-Item -ItemType Directory -Force -Path $identityDir | Out-Null
 # Migrate our own non-secret registration metadata out of inherited AppData
 # virtualization. Certificate keys remain in the Windows certificate store.
@@ -8,7 +8,7 @@ $legacyIdentityDir = Join-Path $env:LOCALAPPDATA 'Lexnip/tooling/identity'
 foreach ($metadata in @('external-location.txt', 'Lexnip-development.cer')) {
     $destination = Join-Path $identityDir $metadata
     $legacy = Join-Path $legacyIdentityDir $metadata
-    if (-not (Test-Path -LiteralPath $destination) -and (Test-Path -LiteralPath $legacy)) {
+    if (-not $Development -and -not (Test-Path -LiteralPath $destination) -and (Test-Path -LiteralPath $legacy)) {
         Copy-Item -LiteralPath $legacy -Destination $destination
     }
 }
@@ -21,14 +21,33 @@ if ($TrustCertificate) {
 }
 if (-not $ExternalLocation) { throw 'ExternalLocation is required for package registration.' }
 $ExternalLocation = (Resolve-Path -LiteralPath $ExternalLocation).Path
-$packageName = 'Lexnip.Prototype'
+$packageName = if ($Development) { 'Lexnip.Dev' } else { 'Lexnip.Prototype' }
+$exeName = if ($Development) { 'Lexnip.Dev.exe' } else { 'Lexnip.exe' }
 $existing = Get-AppxPackage -Name $packageName
-$registeredExecutable = if ($existing) { (Get-AppxPackageManifest -Package $existing.PackageFullName).Package.Applications.Application.Executable } else { $null }
-$registrationPath = Join-Path $identityDir 'external-location.txt'
-if (-not $PrepareOnly -and $existing -and $existing.Version -eq '0.2.0.0' -and $registeredExecutable -eq 'Lexnip.exe' -and (Test-Path -LiteralPath $registrationPath) -and (Get-Content -LiteralPath $registrationPath -Raw).Trim() -eq $ExternalLocation) { return }
+if (-not $PrepareOnly) { throw 'Use Run.ps1 for development or Install.ps1 for daily use.' }
+# Preserve the previously signed identity before generating a new one, for relocation rollback.
+$cached = Join-Path $identityDir 'registered.msix'
+$oldMsix = Join-Path $identityDir 'Lexnip.msix'
+if ($existing -and -not (Test-Path -LiteralPath $cached) -and (Test-Path -LiteralPath $oldMsix)) {
+    . (Join-Path $PSScriptRoot 'deployment.ps1')
+    $oldManifest = Read-LexnipMsixManifest $oldMsix
+    if ($oldManifest.Package.Identity.Name -eq $existing.Name -and $oldManifest.Package.Identity.Version -eq $existing.Version.ToString()) {
+        Copy-Item -LiteralPath $oldMsix -Destination $cached
+    }
+}
 $packageDir = Join-Path $identityDir 'package'
 New-Item -ItemType Directory -Force -Path (Join-Path $packageDir 'Assets') | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../src/Lexnip.App/Identity/AppxManifest.xml') -Destination $packageDir
+[xml]$manifest = Get-Content -LiteralPath (Join-Path $packageDir 'AppxManifest.xml')
+if ($Development) {
+    $manifest.Package.Identity.Name = $packageName
+    $manifest.Package.Properties.DisplayName = 'Lexnip Dev'
+    $manifest.Package.Applications.Application.Id = 'App'
+    $manifest.Package.Applications.Application.Executable = $exeName
+    $manifest.Package.Applications.Application.VisualElements.DisplayName = 'Lexnip Dev'
+    $null = $manifest.Package.Applications.Application.RemoveChild($manifest.Package.Applications.Application.Extensions)
+    $manifest.Save((Join-Path $packageDir 'AppxManifest.xml'))
+}
 # Package the same product icon used by the app and tray.
 Add-Type -AssemblyName System.Drawing
 $iconMaster = [System.Drawing.Image]::FromFile((Join-Path $ExternalLocation 'Assets/logo.png'))
@@ -55,20 +74,3 @@ if ($LASTEXITCODE -ne 0) { throw 'Identity package build failed.' }
 & (Join-Path $sdkTools 'signtool.exe') sign /fd SHA256 /sha1 $cert.Thumbprint /s My $msix
 if ($LASTEXITCODE -ne 0) { throw 'Identity package signing failed.' }
 if ($PrepareOnly) { Write-Host "Prepared signed identity: $msix"; return }
-if ($existing) {
-    # Windows refuses changing a sparse package's ExternalLocation in-place
-    # (0x80073D0B). Reinstall the same signed family/application identity. This
-    # changes registration only: build files and Lexnip's DPAPI store remain.
-    if (-not (Test-Path -LiteralPath $registrationPath)) { throw 'Cannot relocate existing identity without its recorded rollback location.' }
-    $previousLocation = (Get-Content -LiteralPath $registrationPath -Raw).Trim()
-    if (-not (Test-Path -LiteralPath $previousLocation)) { throw 'Previous identity location is unavailable; refusing relocation without rollback.' }
-    Remove-AppxPackage -Package $existing.PackageFullName
-    try { Add-AppxPackage -Path $msix -ExternalLocation $ExternalLocation }
-    catch {
-        $relocationFailure = $_
-        Add-AppxPackage -Path $msix -ExternalLocation $previousLocation
-        throw $relocationFailure
-    }
-} else { Add-AppxPackage -Path $msix -ExternalLocation $ExternalLocation }
-Set-Content -LiteralPath $registrationPath -Value $ExternalLocation
-Write-Host 'Registered the Lexnip identity for the current user.'

@@ -83,6 +83,7 @@ public sealed partial class LexnipApplication
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         actions.Children.Add(signIn); actions.Children.Add(signOut); accountPanel.Children.Add(actions);
         panel.Children.Add(SettingsDesign.Card(accountPanel));
+        InitializeStartup(panel);
         if (uiPreview)
         {
             var help = new StackPanel { Spacing = 8 };

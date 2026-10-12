@@ -1,0 +1,11 @@
+<Project>
+  <PropertyGroup>
+    <LexnipChannel Condition="'$(LexnipChannel)' == ''">Release</LexnipChannel>
+    <DefaultItemExcludes>$(DefaultItemExcludes);**/obj/**;**/bin/**</DefaultItemExcludes>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(LexnipChannel)' == 'Development'">
+    <BaseOutputPath>bin/Development/</BaseOutputPath>
+    <BaseIntermediateOutputPath>obj/Development/</BaseIntermediateOutputPath>
+    <DefineConstants>$(DefineConstants);LEXNIP_DEV</DefineConstants>
+  </PropertyGroup>
+</Project>
