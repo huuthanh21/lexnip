@@ -154,5 +154,6 @@ internal static partial class AgentChecks
             Check(overlay.Panel.Right == 1904 && overlay.Panel.Bottom == 984 && overlay.Panel.Top >= 16,
                 $"selecting another occurrence near the bottom right keeps the definition above its word and on screen at origin {origin.X},{origin.Y}");
         }
+        await RunSelectedWordVisualChecksAsync(overlay, controller, capture);
     }
 }

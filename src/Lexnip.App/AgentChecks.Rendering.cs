@@ -131,4 +131,72 @@ internal static partial class AgentChecks
             finally { SelectObject(dc, old); DeleteObject(bitmap); DeleteDC(dc); ReleaseDC(overlay.Hwnd, screen); }
         });
     }
+
+    static async Task RunSelectedWordVisualChecksAsync(DefinitionOverlay overlay, LookupController controller, MutableCapture capture)
+    {
+        var monitor = MonitorBounds(new(0, 0));
+        var image = Enumerable.Repeat((byte)255, checked(monitor.Width * monitor.Height * 4)).ToArray();
+        int glyph = (30 * monitor.Width + 170) * 4;
+        image[glyph] = image[glyph + 1] = image[glyph + 2] = 0;
+        capture.Snapshot = new OcrSnapshot([new([
+            new("word", new(monitor.Left + 40, monitor.Top + 20, monitor.Left + 100, monitor.Top + 50)),
+            new("word", new(monitor.Left + 160, monitor.Top + 20, monitor.Left + 220, monitor.Top + 50))])],
+            monitor.Width, monitor.Height, 0, 0, 0) { Desktop = new(image, monitor.Width, monitor.Height) };
+        void Move(int x, int y) => SendMessage(overlay.Hwnd, 0x0200, 0, (nint)((y << 16) | (x & 0xffff)));
+        void Paint() { InvalidateRect(overlay.Hwnd, 0, false); UpdateWindow(overlay.Hwnd); }
+        uint Pixel(int x, int y)
+        {
+            var dc = GetDC(overlay.Hwnd);
+            try { return GetPixel(dc, x, y); } finally { ReleaseDC(overlay.Hwnd, dc); }
+        }
+        SendMessage(overlay.Hwnd, DefinitionOverlay.ActivateMessage, monitor.Left + 180, monitor.Top + 30);
+        await WaitUntilAsync(() => controller.State.Definition is not null, TimeSpan.FromSeconds(5), "direct selected highlight");
+        overlay.InvokeOnThread(() =>
+        {
+            SendMessage(overlay.Hwnd, DefinitionOverlay.StateMessage, 0, 0);
+            Move(300, 300); Paint();
+            Check(Pixel(180, 30) == 0x00C0F2FC && Pixel(60, 30) != 0x00C0F2FC && Pixel(170, 30) == 0x00083A44,
+                "direct lookup persistently highlights only the chosen repeated word and preserves captured glyph pixels");
+            var completed = overlay.ViewState;
+            overlay.ViewState = completed with { IsLoading = true, Definition = null }; Paint();
+            Check(Pixel(180, 30) == 0x00C0F2FC, "direct selected highlight is visible while the definition loads");
+            overlay.ViewState = completed with { Definition = null, Error = "Retry" }; Paint();
+            Check(Pixel(180, 30) == 0x00C0F2FC, "direct selected highlight remains visible on definition failure");
+            overlay.ViewState = completed;
+        });
+        SendMessage(overlay.Hwnd, DefinitionOverlay.ActivateMessage, monitor.Left + 300, monitor.Top + 300);
+        await WaitUntilAsync(() => controller.State.Mode == LookupMode.Selection, TimeSpan.FromSeconds(5), "selection highlight refresh");
+        overlay.InvokeOnThread(() =>
+        {
+            SendMessage(overlay.Hwnd, DefinitionOverlay.StateMessage, 0, 0); Paint();
+            Check(Pixel(180, 30) == 0x00F9F9F9, "fresh selection activation clears the previous selected highlight");
+        });
+        SendMessage(overlay.Hwnd, DefinitionOverlay.ClickMessage, monitor.Left + 38, monitor.Top + 18);
+        await WaitUntilAsync(() => controller.State.Definition is not null, TimeSpan.FromSeconds(5), "selected highlight from word margin");
+        overlay.InvokeOnThread(() =>
+        {
+            SendMessage(overlay.Hwnd, DefinitionOverlay.StateMessage, 0, 0);
+            Move(300, 300); Paint();
+            uint selected = Pixel(60, 30);
+            Check(selected == 0x00BCEEF7 && Pixel(180, 30) == 0x00F9F9F9,
+                "selection retains the chosen word highlight after a margin click and moving away");
+            Move(60, 30); Paint();
+            Check(Pixel(60, 30) == selected, "hovering the selected word does not apply its tint twice");
+            Move(180, 30); Paint();
+            Check(Pixel(60, 30) == selected && Pixel(180, 30) == selected,
+                "hovering another word keeps the selected word highlighted alongside hover feedback");
+            Move(overlay.Panel.Left + 20, overlay.Panel.Top + 20); Paint();
+            Check(Pixel(60, 30) == selected && Pixel(180, 30) == 0x00F9F9F9,
+                "moving into the definition retains the selected highlight and clears the other word's hover");
+        });
+        SendMessage(overlay.Hwnd, DefinitionOverlay.ClickMessage, monitor.Left + 180, monitor.Top + 30);
+        await WaitUntilAsync(() => controller.State.Context?.TargetStart == 5, TimeSpan.FromSeconds(5), "replace repeated highlighted word");
+        overlay.InvokeOnThread(() =>
+        {
+            SendMessage(overlay.Hwnd, DefinitionOverlay.StateMessage, 0, 0);
+            Move(300, 300); Paint();
+            Check(Pixel(60, 30) == 0x00F9F9F9 && Pixel(180, 30) == 0x00BCEEF7,
+                "selecting another occurrence transfers the persistent highlight to its exact captured bounds");
+        });
+    }
 }

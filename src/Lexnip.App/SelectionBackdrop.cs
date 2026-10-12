@@ -4,7 +4,7 @@ using static Lexnip.App.Platform.Native;
 
 namespace Lexnip.App;
 
-// Compose the captured desktop once. Hover repaints only tint a small word patch,
+// Compose the captured desktop once. Word highlights only tint a small patch,
 // preserving original glyphs rather than replacing them with OCR text.
 internal sealed class SelectionBackdrop
 {
@@ -48,7 +48,10 @@ internal sealed class SelectionBackdrop
         return (x + .5 - cx) * (x + .5 - cx) + (y + .5 - cy) * (y + .5 - cy) <= radius * radius;
     }
     internal void Draw(nint dc) => DrawPixels(dc, pixels, new(0, 0, width, height));
-    internal void Highlight(nint dc, Rect word)
+    internal void Highlight(nint dc, Rect word) => Highlight(dc, pixels, width, height, word);
+    internal static void Highlight(nint dc, CapturedDesktop desktop, Rect word) =>
+        Highlight(dc, desktop.Pixels, desktop.Width, desktop.Height, word);
+    static void Highlight(nint dc, byte[] pixels, int width, int height, Rect word)
     {
         var box = new Rect(Math.Max(0, word.Left - 2), Math.Max(0, word.Top - 2), Math.Min(width, word.Right + 2), Math.Min(height, word.Bottom + 2));
         if (box.Width <= 0 || box.Height <= 0) return;

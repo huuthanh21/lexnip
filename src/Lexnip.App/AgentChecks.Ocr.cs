@@ -41,11 +41,13 @@ internal static partial class AgentChecks
         {
             await controller.SelectAsync(point);
             Check(controller.State.Context?.Word == word && controller.State.Context.Text == source &&
-                source.Substring(controller.State.Context.TargetStart, word.Length) == word && capture.Count == 1,
+                source.Substring(controller.State.Context.TargetStart, word.Length) == word && capture.Count == 1 &&
+                ReferenceEquals(controller.State.SelectedTarget, snapshot.SelectionTarget(point)),
                 $"compound OCR token exposes {word} at its on-screen position and retains its exact source context");
         }
         await controller.ActivateAsync(new(201, 556));
-        Check(controller.State.Mode == LookupMode.Direct && controller.State.Context?.Word == "Platform",
+        Check(controller.State.Mode == LookupMode.Direct && controller.State.Context?.Word == "Platform" &&
+            ReferenceEquals(controller.State.SelectedTarget, snapshot.SelectionTarget(new(201, 556))),
             "direct lookup selects a complete word inside an OCR path token");
         var backdrop = new SelectionBackdrop(snapshot, new(0, 0, 862, 672), 1);
         Check(backdrop.Containers.Length == 2, "compound-only OCR groups receive selection containers");

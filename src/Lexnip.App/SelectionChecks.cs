@@ -44,7 +44,8 @@ internal static partial class AgentChecks
         using var controller = new LookupController(capture, provider);
         await controller.ActivateAsync(new(800,500));
         await controller.SelectAsync(new(222,20));
-        Check(controller.State.Mode == LookupMode.Selection && controller.State.Context?.Word == "detective" && capture.Count == 1, "selection uses captured positions and context without recapture");
+        Check(controller.State.Mode == LookupMode.Selection && controller.State.Context?.Word == "detective" && capture.Count == 1 &&
+            ReferenceEquals(controller.State.SelectedTarget, snapshot.LookupTargets[1]), "selection retains the captured target, positions and context without recapture");
         await controller.SelectAsync(new(800,500)); await controller.SelectAsync(new(240,20));
         Check(controller.State.Context?.Word == "detective" && controller.State.Mode == LookupMode.Selection && provider.Samples.Count == 1, "blank and non-English target clicks retain selection and current definition");
         await controller.SelectAsync(new(65,20));
@@ -54,7 +55,8 @@ internal static partial class AgentChecks
         await replacement.ActivateAsync(new(800,500));
         var old = replacement.SelectAsync(new(150,20)); await first.Started.Task;
         var switched = replacement.SelectAsync(new(65,20));
-        Check(first.Cancellation.IsCancellationRequested && replacement.State.Context?.Word == "weary", "new selection cancels previous request and immediately replaces target");
+        Check(first.Cancellation.IsCancellationRequested && replacement.State.Context?.Word == "weary" &&
+            ReferenceEquals(replacement.State.SelectedTarget, snapshot.LookupTargets[0]), "new selection cancels previous request and immediately replaces the captured target");
         await switched; first.Finish("detective"); await old;
         Check(replacement.State.Definition?.Word == "weary" && replacement.State.Meaning != "Late result", "selection suppresses previous word late stream and completion");
         changing.Snapshot = new OcrSnapshot([new CapturedLine([new("harbor",new(400,10,500,35))])],1920,1080,0,0,0);
@@ -70,12 +72,14 @@ internal static partial class AgentChecks
         await failing.ActivateAsync(new(800,500)); await failing.SelectAsync(new(150,20));
         Check(failing.State.Mode == LookupMode.Selection && failing.State.Error is not null, "provider failure keeps selection available");
         await failing.RetryAsync();
-        Check(failing.State.Mode == LookupMode.Selection && failing.State.Definition is not null && failCapture.Count == 1, "selection Retry uses same captured context without OCR");
+        Check(failing.State.Mode == LookupMode.Selection && failing.State.Definition is not null && failCapture.Count == 1 &&
+            ReferenceEquals(failing.State.SelectedTarget, snapshot.LookupTargets[1]), "selection Retry retains the same captured target and context without OCR");
         var closeProvider = new DelayedProvider();
         using var closing = new LookupController(new TestCapture(snapshot), closeProvider);
         await closing.ActivateAsync(new(800,500)); var pending = closing.SelectAsync(new(150,20)); await closeProvider.Started.Task;
         closing.Dismiss(); closeProvider.Finish("detective"); await pending;
-        Check(closeProvider.Cancellation.IsCancellationRequested && !closing.State.IsOpen && closing.State.Snapshot is null && closing.State.Context is null, "Esc dismisses selection snapshot and definition and suppresses late completion");
+        Check(closeProvider.Cancellation.IsCancellationRequested && !closing.State.IsOpen && closing.State.Snapshot is null && closing.State.Context is null &&
+            closing.State.SelectedTarget is null, "Esc dismisses the selected target, snapshot and definition and suppresses late completion");
         var route = new AppInputRouter { Active = true, Bounds = new(0,0,1920,1080) };
         Check(route.Mouse(0x201,0,false,false,false,false,new(150,20)).Consume && route.Mouse(0x202,0,false,false,false,false,new(150,20)) is {Consume:true,Click:true}, "selection word click press and release are both intercepted");
         Check(route.Mouse(0x201,0,false,false,false,false,new(800,500)).Consume && route.Mouse(0x202,0,false,false,false,false,new(800,500)) is {Consume:true,Click:true}, "selection blank-space click press and release are both intercepted");

@@ -12,7 +12,8 @@ internal interface IDefinitionProvider
 internal enum LookupMode { Closed, Direct, Selection }
 internal sealed partial record LookupState(long Generation, LookupMode Mode, bool IsLoading = false,
     OcrSnapshot? Snapshot = null, LookupContext? Context = null, string Meaning = "",
-    WordDefinition? Definition = null, string? Error = null, double? FirstMeaningMs = null)
+    WordDefinition? Definition = null, string? Error = null, double? FirstMeaningMs = null,
+    CapturedWord? SelectedTarget = null)
 {
     internal bool IsOpen => Mode != LookupMode.Closed;
 }
@@ -53,7 +54,7 @@ internal sealed partial class LookupController(IMonitorCapture capture, IDefinit
             {
                 if (!Current(request)) return;
                 if (target is null) { Publish(state with { Mode = LookupMode.Selection, IsLoading = false, Snapshot = snapshot }); return; }
-                Publish(state with { Snapshot = snapshot, Context = snapshot.Context(target) });
+                Publish(state with { Snapshot = snapshot, Context = snapshot.Context(target), SelectedTarget = target });
             }
             await DefineAsync(request, ct);
         }

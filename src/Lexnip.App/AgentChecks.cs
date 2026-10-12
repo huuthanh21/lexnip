@@ -27,17 +27,20 @@ internal static partial class AgentChecks
         Check(controller.State.IsOpen && controller.State.IsLoading, "activation presents loading immediately");
         await activation;
         Check(capture.Count == 1, "one monitor capture/OCR per activation");
-        Check(controller.State.Mode == LookupMode.Direct && controller.State.Context?.Word == "detective", "cursor-over-word routes directly");
+        Check(controller.State.Mode == LookupMode.Direct && controller.State.Context?.Word == "detective" &&
+            ReferenceEquals(controller.State.SelectedTarget, snapshot.LookupTargets[2]), "cursor-over-word routes directly and retains the captured target");
         Check(provider.Samples.Single() == new LookupSample("detective", "A weary detective waited.", "A weary detective waited."), "request contains selected word and nearby block only");
         Check(controller.State.Definition?.PartOfSpeech == "noun" && controller.State.Context?.Text == "A weary detective waited.", "validated fields and captured context reach overlay");
         await controller.ActivateAsync(new(900, 500));
-        Check(controller.State.Mode == LookupMode.Selection && controller.State.Context is null && provider.Samples.Count == 1, "away-from-text activation retains snapshot without sending monitor text to provider");
+        Check(controller.State.Mode == LookupMode.Selection && controller.State.Context is null && controller.State.SelectedTarget is null && provider.Samples.Count == 1,
+            "away-from-text activation retains snapshot and clears the selected target without sending monitor text to provider");
         var delayed = new DelayedProvider();
         using var cancellable = new LookupController(new TestCapture(snapshot), delayed);
         var old = cancellable.ActivateAsync(new(150, 20));
         await delayed.Started.Task;
         delayed.Publish("{\"definition\":\"Provisional meaning\",\"word\":\"detective\",\"partOfSpeech\":\"noun\"");
-        Check(cancellable.State.Meaning == "Provisional meaning" && cancellable.State.Definition is null && cancellable.State.IsLoading, "meaning streams first and remaining fields wait for completed validation");
+        Check(cancellable.State.Meaning == "Provisional meaning" && cancellable.State.Definition is null && cancellable.State.IsLoading &&
+            ReferenceEquals(cancellable.State.SelectedTarget, snapshot.LookupTargets[2]), "meaning streams first while the captured target persists and remaining fields wait for validation");
         cancellable.Dismiss();
         Check(delayed.Cancellation.IsCancellationRequested, "dismiss cancels the provider request");
         delayed.Finish("detective"); await old;
@@ -55,7 +58,8 @@ internal static partial class AgentChecks
         await failing.ActivateAsync(new(150, 20));
         Check(failing.State.IsOpen && failing.State.Error == "Provider usage limit reached. Retry later." && !failing.State.IsLoading, "provider failure remains open with useful Retry guidance");
         await failing.RetryAsync();
-        Check(failing.State.Definition is not null && failing.State.Error is null && failureCapture.Count == 1, "Retry repeats same context request without recapturing or local quota");
+        Check(failing.State.Definition is not null && failing.State.Error is null && failureCapture.Count == 1 &&
+            ReferenceEquals(failing.State.SelectedTarget, snapshot.LookupTargets[2]), "Retry repeats the same context and captured target without recapturing or local quota");
         var route = new AppInputRouter { Bounds = new(0, 0, 1920, 1080) };
         var p = new Point(100, 100);
         Check(!route.Mouse(0x20B, 2, false, false, false, false, p).Consume && !route.Mouse(0x20C, 2, false, false, false, false, p).Consume, "ordinary Forward press/release pass through");

@@ -310,7 +310,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
     {
         if (!ViewState.IsOpen) return;
         SetBkMode(dc, 1);
-        PaintSelection(dc);
+        PaintLookupBackdrop(dc);
         if (Panel.Width <= 0) return;
         LayoutActions();
         Rounded(dc, Panel, palette.Surface, palette.Stroke, Px(8));
@@ -484,7 +484,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
     partial void InitializeTranslation();
     partial void SelectionClick(Point screen, ref bool handled);
     partial void TranslationClick(Point local, ref bool handled);
-    partial void PaintSelection(nint dc);
+    partial void PaintLookupBackdrop(nint dc);
     partial void PaintTranslation(nint dc);
     private partial int TranslationExtraHeight(int width);
     private partial int TranslationContentBottom(int fallback);
