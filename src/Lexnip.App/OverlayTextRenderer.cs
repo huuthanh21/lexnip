@@ -20,27 +20,61 @@ internal sealed class OverlayTextRenderer : IDisposable
             new Vortice.DCommon.PixelFormat(Vortice.DXGI.Format.B8G8R8A8_UNorm, Vortice.DCommon.AlphaMode.Ignore), 96, 96, RenderTargetUsage.None, FeatureLevel.Default));
         target.TextAntialiasMode = Vortice.Direct2D1.TextAntialiasMode.Cleartype;
     }
-    IDWriteTextFormat Format(float size, int weight, uint flags, bool symbol)
+    IDWriteTextFormat Format(float size, int weight, uint flags, bool symbol, bool italic = false)
     {
         var format = write.CreateTextFormat(symbol ? "Segoe Fluent Icons" : "Segoe UI", null, (FontWeight)weight,
-            FontStyle.Normal, FontStretch.Normal, size, "en-US");
+            italic ? FontStyle.Italic : FontStyle.Normal, FontStretch.Normal, size, "en-US");
         format.WordWrapping = (flags & 0x20) != 0 ? WordWrapping.NoWrap : WordWrapping.Wrap;
         format.TextAlignment = (flags & 0x1) != 0 ? TextAlignment.Center : TextAlignment.Leading;
         format.ParagraphAlignment = (flags & 0x4) != 0 ? ParagraphAlignment.Center : ParagraphAlignment.Near;
         return format;
     }
-    internal int Measure(string text, float size, int weight, int width)
+    internal int Measure(string text, float size, int weight, int width, bool italic = false)
     {
-        using var format = Format(size, weight, 0, false);
+        using var format = Format(size, weight, 0, false, italic);
         using var layout = write.CreateTextLayout(text, format, Math.Max(1, width), float.MaxValue);
         return (int)Math.Ceiling(layout.Metrics.Height);
     }
-    internal void Draw(nint dc, Rect area, string text, float size, int weight, uint color, uint flags, bool symbol = false,
-        int highlightStart = -1, string? highlightWord = null)
+    internal int Width(string text, float size, int weight)
+    {
+        using var format = Format(size, weight, 0x20, false);
+        using var layout = write.CreateTextLayout(text, format, float.MaxValue, float.MaxValue);
+        return (int)Math.Ceiling(layout.Metrics.WidthIncludingTrailingWhitespace);
+    }
+    internal void Rounded(nint dc, Rect area, uint fill, uint? stroke, float radius, uint? bodyFill = null, float bodyTop = 0)
     {
         if (area.Width <= 0 || area.Height <= 0) return;
-        using var format = Format(size, weight, flags, symbol);
+        target.BindDC(dc, new Vortice.RawRect(area.Left, area.Top, area.Right, area.Bottom));
+        target.AntialiasMode = AntialiasMode.PerPrimitive;
+        static Color4 Color(uint value) => new((value & 255) / 255f, ((value >> 8) & 255) / 255f, ((value >> 16) & 255) / 255f, 1);
+        using var brush = target.CreateSolidColorBrush(Color(fill));
+        float inset = stroke is null ? 0 : .5f;
+        var shape = new RoundedRectangle(new Vortice.RawRectF(inset, inset, area.Width - inset, area.Height - inset), radius, radius);
+        target.BeginDraw();
+        target.FillRoundedRectangle(shape, brush);
+        if (bodyFill is { } body && bodyTop < area.Height)
+        {
+            // Clip a second fill of the same geometry, preserving the bottom corners.
+            using var bodyBrush = target.CreateSolidColorBrush(Color(body));
+            target.PushAxisAlignedClip(new Vortice.RawRectF(0, Math.Max(0, bodyTop), area.Width, area.Height), AntialiasMode.Aliased);
+            target.FillRoundedRectangle(shape, bodyBrush);
+            target.PopAxisAlignedClip();
+        }
+        if (stroke is { } border)
+        {
+            using var pen = target.CreateSolidColorBrush(Color(border));
+            target.DrawRoundedRectangle(shape, pen, 1);
+        }
+        target.EndDraw().CheckError();
+    }
+    internal void Draw(nint dc, Rect area, string text, float size, int weight, uint color, uint flags, bool symbol = false,
+        int highlightStart = -1, string? highlightWord = null, bool italic = false, int italicStart = -1)
+    {
+        if (area.Width <= 0 || area.Height <= 0) return;
+        using var format = Format(size, weight, flags, symbol, italic);
         using var layout = write.CreateTextLayout(text, format, area.Width, area.Height);
+        if (italicStart >= 0 && italicStart < text.Length)
+            layout.SetFontStyle(FontStyle.Italic, new TextRange((uint)italicStart, (uint)(text.Length - italicStart)));
         target.BindDC(dc, new Vortice.RawRect(area.Left, area.Top, area.Right, area.Bottom));
         using var brush = target.CreateSolidColorBrush(new Color4((color & 255) / 255f, ((color >> 8) & 255) / 255f, ((color >> 16) & 255) / 255f, 1));
         target.BeginDraw();

@@ -23,6 +23,9 @@ internal sealed partial class DefinitionOverlay : IDisposable
     internal Rect CloseBounds;
     internal Rect ContextBounds;
     internal bool ContextExpanded;
+    double contextReveal = 1;
+    long contextAnimationStart;
+    const nuint ContextTimer = 41;
     // Native rendering checks sample the presented frame while its replacement is being drawn.
     internal Action<nint>? BackgroundPainted;
     OverlayPalette palette = null!;
@@ -160,7 +163,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
                     while (updates.TryDequeue(out var update)) { ViewState = update; changed = true; }
                     if (!changed) return 0;
                     if (ViewState.Mode != LookupMode.Selection) ResetSelectionBackdrop();
-                    if (scrollGeneration != ViewState.Generation) { ContentOffset = TranslationOffset = 0; ContextExpanded = false; scrollGeneration = ViewState.Generation; }
+                    if (scrollGeneration != ViewState.Generation) { ContentOffset = TranslationOffset = 0; ContextExpanded = false; contextReveal = 1; KillTimer(hwnd, ContextTimer); scrollGeneration = ViewState.Generation; }
                     if (ViewState.IsOpen) LayoutPanel();
                     router.Active = ViewState.IsOpen;
                     PresentState(hwnd); return 0;
@@ -172,6 +175,11 @@ internal sealed partial class DefinitionOverlay : IDisposable
                     return 0;
                 case 0x000F: Paint(hwnd); return 0;
                 case 0x001A: case 0x031A: palette = OverlayPalette.SystemTheme(); InvalidateRect(hwnd, 0, false); return 0;
+                case 0x0113 when (nuint)wp == ContextTimer:
+                    double progress = Math.Clamp((Environment.TickCount64 - contextAnimationStart) / 180.0, 0, 1);
+                    contextReveal = 1 - Math.Pow(1 - progress, 3);
+                    if (progress >= 1) KillTimer(hwnd, ContextTimer);
+                    LayoutPanel(); InvalidateRect(hwnd, 0, false); return 0;
                 case 0x0020: // WM_SETCURSOR, client area
                     if (((long)lp & 0xffff) == 1 && GetCursorPos(out var cursor))
                     {
@@ -236,7 +244,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
         if (TranslationOverflow > 0 && TranslationDownBounds.Contains(point)) return 9;
         return 0;
     }
-    void LayoutPanel()
+    internal void LayoutPanel()
     {
         if (ViewState.Context is null && ViewState.Error is null)
         {
@@ -245,9 +253,11 @@ internal sealed partial class DefinitionOverlay : IDisposable
             return;
         }
         int width = Math.Min(Px(520), Monitor.Width - 32);
-        int baseHeight = ViewState.Context is null ? 200 :
-            (ViewState.Definition is null ? 76 : 98) + 100 + Math.Min(260, MeasureDefinitionHeight(width));
-        if (!HasRetryFooter) baseHeight -= 56;
+        // Header measurement needs the final width, but not the panel's screen position.
+        Panel = new(0, 0, width, 0);
+        int baseHeight = ViewState.Context is null ? 144 :
+            (int)Math.Ceiling(DefinitionHeader() / Scale) + 40 + Math.Min(260, MeasureDefinitionHeight(width));
+        if (HasRetryFooter) baseHeight += 56;
         int height = Math.Min(Px(baseHeight + TranslationExtraHeight(width)), Monitor.Height - 32);
         int left = Math.Clamp(Cursor.X - Monitor.Left + 24, 16, Monitor.Width - width - 16);
         int top = Math.Clamp(Cursor.Y - Monitor.Top + 24, 16, Monitor.Height - height - 16);
@@ -272,6 +282,14 @@ internal sealed partial class DefinitionOverlay : IDisposable
         if (ContextBounds.Contains(local))
         {
             ContextExpanded = !ContextExpanded;
+            KillTimer(Hwnd, ContextTimer);
+            contextReveal = 1;
+            if (ContextExpanded && SystemParametersInfo(0x1042, 0, out bool animations, 0) && animations)
+            {
+                contextReveal = .08;
+                contextAnimationStart = Environment.TickCount64;
+                if (SetTimer(Hwnd, ContextTimer, 16, 0) == 0) contextReveal = 1;
+            }
             ContentOffset = 0; LayoutPanel(); InvalidateRect(Hwnd, 0, false); return;
         }
         if (ScrollClick(local)) return;
@@ -314,21 +332,12 @@ internal sealed partial class DefinitionOverlay : IDisposable
         if (Panel.Width <= 0) return;
         LayoutActions();
         Rounded(dc, Panel, palette.Surface, palette.Stroke, Px(8));
-        var title = new Rect(Panel.Left + Px(24), Panel.Top + Px(20), CloseBounds.Left - Px(8), Panel.Top + Px(60));
-        Text(dc, title, ViewState.Context?.Word ?? "Lexnip", 28, 600, palette.Text, 0x20 | 0x8000);
+        var title = new Rect(Panel.Left + Px(18), Panel.Top + Px(10), CloseBounds.Left - Px(8), Panel.Top + Px(42));
+        Text(dc, title, ViewState.Context?.Word ?? "Lexnip", 24, 600, palette.Text, 0x20 | 0x8000);
         ButtonBox(dc, CloseBounds, "\uE8BB", false, true);
-        int contentTop = Panel.Top + Px(76);
-        if (ViewState.Definition is { } definition)
-        {
-            var details = new List<string> { definition.PartOfSpeech };
-            if (definition.Ipa is not null) details.Add("/" + definition.Ipa.Trim('/') + "/");
-            if (definition.CefrLevel is not null) details.Add(definition.CefrLevel);
-            details.AddRange(definition.UsageLabels);
-            Text(dc, new(Panel.Left + Px(24), Panel.Top + Px(62), Panel.Right - Px(24), contentTop + Px(14)), string.Join(" · ", details), 14, 400, palette.Secondary, 0x20 | 0x8000);
-            contentTop += Px(22);
-        }
+        int contentTop = Panel.Top + DefinitionHeader(dc);
         int contentBottom = HasRetryFooter ? RetryBounds.Top - Px(12) : Panel.Bottom - Px(16);
-        var content = new Rect(Panel.Left + Px(12), contentTop, Panel.Right - Px(12), TranslationContentBottom(contentBottom));
+        var content = new Rect(Panel.Left + Px(6), contentTop, Panel.Right - Px(6), TranslationContentBottom(contentBottom));
         ScrollRuns(dc, content, DefinitionRuns(), false);
         if (HasRetryFooter)
         {
@@ -361,7 +370,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
             textRenderer.Draw(dc, area, label, (float)(12 * Scale), 400, palette.Text, 0x1 | 0x4 | 0x20, symbol: true);
         else Text(dc, area, label, 14, 400, accent ? palette.OnAccent : palette.Text, 0x1 | 0x4 | 0x20);
     }
-    sealed record TextRun(string Value, double Size, int Weight, uint Color, double Gap = 12, bool Expander = false, bool ContextText = false);
+    sealed record TextRun(string Value, double Size, int Weight, uint Color, double Gap = 10, bool Expander = false, bool ContextText = false, int ItalicStart = -1);
     List<TextRun> DefinitionRuns()
     {
         var runs = new List<TextRun>();
@@ -371,10 +380,10 @@ internal sealed partial class DefinitionOverlay : IDisposable
         {
             runs.Add(new(ViewState.Definition?.Definition ?? (ViewState.Meaning.Length > 0 ? ViewState.Meaning : "Finding contextual meaning…"), 16, 400, palette.Text));
             if (ViewState.Definition?.Synonyms is { Length: > 0 } synonyms)
-                runs.Add(new("Synonyms: " + string.Join(", ", synonyms), 14, 400, palette.Secondary));
+                runs.Add(new("Synonyms: " + string.Join(", ", synonyms), 14, 400, palette.Secondary, ItalicStart: 10));
             if (ViewState.IsLoading) runs.Add(new("Loading definition…", 12, 400, palette.Secondary));
-            runs.Add(new("Context", 14, 600, palette.Text, ContextExpanded ? 12 : 0, Expander: true));
-            if (ContextExpanded) runs.Add(new(ViewState.Context.Text, 14, 400, palette.Text, 0, ContextText: true));
+            runs.Add(new("Context", 13, 600, palette.Secondary, 0, Expander: true));
+            if (ContextExpanded) runs.Add(new(ViewState.Context.Text, 14, 400, palette.Secondary, 0, ContextText: true));
         }
         if (ViewState.Error is not null) runs.Add(new(ViewState.Error, 14, 400, palette.Error));
         return runs;
@@ -386,7 +395,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
         try
         {
             var runs = DefinitionRuns();
-            return (int)Math.Ceiling((MeasureRuns(dc, runs, Math.Max(1, width - Px(88))).Sum() + runs.Take(runs.Count - 1).Sum(r => r.Gap * Scale)) / Scale);
+            return (int)Math.Ceiling((MeasureRuns(dc, runs, Math.Max(1, width - Px(76))).Sum() + runs.Take(runs.Count - 1).Sum(r => r.Gap * Scale)) / Scale);
         }
         finally { ReleaseDC(Hwnd, dc); }
     }
@@ -395,7 +404,9 @@ internal sealed partial class DefinitionOverlay : IDisposable
         var heights = new List<int>();
         foreach (var run in runs)
         {
-            heights.Add(run.Expander ? Px(40) : textRenderer.Measure(run.Value, (float)(run.Size * Scale), run.Weight, width));
+            int height = run.Expander ? Px(44) : textRenderer.Measure(run.Value, (float)(run.Size * Scale), run.Weight,
+                Math.Max(1, width - (run.ContextText ? Px(32) : 0)), run.ContextText) + (run.ContextText ? Px(32) : 0);
+            heights.Add(run.ContextText ? (int)Math.Ceiling(height * contextReveal) : height);
         }
         return heights;
     }
@@ -426,18 +437,23 @@ internal sealed partial class DefinitionOverlay : IDisposable
                     // The header spans the row; scroll buttons stay outside the text viewport.
                     RestoreDC(dc, saved); saved = SaveDC(dc);
                     IntersectClipRect(dc, bounds.Left, viewport.Top, bounds.Right, viewport.Bottom);
-                    Rounded(dc, bounds, bounds.Contains(hover) ? palette.Surface : palette.Card, palette.Stroke, Px(4));
-                    Text(dc, new(bounds.Left + Px(16), bounds.Top, bounds.Right - Px(40), bounds.Bottom), "Context", 14, 600, palette.Text, 0x20 | 0x4);
+                    var card = new Rect(bounds.Left, bounds.Top, bounds.Right,
+                        bounds.Bottom + (ContextExpanded && i + 1 < heights.Count ? heights[i + 1] : 0));
+                    // Both tones share the rounded geometry; only the header reacts to hover.
+                    textRenderer.Rounded(dc, card, bounds.Contains(hover) ? palette.ContextHover : palette.Card,
+                        palette.Stroke, (float)(4 * Scale), ContextExpanded ? palette.ContextBody : null, bounds.Height);
+                    Text(dc, new(bounds.Left + Px(16), bounds.Top, bounds.Right - Px(40), bounds.Bottom), "Context", 13, 600, palette.Secondary, 0x20 | 0x4);
                     textRenderer.Draw(dc, new(bounds.Right - Px(36), bounds.Top, bounds.Right - Px(12), bounds.Bottom), ContextExpanded ? "\uE70E" : "\uE70D", (float)(10 * Scale), 400, palette.Text, 0x1 | 0x4 | 0x20, symbol: true);
                     ContextBounds = new(bounds.Left, Math.Max(bounds.Top, viewport.Top), bounds.Right, Math.Min(bounds.Bottom, viewport.Bottom));
                     RestoreDC(dc, saved); saved = SaveDC(dc);
                     IntersectClipRect(dc, viewport.Left, viewport.Top, viewport.Right, viewport.Bottom);
                 }
                 else if (run.ContextText && ViewState.Context is { } context)
-                    textRenderer.Draw(dc, new(viewport.Left, y, viewport.Right, y + heights[i]), run.Value,
+                    textRenderer.Draw(dc, new(viewport.Left + Px(16), y + Px(16), viewport.Right - Px(16), y + heights[i] - Px(16)), run.Value,
                         (float)(run.Size * Scale), run.Weight, run.Color, 0x10, highlightStart: context.TargetStart,
-                        highlightWord: context.Word);
-                else Text(dc, new(viewport.Left, y, viewport.Right, y + heights[i]), run.Value, run.Size, run.Weight, run.Color);
+                        highlightWord: context.Word, italic: true);
+                else textRenderer.Draw(dc, new(viewport.Left, y, viewport.Right, y + heights[i]), run.Value,
+                    (float)(run.Size * Scale), run.Weight, run.Color, 0x10, italicStart: run.ItalicStart);
                 y += heights[i] + (int)(run.Gap * Scale);
             }
         }
@@ -467,6 +483,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
         InvalidateRect(Hwnd, 0, false);
     }
     [DllImport("gdi32.dll")] static extern int SaveDC(nint dc);
+    [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint action, uint param, [MarshalAs(UnmanagedType.Bool)] out bool value, uint flags);
     [DllImport("gdi32.dll")] static extern bool RoundRect(nint dc, int left, int top, int right, int bottom, int ellipseWidth, int ellipseHeight);
     [DllImport("gdi32.dll")] static extern bool RestoreDC(nint dc, int saved);
     [DllImport("gdi32.dll")] static extern int IntersectClipRect(nint dc, int left, int top, int right, int bottom);

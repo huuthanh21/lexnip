@@ -38,12 +38,15 @@ internal static partial class AgentChecks
         overlay.InvokeOnThread(() =>
         {
             SendMessage(overlay.Hwnd, DefinitionOverlay.StateMessage, 0, 0);
+            // Retire the oversized rendering fixture before comparing real popper heights.
+            overlay.LayoutPanel();
             InvalidateRect(overlay.Hwnd, 0, false); UpdateWindow(overlay.Hwnd);
         });
         Check(!overlay.ContextExpanded && overlay.ContextBounds.Height > 0, "source context starts hidden behind the Context expander");
         int collapsedHeight = overlay.Panel.Height;
         var context = overlay.ContextBounds;
         SendMessage(overlay.Hwnd, DefinitionOverlay.ClickMessage, overlay.Monitor.Left + context.Left + 20, overlay.Monitor.Top + context.Top + 12);
+        await Task.Delay(220); // Allow the user-triggered Context reveal to finish.
         overlay.InvokeOnThread(() => { InvalidateRect(overlay.Hwnd, 0, false); UpdateWindow(overlay.Hwnd); });
         Check(overlay.ContextExpanded && overlay.Panel.Height > collapsedHeight && controller.State.Translation is not null,
             "Context expands the source context without changing the definition or translation");
