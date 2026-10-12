@@ -333,7 +333,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
         LayoutActions();
         Rounded(dc, Panel, palette.Surface, palette.Stroke, Px(8));
         var title = new Rect(Panel.Left + Px(18), Panel.Top + Px(10), CloseBounds.Left - Px(8), Panel.Top + Px(42));
-        Text(dc, title, ViewState.Context?.Word ?? "Lexnip", 24, 600, palette.Text, 0x20 | 0x8000);
+        Text(dc, title, DefinitionTitle(ViewState), 24, 600, palette.Text, 0x20 | 0x8000);
         ButtonBox(dc, CloseBounds, "\uE8BB", false, true);
         int contentTop = Panel.Top + DefinitionHeader(dc);
         int contentBottom = HasRetryFooter ? RetryBounds.Top - Px(12) : Panel.Bottom - Px(16);
@@ -487,13 +487,15 @@ internal sealed partial class DefinitionOverlay : IDisposable
     [DllImport("gdi32.dll")] static extern bool RoundRect(nint dc, int left, int top, int right, int bottom, int ellipseWidth, int ellipseHeight);
     [DllImport("gdi32.dll")] static extern bool RestoreDC(nint dc, int saved);
     [DllImport("gdi32.dll")] static extern int IntersectClipRect(nint dc, int left, int top, int right, int bottom);
+    internal static string DefinitionTitle(LookupState state) => state.Definition?.Headword ?? state.Context?.Word ?? "Lexnip";
+
     internal static string DefinitionText(Lexnip.Connection.WordDefinition definition)
     {
         var details = new List<string> { definition.PartOfSpeech };
         if (definition.Ipa is not null) details.Add("/" + definition.Ipa.Trim('/') + "/");
         if (definition.CefrLevel is not null) details.Add(definition.CefrLevel);
         details.AddRange(definition.UsageLabels);
-        return definition.Word + "\n" + string.Join(" · ", details) + "\n\n" + definition.Definition +
+        return definition.Headword + "\n" + string.Join(" · ", details) + "\n\n" + definition.Definition +
             (definition.Synonyms.Length > 0 ? "\n\nSynonyms: " + string.Join(", ", definition.Synonyms) : "");
     }
     // Separate adapters handle selection and translation interactions.

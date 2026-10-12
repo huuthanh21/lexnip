@@ -88,8 +88,8 @@ internal static partial class AgentChecks
         }
         Check(overlay.ContentOffset == overlay.ContentOverflow && overlay.TranslationOffset == overlay.TranslationOverflow,
             "native scrolling reaches the final lines of long source and Vietnamese text");
-        Check(DefinitionOverlay.DefinitionText(new WordDefinition("detective", "noun", "A person investigating crimes.", [], [], null, "B2")).Contains("B2") &&
-            !DefinitionOverlay.DefinitionText(new WordDefinition("detective", "noun", "A person investigating crimes.", [], [], null, "B2")).Contains("Estimated", StringComparison.OrdinalIgnoreCase),
+        Check(DefinitionOverlay.DefinitionText(new WordDefinition("detective", "detective", "noun", "A person investigating crimes.", [], [], null, "B2")).Contains("B2") &&
+            !DefinitionOverlay.DefinitionText(new WordDefinition("detective", "detective", "noun", "A person investigating crimes.", [], [], null, "B2")).Contains("Estimated", StringComparison.OrdinalIgnoreCase),
             "definition overlay shows CEFR level alone without an Estimated label");
         SendMessage(overlay.Hwnd, DefinitionOverlay.ClickMessage, 1, 1);
         Check(!controller.State.IsOpen, "native outside click dismisses a direct definition and its translation");

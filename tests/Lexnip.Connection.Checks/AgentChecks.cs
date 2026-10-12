@@ -125,6 +125,22 @@ internal static class AgentChecks
             var result = await connection.DefineAsync(sample);
             Check(result.Definition is not null && result.CompletedMs >= result.FirstTextMs, "stream through completed structured definition with missing MIME header");
             Check(DefinitionFormat.Parse(result.Text, "volition").PartOfSpeech == "noun", "validate definition fields and target");
+            foreach (var (word, headword) in new[] { ("running", "run"), ("children", "child"), ("went", "go"),
+                ("news", "news"), ("interesting", "interesting") })
+            {
+                var json = DefinitionJson.Replace("\"word\":\"volition\"", $"\"word\":\"{word}\"")
+                    .Replace("\"headword\":\"volition\"", $"\"headword\":\"{headword}\"");
+                var definition = DefinitionFormat.Parse(json, word);
+                Check(definition.Word == word && definition.Headword == headword &&
+                    definition.DisplayText().StartsWith(headword + "\n"),
+                    $"definition accepts headword {headword} while preserving lookup target {word}");
+            }
+            Reject(() => DefinitionFormat.Parse(DefinitionJson.Replace("\"headword\":\"volition\",", ""), "volition"),
+                "reject missing headword rather than silently presenting the source form");
+            Reject(() => DefinitionFormat.Parse(DefinitionJson.Replace("\"headword\":\"volition\"", "\"headword\":\" \""), "volition"),
+                "reject empty headword");
+            Reject(() => DefinitionFormat.Parse(DefinitionJson.Replace("\"headword\":\"volition\"", "\"headword\":null"), "volition"),
+                "reject null headword");
             Check(handler.Inferences == 1, "definition never triggers translation");
             var translated = await connection.TranslateAsync(sample);
             Check(translated.Text.Contains("ý chí") && handler.Inferences == 2, "separate clicked translation and UTF-8 output");
@@ -202,7 +218,7 @@ internal static class AgentChecks
     };
     private static string Event(string type, string fields = "") => "data: {\"type\":\"" + type + "\"" + fields + "}\n\n";
     private static string Delta(string text) => Event("response.output_text.delta", ",\"delta\":" + JsonSerializer.Serialize(text));
-    private const string DefinitionJson = """{"definition":"The ability to choose and act by your own will, rather than being forced. Here it refers to the detective deliberately controlling his urge to confess.","word":"volition","partOfSpeech":"noun","usageLabels":["formal"],"synonyms":["will","choice"],"ipa":"vəˈlɪʃən","cefrLevel":"C1"}""";
+    private const string DefinitionJson = """{"definition":"The ability to choose and act by your own will, rather than being forced. Here it refers to the detective deliberately controlling his urge to confess.","word":"volition","headword":"volition","partOfSpeech":"noun","usageLabels":["formal"],"synonyms":["will","choice"],"ipa":"vəˈlɪʃən","cefrLevel":"C1"}""";
 
     private sealed class FixtureHandler : HttpMessageHandler
     {
@@ -245,7 +261,9 @@ internal static class AgentChecks
                 var schema = format.GetProperty("schema");
                 SafeDefinitionSchema &= format.GetProperty("type").GetString() == "json_schema" &&
                     format.GetProperty("strict").GetBoolean() && !schema.GetProperty("additionalProperties").GetBoolean() &&
-                    schema.GetProperty("required").GetArrayLength() == 7 &&
+                    schema.GetProperty("required").GetArrayLength() == 8 &&
+                    schema.GetProperty("required").EnumerateArray().Any(field => field.GetString() == "headword") &&
+                    schema.GetProperty("properties").GetProperty("headword").GetProperty("type").GetString() == "string" &&
                     schema.GetProperty("properties").EnumerateObject().First().Name == "definition";
             }
             var text = translating ? "Bằng ý chí của mình, người thám tử cưỡng lại thôi thúc thú nhận." : DefinitionJson;

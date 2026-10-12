@@ -31,6 +31,25 @@ internal static partial class AgentChecks
             ReferenceEquals(controller.State.SelectedTarget, snapshot.LookupTargets[2]), "cursor-over-word routes directly and retains the captured target");
         Check(provider.Samples.Single() == new LookupSample("detective", "A weary detective waited.", "A weary detective waited."), "request contains selected word and nearby block only");
         Check(controller.State.Definition?.PartOfSpeech == "noun" && controller.State.Context?.Text == "A weary detective waited.", "validated fields and captured context reach overlay");
+        var inflectedProvider = new TestProvider("wait");
+        using (var inflected = new LookupController(new TestCapture(snapshot), inflectedProvider))
+        {
+            await inflected.ActivateAsync(new(260, 20));
+            var target = inflected.State.SelectedTarget;
+            Check(inflected.State.Context?.Word == "waited" && inflected.State.Definition?.Word == "waited" &&
+                DefinitionOverlay.DefinitionTitle(inflected.State) == "wait" &&
+                DefinitionOverlay.DefinitionText(inflected.State.Definition!).StartsWith("wait\n") &&
+                ReferenceEquals(target, snapshot.LookupTargets[3]) && inflectedProvider.Samples.Single().Word == "waited",
+                "direct definition displays the headword while request, context and source highlight retain the inflected target");
+            Check(DefinitionOverlay.DefinitionTitle(inflected.State with { Definition = null }) == "waited",
+                "provisional definition title retains the selected word until the headword is validated");
+            await inflected.ActivateAsync(new(900, 500));
+            await inflected.SelectAsync(new(260, 20));
+            Check(DefinitionOverlay.DefinitionTitle(inflected.State) == "wait" &&
+                inflected.State.Context?.Text == "A weary detective waited." &&
+                ReferenceEquals(inflected.State.SelectedTarget, target),
+                "selection definition uses the headword without changing captured text or the selected occurrence");
+        }
         await controller.ActivateAsync(new(900, 500));
         Check(controller.State.Mode == LookupMode.Selection && controller.State.Context is null && controller.State.SelectedTarget is null && provider.Samples.Count == 1,
             "away-from-text activation retains snapshot and clears the selected target without sending monitor text to provider");
@@ -118,7 +137,7 @@ internal static partial class AgentChecks
         { delta = callback; Cancellation = ct; Started.TrySetResult(); return result.Task; }
         internal void Publish(string chunk) => delta!(chunk);
         internal void Finish(string word)
-        { delta!("{\"definition\":\"Late result\""); result.SetResult(new("", 20, 30, null, Definition: new(word, "noun", "Late result", [], [], null, null))); }
+        { delta!("{\"definition\":\"Late result\""); result.SetResult(new("", 20, 30, null, Definition: new(word, word, "noun", "Late result", [], [], null, null))); }
     }
     sealed class TestCapture(OcrSnapshot snapshot) : IMonitorCapture
     {
@@ -126,13 +145,13 @@ internal static partial class AgentChecks
         public async Task<OcrSnapshot> CaptureAsync(Point point, CancellationToken ct)
         { Count++; await Task.Yield(); return snapshot; }
     }
-    sealed class TestProvider : IDefinitionProvider
+    sealed class TestProvider(string? headword = null) : IDefinitionProvider
     {
         internal List<LookupSample> Samples = [];
         public Task<InferenceResult> DefineAsync(LookupSample sample, Action<string> delta, CancellationToken ct)
         {
             Samples.Add(sample); delta("{\"definition\":\"A person who investigates crimes.\"");
-            return Task.FromResult(new InferenceResult("", 10, 15, null, Definition: new WordDefinition(sample.Word, "noun", "A person who investigates crimes.", [], ["investigator"], null, "B2")));
+            return Task.FromResult(new InferenceResult("", 10, 15, null, Definition: new WordDefinition(sample.Word, headword ?? sample.Word, "noun", "A person who investigates crimes.", [], ["investigator"], null, "B2")));
         }
     }
 }

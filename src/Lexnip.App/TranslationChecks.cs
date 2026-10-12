@@ -255,7 +255,7 @@ internal static partial class AgentChecks
             string definition = sample.Word == "lantern" ? "A portable light with a protective frame." : "A person who investigates crimes.";
             delta("{\"definition\":\"" + definition + "\"");
             return Task.FromResult(new InferenceResult("", 10, 15, null,
-                Definition: new WordDefinition(sample.Word, "noun", definition, [], [], null, null)));
+                Definition: new WordDefinition(sample.Word, sample.Word, "noun", definition, [], [], null, null)));
         }
     }
 }
