@@ -17,7 +17,7 @@ internal sealed class TrayIcon : IDisposable
     internal bool IsMenuOpen => menu.IsOpen;
     internal void HideMenu() => menu.Hide();
     internal void ShowMenu() { GetCursorPos(out var point); menu.Show(point); }
-    internal TrayIcon(Action settings, Action quit, bool excludeFromCapture = true)
+    internal TrayIcon(Action settings, Action quit)
     {
         this.settings = settings; this.quit = quit; proc = WndProc;
         taskbarCreated = RegisterWindowMessage("TaskbarCreated");
@@ -30,7 +30,7 @@ internal sealed class TrayIcon : IDisposable
         data = new() { Size = (uint)Marshal.SizeOf<NotifyData>(), Hwnd = Hwnd, Id = 1, Flags = 7, CallbackMessage = Callback, Icon = icon, Tip = AppProfile.Name + " — Look up words on screen", Info = "", InfoTitle = "" };
         Added = ShellNotifyIcon(0, ref data);
         if (!Added) { DestroyIcon(icon); DestroyWindow(Hwnd); throw new InvalidOperationException("Could not add Lexnip to the system tray."); }
-        try { menu = new(settings, quit, excludeFromCapture); }
+        try { menu = new(settings, quit); }
         catch { ShellNotifyIcon(2, ref data); Added = false; DestroyIcon(icon); DestroyWindow(Hwnd); throw; }
     }
     nint WndProc(nint hwnd, uint msg, nint wp, nint lp)

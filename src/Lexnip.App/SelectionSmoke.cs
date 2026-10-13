@@ -17,8 +17,7 @@ internal static partial class AgentChecks
             var capture = new DesktopCapture(new MonitorOcr());
             using var controller = new LookupController(capture,new TestProvider());
             using var overlay = new DefinitionOverlay(controller); capture.Overlay = overlay;
-            // Only this owned fixture preview permits photographing the overlay.
-            overlay.Start(excludeFromCapture: false);
+            overlay.Start();
             var blank = new Point(monitor.Left+10,monitor.Top+10);
             SendMessage(overlay.Hwnd,DefinitionOverlay.ActivateMessage,blank.X,blank.Y);
             await WaitFor(() => !controller.State.IsLoading);

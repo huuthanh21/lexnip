@@ -8,6 +8,11 @@ public sealed partial class LexnipApplication
         try
         {
             await Task.Delay(500);
+            if (Capture is null || !GetWindowDisplayAffinity(Capture.ShellHwnd, out var affinity) || affinity != 0)
+                throw new InvalidOperationException("Settings is excluded from Windows screenshots.");
+            report += "PASS Settings allows Windows screenshots.\n";
+            CheckScreenshotAvailability();
+            report += "PASS all Lexnip windows allow Windows screenshots by default.\n";
             if (shortcutButton.SelectedIndex != settings.Load().Button - 1 || shortcutButton.SelectedItem is null)
                 throw new InvalidOperationException("Saved shortcut button is not selected in Settings.");
             report += "PASS Settings selects the saved mouse button after populating its options.\n";
@@ -50,6 +55,8 @@ public sealed partial class LexnipApplication
             SendMessage(Tray.Hwnd, TrayIcon.Callback, 1, 0x205);
             await Task.Delay(250);
             if (!Tray.IsMenuOpen) throw new InvalidOperationException("Tray right-click did not open the WinUI menu.");
+            CheckScreenshotAvailability();
+            report += "PASS the open tray menu allows Windows screenshots.\n";
             Tray.HideMenu(); await Task.Delay(100);
             if (Tray.IsMenuOpen || IsWindowVisible(Capture.ShellHwnd)) throw new InvalidOperationException("Closing the tray menu unexpectedly opened Settings.");
             report += "PASS tray right-click opens a WinUI MenuFlyout and dismisses independently of Settings.\n";
@@ -75,6 +82,27 @@ public sealed partial class LexnipApplication
             Quit();
         }
     }
+
+    static void CheckScreenshotAvailability()
+    {
+        var failures = new List<nint>();
+        var windows = 0;
+        bool enumerated = EnumWindows((hwnd, _) =>
+        {
+            GetWindowThreadProcessId(hwnd, out var processId);
+            if (processId != (uint)Environment.ProcessId) return true;
+            windows++;
+            if (!GetWindowDisplayAffinity(hwnd, out var affinity) || affinity != 0) failures.Add(hwnd);
+            return true;
+        }, 0);
+        if (!enumerated || windows == 0 || failures.Count != 0)
+            throw new InvalidOperationException("Lexnip windows are excluded from Windows screenshots or their capture policy could not be checked.");
+    }
+    delegate bool EnumerateWindow(nint hwnd, nint parameter);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool EnumWindows(EnumerateWindow callback, nint parameter);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern uint GetWindowThreadProcessId(nint hwnd, out uint processId);
 
     async Task CaptureAccountLayoutAsync()
     {

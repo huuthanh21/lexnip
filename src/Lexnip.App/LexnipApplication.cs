@@ -73,8 +73,7 @@ public sealed partial class LexnipApplication : Application
             IDefinitionProvider definitions = languageProvider;
             Controller = uiPreview ? new(new PreviewCapture(), new PreviewDefinition()) : new(Capture, smoke ? smokeDefinitions = new(definitions) : definitions); Overlay = new(Controller);
             Capture.Overlay = Overlay; Capture.ShellHwnd = WinRT.Interop.WindowNative.GetWindowHandle(Shell);
-            if (!uiPreview) SetWindowDisplayAffinity(Capture.ShellHwnd, 0x11);
-            Overlay.Start(excludeFromCapture: !uiPreview);
+            Overlay.Start();
             startupStage = "settings controls";
             InitializeTranslation(); InitializeSettings(panel);
             if (uiPreview) Controller.TranslationProvider = new PreviewTranslation();
@@ -82,7 +81,7 @@ public sealed partial class LexnipApplication : Application
             var quit = new Button { Content = "Quit " + AppProfile.Name, VerticalAlignment = VerticalAlignment.Center }; quit.Click += (_, _) => Quit();
             quit.HorizontalAlignment = HorizontalAlignment.Right;
             panel.Children.Add(quit);
-            startupStage = "tray"; Tray = new(ShowSettings, Quit, excludeFromCapture: !uiPreview); startupStage = "ready";
+            startupStage = "tray"; Tray = new(ShowSettings, Quit); startupStage = "ready";
         }
         catch (Exception error)
         { status.Text = error.Message; status.Visibility = Visibility.Visible; AppEvidence.Write("startup-prerequisite-failure", error.GetType().Name); Environment.ExitCode = 1; }

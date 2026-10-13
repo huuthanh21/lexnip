@@ -16,6 +16,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
     readonly System.Collections.Concurrent.ConcurrentQueue<LookupState> updates = new();
     readonly System.Collections.Concurrent.ConcurrentQueue<Action> commands = new();
     nint mouseHook, keyHook;
+    nint sourceWindow;
     internal nint Hwnd { get; private set; }
     internal bool HooksRemoved { get; private set; }
     internal LookupState ViewState = new(0, LookupMode.Closed);
@@ -40,7 +41,6 @@ internal sealed partial class DefinitionOverlay : IDisposable
     long scrollGeneration;
     bool captureHidden;
     bool installInputHooks = true;
-    bool excludeFromCapture = true;
     Exception? startupFailure;
     internal DefinitionOverlay(LookupController controller)
     {
@@ -50,10 +50,9 @@ internal sealed partial class DefinitionOverlay : IDisposable
         controller.Changed += StateChanged;
         InitializeSelection(); InitializeTranslation();
     }
-    internal void Start(bool installHooks = true, bool excludeFromCapture = true)
+    internal void Start(bool installHooks = true)
     {
         installInputHooks = installHooks;
-        this.excludeFromCapture = excludeFromCapture;
         thread.Start();
         if (!ready.Wait(TimeSpan.FromSeconds(15))) throw new TimeoutException("Overlay startup timed out.");
         if (startupFailure is not null) throw new InvalidOperationException("Overlay startup failed.", startupFailure);
@@ -83,7 +82,6 @@ internal sealed partial class DefinitionOverlay : IDisposable
             Hwnd = CreateWindowEx(0x08080088, wc.ClassName!, "Lexnip", 0x80000000, 0, 0, 1, 1, 0, 0, instance, 0);
             Require(Hwnd != 0, "overlay window");
             Require(SetLayeredWindowAttributes(Hwnd, 0x00FF00FF, 255, 1), "layered transparency");
-            if (excludeFromCapture) SetWindowDisplayAffinity(Hwnd, 0x11);
             if (installInputHooks)
             {
                 mouseHook = SetWindowsHookEx(14, mouse, instance, 0); Require(mouseHook != 0, "mouse hook");
@@ -106,19 +104,20 @@ internal sealed partial class DefinitionOverlay : IDisposable
             AppEvidence.Write("overlay-cleanup", $"hooksRemoved={HooksRemoved}; windowExists={IsWindow(Hwnd)}");
         }
     }
-    nint MouseHook(int code, nint wp, nint lp)
+    internal nint MouseHook(int code, nint wp, nint lp)
     {
         if (code < 0) return CallNextHookEx(mouseHook, code, wp, lp);
         var data = Marshal.PtrToStructure<MouseData>(lp);
-        if ((uint)wp == 0x0200 && router.Active)
+        bool inputAvailable = OwnsInput(data.Point);
+        if ((uint)wp == 0x0200 && router.Active && inputAvailable)
             PostMessage(Hwnd, 0x0200, 0, (nint)(((data.Point.Y - Monitor.Top) << 16) | ((data.Point.X - Monitor.Left) & 0xffff)));
-        if ((uint)wp == 0x020A && router.Active && Panel.Contains(new(data.Point.X - Monitor.Left, data.Point.Y - Monitor.Top)))
+        if ((uint)wp == 0x020A && router.Active && inputAvailable && Panel.Contains(new(data.Point.X - Monitor.Left, data.Point.Y - Monitor.Top)))
         {
             PostMessage(Hwnd, 0x020A, (nint)data.Data, (nint)((data.Point.Y << 16) | (data.Point.X & 0xffff)));
             return 1;
         }
         bool Down(int vk) => (GetAsyncKeyState(vk) & 0x8000) != 0;
-        var route = router.Mouse((uint)wp, (int)(data.Data >> 16), Down(0x11), Down(0x12), Down(0x10), Down(0x5B) || Down(0x5C), data.Point);
+        var route = router.Mouse((uint)wp, (int)(data.Data >> 16), Down(0x11), Down(0x12), Down(0x10), Down(0x5B) || Down(0x5C), data.Point, inputAvailable);
         if (route.Activate)
         {
             var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
@@ -128,16 +127,23 @@ internal sealed partial class DefinitionOverlay : IDisposable
         else if (route.Click) PostMessage(Hwnd, ClickMessage, data.Point.X, data.Point.Y);
         return route.Consume ? 1 : CallNextHookEx(mouseHook, code, wp, lp);
     }
-    nint KeyHook(int code, nint wp, nint lp)
+    internal nint KeyHook(int code, nint wp, nint lp)
     {
         if (code >= 0 && Marshal.PtrToStructure<KeyData>(lp).Vk == 0x1B)
         {
             bool active = router.Active;
-            bool consume = router.Escape((uint)wp is 0x100 or 0x104, (uint)wp is 0x101 or 0x105);
+            bool inputAvailable = !GetCursorPos(out var cursor) || OwnsInput(cursor);
+            bool consume = router.Escape((uint)wp is 0x100 or 0x104, (uint)wp is 0x101 or 0x105, inputAvailable);
             if (active && !router.Active) PostMessage(Hwnd, DismissMessage, 0, 0);
             if (consume) return 1;
         }
         return CallNextHookEx(keyHook, code, wp, lp);
+    }
+    bool OwnsInput(Point point)
+    {
+        if (!router.Active) return true;
+        var target = GetAncestor(WindowFromPoint(point), 2); // GA_ROOT
+        return target == Hwnd || (sourceWindow != 0 && target == sourceWindow);
     }
     nint WndProc(nint hwnd, uint msg, nint wp, nint lp)
     {
@@ -149,6 +155,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
                     // Retire the old frame before moving or starting the fresh capture.
                     ShowWindow(hwnd, 0);
                     Cursor = new((int)wp, (int)lp); Monitor = MonitorBounds(Cursor); router.Bounds = Monitor; router.Active = true;
+                    sourceWindow = GetAncestor(WindowFromPoint(Cursor), 2);
                     hover = new(Cursor.X - Monitor.Left, Cursor.Y - Monitor.Top);
                     SetWindowPos(hwnd, -1, Monitor.Left, Monitor.Top, Monitor.Width, Monitor.Height, 0x0010);
                     Scale = GetDpiForWindow(hwnd) / 96.0;

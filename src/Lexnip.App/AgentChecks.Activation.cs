@@ -29,6 +29,15 @@ internal static partial class AgentChecks
         var failures = new List<string>();
         int preparedPaints = 0;
         var paintedGenerations = new HashSet<long>();
+        LiveFixture? sourceWindow = null;
+        nint coveringWindow = 0;
+        overlay.InvokeOnThread(() =>
+        {
+            sourceWindow = new LiveFixture(monitor);
+            coveringWindow = CreateWindowEx(0x08000080, "LexnipLiveFixture", "Lexnip screenshot input fixture", 0x80000000,
+                monitor.Left, monitor.Top, monitor.Width, monitor.Height, 0, 0, GetModuleHandle(null), 0);
+            Require(coveringWindow != 0, "screenshot input fixture");
+        });
         overlay.InvokeOnThread(() => overlay.BackgroundPainted = presented =>
         {
             if (overlay.ViewState.Snapshot is null || !paintedGenerations.Add(overlay.ViewState.Generation)) return;
@@ -58,6 +67,8 @@ internal static partial class AgentChecks
                 overlay.InvokeOnThread(() => SendMessage(overlay.Hwnd, DefinitionOverlay.StateMessage, 0, 0));
                 Check(IsWindowVisible(overlay.Hwnd) && overlay.ViewState.Mode == mode,
                     $"{mode}/{refresh}: completed activation becomes visible in the requested mode");
+                Check(GetWindowDisplayAffinity(overlay.Hwnd, out var affinity) && affinity == 0,
+                    $"{mode}/{refresh}: visible overlay allows Windows screenshots");
                 overlay.InvokeOnThread(() =>
                 {
                     Check(GetCursor() == LoadCursor(0, mode == LookupMode.Selection ? 32649 : 32512),
@@ -73,12 +84,64 @@ internal static partial class AgentChecks
                             $"{mode}/{refresh}: reveal contains the finished frame at full opacity");
                     }
                     finally { ReleaseDC(overlay.Hwnd, dc); }
+                    if (refresh == 0)
+                    {
+                        var state = controller.State;
+                        var input = System.Runtime.InteropServices.Marshal.AllocHGlobal(64);
+                        try
+                        {
+                            System.Runtime.InteropServices.Marshal.StructureToPtr(new MouseData { Point = direct }, input, false);
+                            ShowWindow(overlay.Hwnd, 0);
+                            Check(WindowFromPoint(direct) == sourceWindow!.Hwnd && overlay.MouseHook(0, 0x201, input) == 1,
+                                $"{mode}: the captured source window cannot receive a left press");
+                            ShowWindow(overlay.Hwnd, 8);
+                            ShowWindow(coveringWindow, 8);
+                            Require(SetWindowPos(coveringWindow, -1, monitor.Left, monitor.Top, monitor.Width, monitor.Height, 0x0050), "cover overlay for input check");
+                            Check(overlay.MouseHook(0, 0x202, input) == 1,
+                                $"{mode}: an intercepted source press keeps its release balanced when another app opens");
+                            Check(overlay.MouseHook(0, 0x201, input) == 0 && overlay.MouseHook(0, 0x202, input) == 0,
+                                $"{mode}: a window above Lexnip receives both ends of a screenshot drag");
+                            var passedPress = overlay.MouseHook(0, 0x201, input);
+                            ShowWindow(coveringWindow, 0);
+                            Check(passedPress == 0 && overlay.MouseHook(0, 0x202, input) == 0,
+                                $"{mode}: a passed press keeps its release passed when the other window closes");
+                            Require(SetWindowPos(coveringWindow, -1, monitor.Left, monitor.Top, monitor.Width, monitor.Height, 0x0050), "restore screenshot input fixture");
+                            if (mode == LookupMode.Direct)
+                            {
+                                SetWindowPos(coveringWindow, overlay.Hwnd, monitor.Left, monitor.Top, monitor.Width, monitor.Height, 0x0010);
+                                System.Runtime.InteropServices.Marshal.StructureToPtr(new MouseData { Point = away }, input, false);
+                                Check(WindowFromPoint(away) == coveringWindow && overlay.MouseHook(0, 0x201, input) == 0 && overlay.MouseHook(0, 0x202, input) == 0,
+                                    "direct lookup blocks its source window without blocking an unrelated app under the transparent overlay");
+                                Require(SetWindowPos(coveringWindow, -1, monitor.Left, monitor.Top, monitor.Width, monitor.Height, 0x0050), "cover overlay for Escape check");
+                            }
+                            System.Runtime.InteropServices.Marshal.StructureToPtr(new KeyData { Vk = 0x1B }, input, false);
+                            Check(overlay.KeyHook(0, 0x100, input) == 0 && overlay.KeyHook(0, 0x101, input) == 0,
+                                $"{mode}: Escape reaches a window above Lexnip");
+                            Check(controller.State == state && IsWindowVisible(overlay.Hwnd),
+                                $"{mode}: screenshot input leaves the lookup visible and unchanged");
+                        }
+                        finally
+                        {
+                            System.Runtime.InteropServices.Marshal.FreeHGlobal(input);
+                            ShowWindow(coveringWindow, 0);
+                        }
+                        input = System.Runtime.InteropServices.Marshal.AllocHGlobal(64);
+                        try
+                        {
+                            var click = mode == LookupMode.Direct ? new Point(monitor.Left + overlay.Panel.Left + 12, monitor.Top + overlay.Panel.Top + 60) : away;
+                            System.Runtime.InteropServices.Marshal.StructureToPtr(new MouseData { Point = click }, input, false);
+                            Check(overlay.MouseHook(0, 0x201, input) == 1 && overlay.MouseHook(0, 0x202, input) == 1,
+                                $"{mode}: Lexnip input resumes when the other window closes");
+                        }
+                        finally { System.Runtime.InteropServices.Marshal.FreeHGlobal(input); }
+                    }
                 });
             }
             controller.Dismiss();
             overlay.InvokeOnThread(() => SendMessage(overlay.Hwnd, DefinitionOverlay.StateMessage, 0, 0));
         }
         overlay.InvokeOnThread(() => overlay.BackgroundPainted = null);
+        overlay.InvokeOnThread(() => { DestroyWindow(coveringWindow); sourceWindow!.Dispose(); });
         Check(preparedPaints >= 4, "each activation paints its first frame before revealing it");
         Check(failures.Count == 0, "activation never presents an empty or stale frame during capture/OCR: " + string.Join("; ", failures));
 

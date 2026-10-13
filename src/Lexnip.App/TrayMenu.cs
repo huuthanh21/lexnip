@@ -17,7 +17,7 @@ internal sealed class TrayMenu : IDisposable
     internal bool IsOpen => flyout.IsOpen;
     internal void Hide() => flyout.Hide();
 
-    internal TrayMenu(Action settings, Action quit, bool excludeFromCapture)
+    internal TrayMenu(Action settings, Action quit)
     {
         window = new Window { Title = AppProfile.Name + " tray menu", Content = anchor };
         window.AppWindow.IsShownInSwitchers = false;
@@ -37,7 +37,6 @@ internal sealed class TrayMenu : IDisposable
         {
             if (e.WindowActivationState == WindowActivationState.Deactivated && flyout.IsOpen) flyout.Hide();
         };
-        if (excludeFromCapture) Native.SetWindowDisplayAffinity(WinRT.Interop.WindowNative.GetWindowHandle(window), 0x11);
     }
 
     internal void Show(Native.Point point)
