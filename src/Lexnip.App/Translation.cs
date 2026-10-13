@@ -58,7 +58,7 @@ internal sealed partial class LookupController
         {
             var result = await provider.TranslateAsync(context.Sample, ct);
             var translation = result.Text.Trim();
-            if (translation.Length == 0) throw new ConnectionFailure("inference", "empty_translation", "ChatGPT returned no translation. Retry.");
+            if (translation.Length == 0) throw new ConnectionFailure("inference", "empty_translation", "The provider returned no translation. Retry.");
             lock (sync)
             {
                 if (!CurrentTranslation(lookupGeneration, request)) return;
@@ -75,7 +75,7 @@ internal sealed partial class LookupController
                 var guidance = error switch
                 {
                     ConnectionFailure failure => failure.Message,
-                    HttpRequestException => "Could not reach ChatGPT. Check your connection and Retry translation.",
+                    HttpRequestException => "Could not reach the provider. Check your connection and Retry translation.",
                     OperationCanceledException => "Translation timed out. Retry translation.",
                     _ => "Translation could not complete. Retry translation."
                 };
@@ -169,7 +169,7 @@ public sealed partial class LexnipApplication
 {
     partial void InitializeTranslation()
     {
-        if (Controller is not null && Connection is not null)
-            Controller.TranslationProvider = new ChatGptTranslationProvider(Connection);
+        if (Controller is not null && languageProvider is not null)
+            Controller.TranslationProvider = languageProvider;
     }
 }

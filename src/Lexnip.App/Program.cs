@@ -26,7 +26,8 @@ internal static class Program
             if (args.Contains("--agent-checks")) return AgentChecks.RunAsync().GetAwaiter().GetResult();
             if (args.Contains("--translation-smoke")) return AgentChecks.RunTranslationNativeCheckAsync().GetAwaiter().GetResult();
             WinRT.ComWrappersSupport.InitializeComWrappers();
-            var showSettings = args.Contains("--show-settings");
+            var showSettings = args.Contains("--show-settings") ||
+                !args.Contains("--startup") && !args.Contains("--smoke") && !args.Contains("--selection-smoke");
             Application.Start(initialization =>
             {
                 SynchronizationContext.SetSynchronizationContext(new Microsoft.UI.Dispatching.DispatcherQueueSynchronizationContext(

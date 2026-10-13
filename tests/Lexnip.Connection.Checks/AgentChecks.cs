@@ -12,7 +12,7 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace Lexnip.Connection.Checks;
 
-internal static class AgentChecks
+internal static partial class AgentChecks
 {
     private static readonly LookupSample sample = new("volition",
         "By sheer volition, the detective resisted the urge to confess.",
@@ -37,6 +37,7 @@ internal static class AgentChecks
         var directory = Path.Combine(Path.GetTempPath(), "LexnipConnectionChecks-" + Guid.NewGuid());
         try
         {
+            await RunAntigravityChecksAsync();
             var oauth = new OAuthAttempt("urn:uuid:" + Guid.NewGuid(), "http://127.0.0.1:12345/auth/callback", null);
             var query = OAuthAttempt.ParseQuery(new Uri(oauth.AuthorizationUrl()).Query);
             Check(query["client_id"] == "dynamic_agent_client" && query["agent_name_hint"] == "Lexnip", "dedicated initial registration");

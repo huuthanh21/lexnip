@@ -11,9 +11,19 @@ public sealed partial class LexnipApplication
             if (shortcutButton.SelectedIndex != settings.Load().Button - 1 || shortcutButton.SelectedItem is null)
                 throw new InvalidOperationException("Saved shortcut button is not selected in Settings.");
             report += "PASS Settings selects the saved mouse button after populating its options.\n";
+            if (providerSelector.SelectedIndex != (providerChoice.Provider == "ChatGPT" ? 1 : 0))
+                throw new InvalidOperationException("Saved provider is not selected in Settings.");
+            report += "PASS Settings selects the saved language provider without consent or inference.\n";
+            if (!providerSelector.Items.Cast<string>().SequenceEqual(new[] { "Gemini", "ChatGPT" }) ||
+                providerSelector.IsEnabled || geminiAccount.SignIn.IsEnabled || chatGptAccount.SignIn.IsEnabled ||
+                geminiAccount.SignOut.IsEnabled || chatGptAccount.SignOut.IsEnabled)
+                throw new InvalidOperationException("Provider/account controls are incorrect or allow changes in diagnostic mode.");
+            report += "PASS Gemini and ChatGPT have separate account controls; diagnostic mode disables provider and account changes.\n";
+            await CaptureAccountLayoutAsync();
+            report += "PASS both connected account rows fit the normal and minimum Settings widths.\n";
             if (Tray is not { Added: true } || Capture is null || Overlay is null) throw new InvalidOperationException("Tray startup failed.");
-            if (IsWindowVisible(Capture.ShellHwnd)) throw new InvalidOperationException("Manual startup unexpectedly showed Settings.");
-            report += "PASS manual startup creates native tray icon and keeps Settings hidden.\n";
+            if (!IsWindowVisible(Capture.ShellHwnd)) throw new InvalidOperationException("Manual startup did not show Settings.");
+            report += "PASS manual startup creates native tray icon and shows Settings.\n";
             var expectedPackage = AppProfile.DefaultShift ? "Lexnip.Dev" : "Lexnip.Prototype";
             if (Windows.ApplicationModel.Package.Current.Id.Name != expectedPackage)
                 throw new InvalidOperationException("The running app has the wrong OCR package identity.");
@@ -24,6 +34,7 @@ public sealed partial class LexnipApplication
                 throw new InvalidOperationException("Startup toggle does not reflect Windows state.");
             report += "PASS startup toggle reflects Windows startup-task state without changing it.\n";
 #endif
+            Shell!.AppWindow.Hide();
             using (var startup = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!, "--startup") { UseShellExecute = false, CreateNoWindow = true })!)
             {
                 await startup.WaitForExitAsync();
@@ -62,6 +73,63 @@ public sealed partial class LexnipApplication
             File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "settings-smoke.txt"), report);
             AppEvidence.Write("settings-smoke", Environment.ExitCode == 0 ? "PASS; credentials preserved" : "FAIL; inspect report");
             Quit();
+        }
+    }
+
+    async Task CaptureAccountLayoutAsync()
+    {
+        // Render only this diagnostic window with synthetic accounts; never capture the desktop or saved account identities.
+        var accounts = new[] { geminiAccount, chatGptAccount };
+        foreach (var account in accounts)
+        {
+            account.Connected = account.CanSignOut = true;
+            account.Status.Text = "Connected\nlearner@example.test"; UpdateAccountActions(account);
+        }
+        var original = Shell!.AppWindow.Size;
+        var root = (Microsoft.UI.Xaml.Controls.Grid)Shell.Content;
+        var background = root.Background;
+        // RenderTargetBitmap cannot capture Mica; supply an opaque surface for the diagnostic image.
+        var surface = root.ActualTheme == Microsoft.UI.Xaml.ElementTheme.Dark ? (byte)32 : (byte)243;
+        root.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, surface, surface, surface));
+        try
+        {
+            foreach (var width in new[] { 800, 520 })
+            {
+                var scale = GetDpiForWindow(Capture!.ShellHwnd) / 96.0;
+                Shell.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)(width * scale), original.Height));
+                await Task.Delay(150);
+                foreach (var account in accounts)
+                {
+                    var right = account.SignOut.TransformToVisual(root).TransformPoint(new(account.SignOut.ActualWidth, 0)).X;
+                    var statusRight = account.Status.TransformToVisual(account.SignIn).TransformPoint(new(account.Status.ActualWidth, 0)).X;
+                    if (right > root.ActualWidth || statusRight > -8 || account.Status.ActualWidth < 80)
+                        throw new InvalidOperationException("Account text and actions do not fit Settings.");
+                }
+                var bitmap = new Microsoft.UI.Xaml.Media.Imaging.RenderTargetBitmap();
+                await bitmap.RenderAsync(Shell.Content);
+                var pixels = await bitmap.GetPixelsAsync();
+                using var output = new Windows.Storage.Streams.InMemoryRandomAccessStream();
+                var encoder = await Windows.Graphics.Imaging.BitmapEncoder.CreateAsync(Windows.Graphics.Imaging.BitmapEncoder.PngEncoderId, output);
+                using var reader = Windows.Storage.Streams.DataReader.FromBuffer(pixels);
+                var bytes = new byte[pixels.Length]; reader.ReadBytes(bytes);
+                encoder.SetPixelData(Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8, Windows.Graphics.Imaging.BitmapAlphaMode.Premultiplied,
+                    (uint)bitmap.PixelWidth, (uint)bitmap.PixelHeight, 96, 96, bytes);
+                await encoder.FlushAsync(); output.Seek(0);
+                using var imageReader = new Windows.Storage.Streams.DataReader(output.GetInputStreamAt(0));
+                await imageReader.LoadAsync((uint)output.Size);
+                var image = new byte[(int)output.Size]; imageReader.ReadBytes(image);
+                File.WriteAllBytes(Path.Combine(AppContext.BaseDirectory, $"settings-layout-{width}.png"), image);
+            }
+        }
+        finally
+        {
+            root.Background = background;
+            Shell.AppWindow.Resize(original);
+            foreach (var account in accounts)
+            {
+                account.Connected = account.CanSignOut = false;
+                account.Status.Text = "Account changes disabled in diagnostic mode"; UpdateAccountActions(account);
+            }
         }
     }
 }

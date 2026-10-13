@@ -17,6 +17,9 @@ public sealed partial class LexnipApplication : Application
     }
     internal Window? Shell;
     internal ChatGptConnection? Connection;
+    LanguageProvider? languageProvider;
+    readonly ProviderSettings providerSettings = new();
+    ProviderChoice providerChoice = new();
     internal LookupController? Controller;
     internal DefinitionOverlay? Overlay;
     internal DesktopCapture? Capture;
@@ -65,7 +68,9 @@ public sealed partial class LexnipApplication : Application
             startupStage = "connection and OCR";
             Connection = new(); Capture = new(new MonitorOcr());
             startupStage = "controller and overlay";
-            var definitions = new ChatGptDefinitionProvider(Connection);
+            providerChoice = providerSettings.Load();
+            languageProvider = new(Connection); languageProvider.Configure(providerChoice);
+            IDefinitionProvider definitions = languageProvider;
             Controller = uiPreview ? new(new PreviewCapture(), new PreviewDefinition()) : new(Capture, smoke ? smokeDefinitions = new(definitions) : definitions); Overlay = new(Controller);
             Capture.Overlay = Overlay; Capture.ShellHwnd = WinRT.Interop.WindowNative.GetWindowHandle(Shell);
             if (!uiPreview) SetWindowDisplayAffinity(Capture.ShellHwnd, 0x11);
@@ -73,7 +78,7 @@ public sealed partial class LexnipApplication : Application
             startupStage = "settings controls";
             InitializeTranslation(); InitializeSettings(panel);
             if (uiPreview) Controller.TranslationProvider = new PreviewTranslation();
-            if (smoke) Controller.TranslationProvider = smokeTranslations = new(new ChatGptTranslationProvider(Connection));
+            if (smoke) Controller.TranslationProvider = smokeTranslations = new(languageProvider);
             var quit = new Button { Content = "Quit " + AppProfile.Name, VerticalAlignment = VerticalAlignment.Center }; quit.Click += (_, _) => Quit();
             quit.HorizontalAlignment = HorizontalAlignment.Right;
             panel.Children.Add(quit);
@@ -96,7 +101,7 @@ public sealed partial class LexnipApplication : Application
         if (cleaned) return; cleaned = true;
         CloseSettings(); Controller?.Dispose();
         try { Overlay?.Dispose(); }
-        finally { Connection?.Dispose(); Tray?.Dispose(); }
+        finally { languageProvider?.Dispose(); Connection?.Dispose(); Tray?.Dispose(); }
     }
     partial void InitializeTranslation();
     partial void InitializeSettings(StackPanel panel);
@@ -114,10 +119,16 @@ public sealed partial class LexnipApplication : Application
         {
             if (Overlay is null || Controller is null || Capture is null || Connection is null) throw new InvalidOperationException("App prerequisites failed.");
             ShowSettings(); await Task.Delay(500);
-            var before = await Connection.StatusAsync();
-            AppEvidence.Write("connection-reuse", $"credentialDirectory={ChatGptConnection.CredentialDirectory}; savedAccounts={before.Accounts.Count}; selectedPresent={before.Accounts.Any(a => a.ClientId == before.ActiveClientId)}");
-            var account = before.Accounts.Single(a => a.ClientId == before.ActiveClientId);
-            if (!account.PlanEnabled || !account.Renewable) throw new ConnectionFailure("connection", "no_saved_plan_connection", "Finish official ChatGPT consent before the integrated check.");
+            ConnectionStatus? before = null;
+            AccountStatus? account = null;
+            if (providerChoice.Provider == "ChatGPT")
+            {
+                before = await Connection.StatusAsync();
+                account = before.Accounts.SingleOrDefault(a => a.ClientId == before.ActiveClientId);
+                if (account is not { PlanEnabled: true, Renewable: true })
+                    throw new ConnectionFailure("connection", "no_saved_plan_connection", "Finish official ChatGPT consent before the integrated check.");
+            }
+            else await languageProvider!.WarmAsync(settingsLifetime.Token);
             GetCursorPos(out var cursor); var monitor = MonitorBounds(cursor);
             using var fixture = new LiveFixture(monitor) { OcrText = "Harbor lamps flickered in the rain.\nA weary detective watched the empty street." };
             fixture.ChangeColor(0x00FFFFFF);
@@ -167,14 +178,19 @@ public sealed partial class LexnipApplication : Application
             var selectionTranslationMs = await ClickSmokeTranslationAsync(selectionSource);
             if (Controller.State.Definition != selectionDefinition || Controller.State.Context?.Text != selectionSource || Controller.State.Mode != LookupMode.Selection || Capture.Count != 2 || smokeTranslations.Samples.Count != 2)
                 throw new InvalidOperationException("Selection translation changed English definition, source, mode or capture count.");
-            var after = await Connection.StatusAsync();
-            var afterAccount = after.Accounts.Single(a => a.ClientId == after.ActiveClientId);
-            if (before.HostId != after.HostId || before.ActiveClientId != after.ActiveClientId || account.Email != afterAccount.Email || account.Model != afterAccount.Model || account.ReasoningEffort != afterAccount.ReasoningEffort)
-                throw new InvalidOperationException("Application/account identity changed.");
-            var report = $"PASS real integrated direct and selection definitions plus clicked Vietnamese translations; 4 real requests; own-process controlled text; exactly two monitor captures/OCR; no inference on away activation; no translation before click; saved renewable plan account reused without consent; host and account identity preserved.\n" +
-                $"Definition model=gpt-6-luna; effort=none; directCaptureMs={state.Snapshot.CaptureMs:F1}; directOcrMs={state.Snapshot.OcrMs:F1}; directTotalOcrMs={state.Snapshot.TotalMs:F1}; directFirstMeaningMs={state.FirstMeaningMs:F1}; directCompletedMs={directCompletedMs:F1}; selectionTotalOcrMs={selectionState.Snapshot!.TotalMs:F1}; selectionFirstMeaningMs={selectionState.FirstMeaningMs:F1}.\n" +
+            if (before is not null)
+            {
+                var after = await Connection.StatusAsync();
+                var afterAccount = after.Accounts.Single(a => a.ClientId == after.ActiveClientId);
+                if (before.HostId != after.HostId || before.ActiveClientId != after.ActiveClientId || account!.Email != afterAccount.Email || account.Model != afterAccount.Model || account.ReasoningEffort != afterAccount.ReasoningEffort)
+                    throw new InvalidOperationException("Application/account identity changed.");
+            }
+            var definitionModel = providerChoice.Provider == "Antigravity" ? AntigravityConnection.Model : "gpt-6-luna";
+            var translationModel = providerChoice.Provider == "Antigravity" ? AntigravityConnection.Model : "gpt-6.1-sol";
+            var report = $"PASS real integrated direct and selection definitions plus clicked Vietnamese translations; provider={providerChoice.Provider}; 4 real requests; own-process controlled text; exactly two monitor captures/OCR; no inference on away activation; no translation before click; existing provider sign-in reused without consent.\n" +
+                $"Definition model={definitionModel}; effort={(providerChoice.Provider == "Antigravity" ? "low" : "none")}; directCaptureMs={state.Snapshot.CaptureMs:F1}; directOcrMs={state.Snapshot.OcrMs:F1}; directTotalOcrMs={state.Snapshot.TotalMs:F1}; directFirstMeaningMs={state.FirstMeaningMs:F1}; directCompletedMs={directCompletedMs:F1}; selectionTotalOcrMs={selectionState.Snapshot!.TotalMs:F1}; selectionFirstMeaningMs={selectionState.FirstMeaningMs:F1}.\n" +
                 "Validated definition fields and original synthetic sentence rendered in the controlled fixture. Overall V1 acceptance is recorded in docs/v1-release.md.\n";
-            report += $"Translation model=gpt-6.1-sol; effort=low; directMs={translationMs:F1}; selectionMs={selectionTranslationMs:F1}; English definitions/source unchanged in both modes.\n";
+            report += $"Translation model={translationModel}; effort=low; directMs={translationMs:F1}; selectionMs={selectionTranslationMs:F1}; English definitions/source unchanged in both modes.\n";
             SendMessage(Overlay.Hwnd, DefinitionOverlay.DismissMessage, 0, 0);
             await Task.Delay(100);
             if (Controller.State.IsOpen || IsWindowVisible(Overlay.Hwnd)) throw new InvalidOperationException("Selection dismissal failed.");

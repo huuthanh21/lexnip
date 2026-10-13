@@ -17,6 +17,14 @@ internal static partial class AgentChecks
             var binding = new ActivationShortcut(3, false, true, true);
             new ShortcutSettings(path).Save(binding);
             Check(new ShortcutSettings(path).Load() == binding, "shortcut persists through fresh settings instance");
+            var providerPath = Path.Combine(directory, "provider.json");
+            var providers = new ProviderSettings(providerPath);
+            Check(providers.Load().Provider == "Antigravity", "fresh profiles use Gemini for definitions and translation");
+            var provider = new ProviderChoice("ChatGPT"); providers.Save(provider);
+            Check(new ProviderSettings(providerPath).Load() == provider && new ShortcutSettings(path).Load() == binding,
+                "provider choice persists independently of the shortcut");
+            File.WriteAllText(providerPath, "{broken");
+            Check(providers.Load().Provider == "Antigravity", "damaged provider settings recover to the default");
             Check(!ShortcutSettings.IsValid(new(1, false)) && ShortcutSettings.IsValid(new(4, false)), "unmodified primary clicks are rejected while Back can activate");
             var router = new AppInputRouter { Shortcut = binding }; var point = new Point(5, 5);
             Check(!router.Mouse(0x20B, 2, true, false, false, false, point).Consume, "old Ctrl + Forward stops being consumed after rebinding");
@@ -30,6 +38,27 @@ internal static partial class AgentChecks
             var http = new SettingsHttp();
             using var connection = new ChatGptConnection(http, store.DirectoryPath);
             Check((await connection.ModelsAsync()).Single().Slug == "gpt-6-luna", "isolated synthetic connection can request authenticated models");
+            var geminiDirectory = Path.Combine(directory, "gemini");
+            var geminiStore = new AntigravityStore(geminiDirectory);
+            var geminiGrant = new AntigravityAccount("synthetic-google-access", "synthetic-google-refresh", DateTimeOffset.UtcNow.AddHours(1),
+                "fixture-project", AntigravityConnection.DefaultEndpoint, "fixture@example.test", "fixture-client", "fixture-secret");
+            geminiStore.Save(geminiGrant);
+            using (var language = new LanguageProvider(connection, new AntigravityConnection(new SettingsHttp(), geminiDirectory)))
+            {
+                foreach (var choice in new[] { new ProviderChoice("ChatGPT"), new ProviderChoice("Antigravity"), new ProviderChoice("ChatGPT") })
+                {
+                    language.Configure(choice);
+                    if (!(await language.StatusAsync(CancellationToken.None)).Connected)
+                        throw new InvalidOperationException("Switching providers lost the Gemini connection.");
+                    await language.WarmAsync(CancellationToken.None);
+                }
+                Check(geminiStore.Load() == geminiGrant && (await connection.StatusAsync()).Accounts.Single() is { Renewable: true, PlanEnabled: true },
+                    "switching either provider preserves both authenticated accounts and keeps Gemini available while ChatGPT is selected");
+                await language.SignOutAsync(CancellationToken.None);
+                Check(!(await language.StatusAsync(CancellationToken.None)).Connected &&
+                    (await connection.StatusAsync()).Accounts.Single() is { Renewable: true, PlanEnabled: true },
+                    "Gemini can sign out while ChatGPT is selected without clearing the ChatGPT connection");
+            }
             await connection.SignOutAsync();
             var signedOut = await connection.StatusAsync();
             Check(signedOut.HostId == state.HostId && signedOut.ActiveClientId == account.ClientId && signedOut.Accounts.Single() is { Renewable: false, PlanEnabled: false, Model: "gpt-6-luna" }, "signout removes usable grant while preserving host registration and model");

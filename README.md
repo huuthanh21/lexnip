@@ -6,7 +6,7 @@ V1 is complete and accepted. Source is maintained on `main` in the private [huut
 
 ## Install and use
 
-Double-click **Install.cmd** to build and install Lexnip for your Windows account, or update the installed copy. Launch **Lexnip** from Start. It starts quietly in the tray; open Settings from the tray icon. Closing Settings returns to the tray, and Quit exits. Launching it again opens Settings on the existing instance.
+Double-click **Install.cmd** to build and install Lexnip for your Windows account, or update the installed copy. Launch **Lexnip** from Start. It opens Settings and adds its tray icon. Closing Settings returns to the tray, and Quit exits. Launching it again opens Settings on the existing instance.
 
 The complete self-contained app is installed at `%LOCALAPPDATA%\Programs\Lexnip`, independently of the repository. Installation creates a Start menu shortcut and an entry in Windows Settings → Apps → Installed apps. Enable **Start Lexnip when I sign in** in Lexnip Settings if desired; startup is off by default. Uninstall through Installed apps or root `Uninstall.ps1`; settings and the protected ChatGPT connection are preserved.
 
@@ -16,9 +16,9 @@ The complete self-contained app is installed at `%LOCALAPPDATA%\Programs\Lexnip`
 - **Esc**: dismiss the overlay.
 - **Translate sentence**: request Vietnamese translation of the captured source.
 
-Change the shortcut and manage your ChatGPT connection in Settings. The app is intended for windowed or borderless applications, including the verified Disco Elysium setup.
+Change the shortcut and choose your provider in Settings. Gemini through direct Antigravity OAuth is the default for definitions and Vietnamese translation; ChatGPT remains an alternative. The app is intended for windowed or borderless applications, including the verified Disco Elysium setup.
 
-English Windows OCR must be installed. On a fresh machine, build first, explicitly trust the generated public development certificate with `Install.ps1 -TrustCertificate` in an elevated PowerShell, then install and sign in through official Sign in with ChatGPT. This personal installation uses local development signing; public distribution needs production signing. No account connection is included in a build.
+English Windows OCR must be installed. On a fresh machine, build first, explicitly trust the generated public development certificate with `Install.ps1 -TrustCertificate` in an elevated PowerShell, then install and connect your chosen provider. In Settings → Accounts, click **Sign in** beside Gemini, then complete browser consent. Both accounts can stay signed in; choosing Gemini or ChatGPT above Accounts takes effect immediately. The Antigravity connection is unofficial and adapts [pi-antigravity](https://github.com/Rahularya01/pi-antigravity)'s internal protocol and Google desktop OAuth registration; no CLI or API key is required. See the [source review](docs/research/antigravity-oauth-provider.md) for its authentication and support boundaries. The ChatGPT option uses official Sign in with ChatGPT. This personal installation uses local development signing; public distribution needs production signing. No account connection is included in a build.
 
 See [installation details](docs/installation.md) for layout, migration, rollback, and certificate setup.
 
@@ -26,7 +26,7 @@ See [installation details](docs/installation.md) for layout, migration, rollback
 
 Double-click **Run.cmd**, or run `Run.ps1`. This builds and runs **Lexnip Dev** with Debug configuration. `Run.ps1 -NoBuild` reuses the build and opens existing Settings on a second launch. A normal rebuild gracefully closes the previous dev instance; installed Lexnip keeps running.
 
-Development output lives in `dist/Lexnip.Dev`. Its executable, package identity, singleton, registration metadata, settings, and protected connection are separate from daily use. Its fresh shortcut is **Ctrl + Shift + Forward**, and it requires its own ChatGPT sign-in for real requests. It has no login startup task. For a fresh machine's dev identity, use `Run.ps1 -TrustCertificate` in elevated PowerShell after building.
+Development output lives in `dist/Lexnip.Dev`. Its executable, package identity, singleton, registration metadata, settings, and protected provider connections are separate from daily use. Its fresh shortcut is **Ctrl + Shift + Forward**. Both Google and ChatGPT require their own dev sign-in. It has no login startup task. For a fresh machine's dev identity, use `Run.ps1 -TrustCertificate` in elevated PowerShell after building.
 
 ## Build
 
@@ -49,17 +49,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-deployment.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File Run.ps1 -NoBuild -SettingsSmoke
 ```
 
-The 137 integrated assertions and 76 connection assertions use controlled fixtures and isolated synthetic credentials. Deployment checks use isolated files and mocked package registration, without installing or starting an app. Settings smoke verifies package identity, repeated launch, startup state, tray/window/Quit behavior without inference or consent. Run desktop checks sequentially; they open native fixture windows. The optional `Run.ps1 -Smoke` performs four real requests against the app's own text fixture and uses the dev account's allowance.
+The 142 integrated assertions and 111 connection assertions use controlled fixtures and isolated synthetic credentials. Google checks exercise PKCE/state, code exchange, encrypted storage, renewal, independent requests, SSE streaming, cancellation and safe failures. Deployment checks use isolated files and mocked package registration, without installing or starting an app. Settings smoke verifies package identity, repeated launch, saved provider, startup state, tray/window/Quit behavior without inference or consent. Run desktop checks sequentially; they open native fixture windows. The optional `Run.ps1 -Smoke` performs four real requests against the app's own text fixture using the selected provider's allowance.
 
 ## Source and data
 
 - `src/Lexnip.App`: WinUI shell, native overlay/input, OCR, settings, and signed identity manifest.
-- `src/Lexnip.Connection`: dedicated secure ChatGPT connection and response validation.
+- `src/Lexnip.Connection`: protected ChatGPT and Google connections, direct provider requests and response validation.
 - `tests/Lexnip.Connection.Checks`: isolated connection regression checks.
 - `scripts`: tooling, packaging, and diagnostics.
 - `docs`: architecture decisions, release record, and repository conventions.
 
-The account grant is protected with Windows DPAPI and an owner-only ACL at `%USERPROFILE%\.lexnip\connection`; shortcuts live separately in `%USERPROFILE%\.lexnip\settings.json`. Definitions use GPT-6-Luna / none; clicked translations use GPT-6.1-Sol / low. No lookup history or screenshots are saved. Diagnostics contain timing, counts, models, and safe failure categories.
+Provider grants are protected with Windows DPAPI and owner-only ACLs at `%USERPROFILE%\.lexnip\connection`; Google uses its own `antigravity/antigravity.dpapi` file. Shortcuts live in `settings.json`, and the provider choice in `provider.json`. Gemini uses `gemini-3.8-flash-low` for both requests, with thought output disabled and thinking budget zero, matching Pi's fast route. ChatGPT uses GPT-6-Luna / none for definitions and GPT-6.1-Sol / low for translations. Each Gemini request supplies Lexnip's own system instruction and only the current source, without conversation history or tools. This controls the client prompt; server-side instructions remain unknown. Definition JSON is prompted and validated locally. Lexnip does not save lookup history or screenshots. Diagnostics contain timing, counts, models, and safe failure categories. Google sign-in uses PKCE and loopback port 51121; optional `LEXNIP_ANTIGRAVITY_CLIENT_ID` and `LEXNIP_ANTIGRAVITY_CLIENT_SECRET` overrides require an OAuth client eligible for these internal scopes and endpoints.
 
 Runtime logs are at `%USERPROFILE%\.lexnip\logs\lexnip-diagnostics.log`. Development uses `%USERPROFILE%\.lexnip-dev` for its separate settings, connection, logs, and tooling. Explicit diagnostic reports remain in their build's app directory.
 

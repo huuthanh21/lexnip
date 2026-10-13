@@ -26,7 +26,7 @@ Use Installed apps in Windows Settings, or root `Uninstall.ps1`, to uninstall da
 
 English Windows OCR must be installed. The self-contained build includes .NET and the Windows App SDK runtime.
 
-The sparse MSIX grants OCR identity while keeping binaries at a stable external location. The accepted release's package family, application ID, native singleton, and protected connection location are retained. Development has separate identities, registration records, settings, and credentials, and never migrates the release's legacy account store. Real dev requests require a separate official ChatGPT sign-in.
+The sparse MSIX grants OCR identity while keeping binaries at a stable external location. The accepted release's package family, application ID, native singleton, and protected connection location are retained. Development has separate identities, registration records, settings, and credentials, and never migrates the release's legacy account store. Gemini uses direct Google OAuth through Sign in beside Gemini in Settings → Accounts; its connection and provider choice are separate per channel. The integration is unofficial, based on pi-antigravity's internal API protocol. ChatGPT requests also require a separate official dev sign-in.
 
 For local personal use, build and then explicitly trust the generated public certificate in elevated PowerShell:
 

@@ -109,7 +109,7 @@ internal sealed partial class LookupController(IMonitorCapture capture, IDefinit
             var guidance = error switch
             {
                 ConnectionFailure failure => failure.Message,
-                HttpRequestException => "Could not reach ChatGPT. Check your connection and Retry.",
+                HttpRequestException => "Could not reach the provider. Check your connection and Retry.",
                 OperationCanceledException => "The request timed out. Retry.",
                 _ => "Lookup could not complete. Retry or activate again."
             };

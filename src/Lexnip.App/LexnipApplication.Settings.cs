@@ -1,4 +1,3 @@
-using Lexnip.Connection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 namespace Lexnip.App;
@@ -7,13 +6,13 @@ public sealed partial class LexnipApplication
 {
     readonly CancellationTokenSource settingsLifetime = new();
     readonly ShortcutSettings settings = new();
-    TextBlock connectionStatus = null!, shortcutStatus = null!;
-    Button signIn = null!, signOut = null!;
+    TextBlock shortcutStatus = null!;
     InfoBar shortcutFeedback = null!;
-    bool connecting;
     ComboBox shortcutButton = null!;
     partial void InitializeSettings(StackPanel panel)
     {
+        InitializeProviderSettings(panel);
+        InitializeAccountSettings(panel);
         var shortcut = settings.Load(); Overlay!.SetShortcut(shortcut);
         var activation = new StackPanel { Spacing = 16 };
         activation.Children.Add(SettingsDesign.Row("\uE962", "Lookup shortcut"));
@@ -53,44 +52,12 @@ public sealed partial class LexnipApplication
         };
         activation.Children.Add(apply); activation.Children.Add(shortcutFeedback);
         panel.Children.Add(SettingsDesign.Card(activation));
-        var accountPanel = new StackPanel { Spacing = 16 };
-        accountPanel.Children.Add(SettingsDesign.Row("\uE77B", "ChatGPT account"));
-        connectionStatus = SettingsDesign.Text("Checking ChatGPT connection…", secondary: true);
-        accountPanel.Children.Add(connectionStatus);
-        signIn = new Button { Content = "Sign in with ChatGPT" };
-        signIn.Style = (Style)Resources["AccentButtonStyle"];
-        signOut = new Button { Content = "Sign out", IsEnabled = false };
-        signIn.Click += async (_, _) =>
-        {
-            if (connecting || quitting) return;
-            connecting = true; signIn.IsEnabled = false; signOut.IsEnabled = false;
-            connectionStatus.Text = "Complete official ChatGPT sign-in in your browser.";
-            string? failure = null;
-            try { await Connection!.SignInAsync(ct: settingsLifetime.Token); }
-            catch (OperationCanceledException) { failure = "Sign-in cancelled or timed out. Try reconnecting."; }
-            catch (Exception error) { failure = error is ConnectionFailure f ? f.Message : "ChatGPT sign-in could not complete. Try reconnecting."; }
-            finally { connecting = false; if (!quitting) { signIn.IsEnabled = true; await RefreshConnectionAsync(); if (failure is not null) connectionStatus.Text = failure; } }
-        };
-        signOut.Click += async (_, _) =>
-        {
-            signOut.IsEnabled = false; signIn.IsEnabled = false; Controller!.Dismiss();
-            string? failure = null;
-            try { await Connection!.SignOutAsync(settingsLifetime.Token); }
-            catch (OperationCanceledException) { }
-            catch (Exception) { failure = "Could not sign out. Try again."; }
-            finally { if (!quitting) { signIn.IsEnabled = true; await RefreshConnectionAsync(); if (failure is not null) connectionStatus.Text = failure; } }
-        };
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        actions.Children.Add(signIn); actions.Children.Add(signOut); accountPanel.Children.Add(actions);
-        panel.Children.Add(SettingsDesign.Card(accountPanel));
         InitializeStartup(panel);
         if (uiPreview)
         {
             var help = new StackPanel { Spacing = 8 };
             panel.Children.Add(help);
             apply.IsEnabled = false;
-            connectionStatus.Text = "UI preview · no account or network requests";
-            signIn.IsEnabled = signOut.IsEnabled = false;
             var preview = new Button { Content = "Preview definition overlay" };
             preview.Click += (_, _) =>
             {
@@ -102,24 +69,8 @@ public sealed partial class LexnipApplication
             var previewMenu = new Button { Content = "Preview tray menu" };
             previewMenu.Click += (_, _) => Tray!.ShowMenu(); help.Children.Add(previewMenu);
         }
-        else _ = RefreshConnectionAsync();
     }
     void ShortcutFeedback(string message, InfoBarSeverity severity)
     { shortcutFeedback.Message = message; shortcutFeedback.Severity = severity; shortcutFeedback.IsOpen = true; }
-    internal async Task RefreshConnectionAsync()
-    {
-        try
-        {
-            var status = await Connection!.StatusAsync(settingsLifetime.Token);
-            if (quitting) return;
-            var account = status.Accounts.FirstOrDefault(a => a.ClientId == status.ActiveClientId);
-            var connected = account is { PlanEnabled: true, Renewable: true };
-            connectionStatus.Text = connected ? "Connected to ChatGPT: " + account!.Email : "Disconnected. Sign in with ChatGPT to request definitions.";
-            signIn.Content = account is null ? "Sign in with ChatGPT" : "Reconnect with ChatGPT";
-            signOut.IsEnabled = status.Accounts.Any(a => a.Renewable || a.PlanEnabled);
-        }
-        catch (OperationCanceledException) { }
-        catch (Exception) { if (!quitting) connectionStatus.Text = "Connection status unavailable. Try reconnecting."; }
-    }
     partial void CloseSettings() => settingsLifetime.Cancel();
 }
