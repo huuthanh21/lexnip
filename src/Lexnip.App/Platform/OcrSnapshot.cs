@@ -40,6 +40,8 @@ internal sealed record OcrSnapshot(CapturedLine[] Lines, int ImageWidth, int Ima
     internal CapturedWord[] Words => Lines.SelectMany(l => l.Words).ToArray();
     readonly Lazy<CapturedWord[]> lookupTargets = new(() => OcrLookupTargets.Create(Lines));
     internal CapturedWord[] LookupTargets => lookupTargets.Value;
+    readonly Lazy<OcrParagraph[]> groups = new(() => OcrParagraphs.Create(Lines));
+    internal OcrParagraph[] Groups => groups.Value;
     internal CapturedWord? SelectionTarget(Point point, int padding = 3)
     {
         CapturedWord? nearest = null;
@@ -58,42 +60,17 @@ internal sealed record OcrSnapshot(CapturedLine[] Lines, int ImageWidth, int Ima
         }
         return nearest;
     }
-    internal CapturedLine[][] Blocks
-    {
-        get
-        {
-            var blocks = new List<CapturedLine[]>();
-            int first = 0;
-            for (int next = 1; next <= Lines.Length; next++)
-                if (next == Lines.Length || !Joins(Lines[next - 1], Lines[next]))
-                { blocks.Add(Lines[first..next]); first = next; }
-            return blocks.ToArray();
-        }
-    }
-    // A geometric paragraph heuristic: adjacent aligned lines; large vertical gaps,
-    // separate columns, and numbered choices form boundaries. It invents no text.
+    internal CapturedLine[][] Blocks => Groups.Select(group => group.Lines).ToArray();
     internal LookupContext Context(CapturedWord target)
     {
         var source = target.SourceWord ?? target;
-        var group = Blocks.FirstOrDefault(b => b.Any(l => l.Words.Contains(source))) ??
+        var group = Groups.FirstOrDefault(group => group.Contains(source)) ??
             throw new ArgumentException("Word is outside snapshot");
-        var blockWords = group.SelectMany(l => l.Words).ToArray();
-        int wordIndex = Array.IndexOf(blockWords, source);
         string word = CleanWord(target.Text);
-        int targetStart = blockWords[..wordIndex].Sum(w => w.Text.Length + 1) + target.SourceStart +
+        int targetStart = group.SourceStart(source) + target.SourceStart +
             target.Text.IndexOf(word, StringComparison.Ordinal);
-        return new(word, Join(blockWords), targetStart);
+        return new(word, group.Text, targetStart);
     }
-    static bool Joins(CapturedLine previous, CapturedLine next)
-    {
-        var a = previous.Bounds; var b = next.Bounds;
-        double height = Math.Max(a.Height, b.Height);
-        double gap = b.Top - a.Bottom;
-        bool choice = Regex.IsMatch(next.Words[0].Text, @"^\d+[.)]$");
-        return !choice && gap >= -height * .25 && gap <= height * .85 &&
-            Math.Abs(a.Left - b.Left) <= height * 3 && Math.Min(a.Right, b.Right) > Math.Max(a.Left, b.Left);
-    }
-    static string Join(CapturedWord[] words) => string.Join(" ", words.Select(w => w.Text));
     internal static string CleanWord(string text) => Regex.Replace(text, @"^[^\p{L}]+|[^\p{L}]+$", "");
     internal static bool IsLookupTarget(string text) => Regex.IsMatch(CleanWord(text), @"^[A-Za-z]+(?:['’-][A-Za-z]+)*$");
     internal static Rect Map(Windows.Foundation.Rect rect, Rect monitor, int imageWidth, int imageHeight) => new(
