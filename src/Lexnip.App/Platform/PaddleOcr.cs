@@ -293,6 +293,9 @@ internal sealed class PaddleOcr
     static OcrCharacter[] Characters(List<Emission> emissions, int steps, int tensorWidth, int validWidth, Crop crop, Rect monitor)
     {
         var characters = new List<OcrCharacter>();
+        var ink = ReliableInk(crop.Pixels);
+        int cropWidth = crop.Pixels.Width, cropHeight = crop.Pixels.Height;
+        double[] boundaries = new double[emissions.Count + 1];
         for (int index = 0; index < emissions.Count; index++)
         {
             var emission = emissions[index];
@@ -303,11 +306,113 @@ internal sealed class PaddleOcr
                 (center + (emissions[index + 1].First + emissions[index + 1].Last + 1) / 2d) / 2;
             left = Math.Clamp(left * tensorWidth / steps, 0, validWidth) * crop.Pixels.Width / validWidth;
             right = Math.Clamp(right * tensorWidth / steps, 0, validWidth) * crop.Pixels.Width / validWidth;
+            boundaries[index] = left;
+            boundaries[index + 1] = right;
+        }
+        if (ink is not null)
+        {
+            // A clean vertical gap is physical evidence for an adjacent boundary. Search
+            // locally around the CTC midpoint; texture/low contrast never reaches this path.
+            var columns = new int[cropWidth];
+            for (int y = 0; y < cropHeight; y++)
+                for (int x = 0; x < columns.Length; x++)
+                    if (ink[y * columns.Length + x]) columns[x]++;
+            for (int index = 1; index < boundaries.Length - 1; index++)
+            {
+                int radius = Math.Max(1, cropHeight / 4);
+                int first = Math.Max((int)Math.Ceiling(boundaries[index - 1] + 1), (int)Math.Floor(boundaries[index]) - radius);
+                int last = Math.Min((int)Math.Floor(boundaries[index + 1] - 1), (int)Math.Ceiling(boundaries[index]) + radius);
+                int best = -1;
+                for (int x = Math.Max(0, first); x <= Math.Min(columns.Length - 1, last); x++)
+                    if (columns[x] == 0 && (best < 0 || Math.Abs(x + .5 - boundaries[index]) < Math.Abs(best + .5 - boundaries[index]))) best = x;
+                if (best >= 0) boundaries[index] = best + .5;
+            }
+            // Extend a clipped outer glyph only to its neighboring quiet gap.
+            // Detector padding can also contain an icon: never absorb the whole crop.
+            int start = Math.Clamp((int)Math.Floor(boundaries[0]), 0, cropWidth - 1);
+            int limit = Math.Max(0, start - cropHeight / 2);
+            int quiet = 0;
+            for (int x = start; x >= limit; x--)
+            {
+                quiet = columns[x] == 0 ? quiet + 1 : 0;
+                boundaries[0] = x;
+                if (quiet >= 2) break;
+            }
+            int end = Math.Clamp((int)Math.Ceiling(boundaries[^1]), 0, cropWidth - 1);
+            limit = Math.Min(cropWidth - 1, end + cropHeight / 2);
+            quiet = 0;
+            for (int x = end; x <= limit; x++)
+            {
+                quiet = columns[x] == 0 ? quiet + 1 : 0;
+                boundaries[^1] = x + 1;
+                if (quiet >= 2) break;
+            }
+            for (int index = 0; index < emissions.Count; index++)
+            {
+                if (index == 0 || index == emissions.Count - 1 || !string.IsNullOrWhiteSpace(emissions[index].Text)) continue;
+                double center = (boundaries[index] + boundaries[index + 1]) / 2;
+                int first = Math.Max(1, (int)Math.Floor(center - cropHeight / 2d));
+                int last = Math.Min(cropWidth - 1, (int)Math.Ceiling(center + cropHeight / 2d));
+                int bestLeft = -1, bestRight = -1;
+                double bestScore = double.NegativeInfinity;
+                for (int x = first; x < last; x++)
+                {
+                    if (columns[x] != 0) continue;
+                    int left = x;
+                    while (x < last && columns[x] == 0) x++;
+                    int right = x;
+                    // Word gaps are wider than internal letter gaps. Distance breaks
+                    // ties without trusting CTC blank ownership as glyph geometry.
+                    double score = right - left - Math.Abs((left + right) / 2d - center) * .25;
+                    if (score > bestScore && left > boundaries[index - 1] && right < boundaries[index + 2])
+                    { bestScore = score; bestLeft = left; bestRight = right; }
+                }
+                if (bestRight - bestLeft >= 2)
+                { boundaries[index] = bestLeft; boundaries[index + 1] = bestRight; }
+            }
+        }
+        for (int index = 0; index < emissions.Count; index++)
+        {
+            var emission = emissions[index];
+            double left = boundaries[index], right = boundaries[index + 1];
+            double top = 0, bottom = cropHeight;
+            if (ink is not null && !string.IsNullOrWhiteSpace(emission.Text))
+            {
+                int minX = cropWidth, minY = cropHeight, maxX = -1, maxY = -1;
+                for (int y = 0; y < cropHeight; y++)
+                    for (int x = Math.Max(0, (int)Math.Ceiling(left)); x < Math.Min(cropWidth, (int)Math.Ceiling(right)); x++)
+                        if (ink[y * crop.Pixels.Width + x])
+                        { minX = Math.Min(minX, x); maxX = Math.Max(maxX, x); minY = Math.Min(minY, y); maxY = Math.Max(maxY, y); }
+                if (maxX >= minX && maxY >= minY)
+                { left = minX; right = maxX + 1; top = minY; bottom = maxY + 1; }
+            }
             characters.Add(new(emission.Text, emission.Start, emission.First, emission.Confidence,
-                [crop.Project(left, 0, monitor), crop.Project(right, 0, monitor),
-                 crop.Project(right, crop.Pixels.Height, monitor), crop.Project(left, crop.Pixels.Height, monitor)]));
+                [crop.Project(left, top, monitor), crop.Project(right, top, monitor),
+                 crop.Project(right, bottom, monitor), crop.Project(left, bottom, monitor)]));
         }
         return characters.ToArray();
+    }
+    static bool[]? ReliableInk(Mat pixels)
+    {
+        using var gray = new Mat();
+        Cv2.CvtColor(pixels, gray, ColorConversionCodes.BGR2GRAY);
+        int width = gray.Width, height = gray.Height;
+        var values = new byte[width * height];
+        Marshal.Copy(gray.Data, values, 0, values.Length);
+        // The padding surrounding a rectified text line must describe one quiet
+        // background. A noisy/gradient edge or weak foreground keeps CTC geometry.
+        var border = new List<int>();
+        for (int x = 0; x < width; x++) { border.Add(values[x]); border.Add(values[(height - 1) * width + x]); }
+        for (int y = 1; y < height - 1; y++) { border.Add(values[y * width]); border.Add(values[y * width + width - 1]); }
+        border.Sort();
+        int background = border[border.Count / 2];
+        var deviations = border.Select(v => Math.Abs(v - background)).Order().ToArray();
+        if (deviations[(int)(deviations.Length * .9)] > 12) return null;
+        var contrast = values.Select(v => Math.Abs(v - background)).Order().ToArray();
+        if (contrast[(int)(contrast.Length * .9)] < 48) return null;
+        var ink = values.Select(v => Math.Abs(v - background) >= 32).ToArray();
+        int count = ink.Count(v => v);
+        return count >= values.Length * .02 && count <= values.Length * .5 ? ink : null;
     }
     static Rect Bounds(IEnumerable<OcrPoint> points, Rect monitor)
     {

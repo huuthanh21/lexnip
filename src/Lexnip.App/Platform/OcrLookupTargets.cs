@@ -12,7 +12,9 @@ internal static class OcrLookupTargets
         var targets = new List<CapturedWord>();
         foreach (var source in lines.SelectMany(l => l.Words))
         {
-            if (OcrSnapshot.IsLookupTarget(source.Text)) { targets.Add(source); continue; }
+            // Alignment supplies the physical English span even when only leading or
+            // trailing punctuation is removed. Keep the complete token for context.
+            if (source.Alignment is null && OcrSnapshot.IsLookupTarget(source.Text)) { targets.Add(source); continue; }
             var parts = Regex.Matches(source.Text, @"[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*")
                 .Where(m => OcrSnapshot.IsLookupTarget(m.Value)).ToArray();
             if (parts.Length == 0 || source.Bounds.Width <= 0) continue;
@@ -23,9 +25,10 @@ internal static class OcrLookupTargets
                     var corners = alignment.Where(c => c.SourceStart < part.Index + part.Length &&
                         c.SourceStart + c.Text.Length > part.Index).SelectMany(c => c.Corners).ToArray();
                     if (corners.Length == 0) continue;
-                    targets.Add(new(part.Value, new Rect((int)Math.Floor(corners.Min(p => p.X)),
+                    var bounds = new Rect((int)Math.Floor(corners.Min(p => p.X)),
                         (int)Math.Floor(corners.Min(p => p.Y)), (int)Math.Ceiling(corners.Max(p => p.X)),
-                        (int)Math.Ceiling(corners.Max(p => p.Y))), source, part.Index));
+                        (int)Math.Ceiling(corners.Max(p => p.Y)));
+                    targets.Add(part.Value == source.Text ? source : new(part.Value, bounds, source, part.Index));
                 }
                 continue;
             }

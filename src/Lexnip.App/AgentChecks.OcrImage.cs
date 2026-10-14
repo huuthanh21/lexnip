@@ -25,6 +25,16 @@ internal static partial class AgentChecks
                 arguments.RemoveRange(engineIndex, 2);
             }
             if (engine is not ("windows" or "cpu")) throw new ArgumentException("Replay engine must be windows or cpu.");
+            var origin = new Native.Point(0, 0);
+            int originIndex = arguments.IndexOf("--origin");
+            if (originIndex >= 0)
+            {
+                if (originIndex + 1 >= arguments.Count) throw new ArgumentException("Replay origin must be x,y.");
+                var pair = arguments[originIndex + 1].Split(',');
+                if (pair.Length != 2) throw new ArgumentException("Replay origin must be x,y.");
+                origin = new(int.Parse(pair[0]), int.Parse(pair[1]));
+                arguments.RemoveRange(originIndex, 2);
+            }
             var points = arguments.Select(value =>
             {
                 var pair = value.Split(',');
@@ -40,7 +50,7 @@ internal static partial class AgentChecks
             var pixels = new byte[checked(bitmap.PixelWidth * bitmap.PixelHeight * 4)];
             bitmap.CopyToBuffer(pixels.AsBuffer());
             var source = new CapturedDesktop(pixels, bitmap.PixelWidth, bitmap.PixelHeight);
-            var monitor = new Native.Rect(0, 0, source.Width, source.Height);
+            var monitor = new Native.Rect(origin.X, origin.Y, checked(origin.X + source.Width), checked(origin.Y + source.Height));
             var snapshot = engine == "cpu"
                 ? await new PaddleOcr().RecognizeAsync(source, monitor, 0, total)
                 : await new MonitorOcr().RecognizeAsync(source, monitor, 0, total);
@@ -61,7 +71,8 @@ internal static partial class AgentChecks
                     stages.RecognitionMs, stages.GeometryMs, stages.GroupingMs, stages.LookupTargetsMs,
                     stages.DetectedRegions, stages.RecognizedRegions, stages.DetectorTarget,
                     stages.RegionThreshold, stages.BitmapThreshold, stages.RecognitionThreshold } : null,
-                NativeWidth = source.Width, NativeHeight = source.Height, snapshot.ImageWidth, snapshot.ImageHeight,
+                NativeWidth = source.Width, NativeHeight = source.Height, MonitorLeft = monitor.Left, MonitorTop = monitor.Top,
+                snapshot.ImageWidth, snapshot.ImageHeight,
                 snapshot.CaptureMs, snapshot.OcrMs, snapshot.TotalMs,
                 Lines = snapshot.Lines.Select(line => new { line.Text, Bounds = Bounds(line.Bounds), line.DetectorConfidence, line.RecognitionConfidence,
                     Words = line.Words.Select(word => new { word.Text, Bounds = Bounds(word.Bounds) }) }),
@@ -69,7 +80,8 @@ internal static partial class AgentChecks
                     group.Text, Lines = group.Lines.Select(line => Array.IndexOf(snapshot.Lines, line)) }),
                 Targets = snapshot.LookupTargets.Select(Target),
                 Clicks = points.Select(point => new { point.X, point.Y,
-                    Target = snapshot.SelectionTarget(point) is { } target ? Target(target) : null })
+                    Target = snapshot.SelectionTarget(point) is { } target ? Target(target) : null,
+                    DirectTarget = snapshot.SelectionTarget(point, padding: 0) is { } direct ? Target(direct) : null })
             };
             File.WriteAllText(reportPath, JsonSerializer.Serialize(report, options));
             return 0;
