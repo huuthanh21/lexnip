@@ -37,4 +37,3 @@ foreach ($fixture in (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'annotat
 $results | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $ReportDirectory 'results.json') -Encoding UTF8
 if (@($results | Where-Object { $_.fixture -eq 'ordinary' -and ($_.missedWord -or $_.wrongWord -or $_.wrongSelection -or $_.wrongContext -or $_.wrongOccurrence -or $_.geometryFailure) }).Count) { throw 'Ordinary screenshot-to-snapshot expectations failed.' }
 Write-Host 'Ordinary screenshot-to-snapshot checks passed. Reported failures recorded separately.'
-
