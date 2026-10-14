@@ -15,7 +15,17 @@ internal static partial class AgentChecks
         var options = new JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
         try
         {
-            var points = (clickPoints ?? []).Select(value =>
+            var arguments = (clickPoints ?? []).ToList();
+            string engine = "windows";
+            int engineIndex = arguments.IndexOf("--engine");
+            if (engineIndex >= 0)
+            {
+                if (engineIndex + 1 >= arguments.Count) throw new ArgumentException("Replay engine must be windows or cpu.");
+                engine = arguments[engineIndex + 1];
+                arguments.RemoveRange(engineIndex, 2);
+            }
+            if (engine is not ("windows" or "cpu")) throw new ArgumentException("Replay engine must be windows or cpu.");
+            var points = arguments.Select(value =>
             {
                 var pair = value.Split(',');
                 if (pair.Length != 2) throw new ArgumentException("Click points must be x,y in native image coordinates.");
@@ -31,7 +41,9 @@ internal static partial class AgentChecks
             bitmap.CopyToBuffer(pixels.AsBuffer());
             var source = new CapturedDesktop(pixels, bitmap.PixelWidth, bitmap.PixelHeight);
             var monitor = new Native.Rect(0, 0, source.Width, source.Height);
-            var snapshot = await new MonitorOcr().RecognizeAsync(source, monitor, 0, total);
+            var snapshot = engine == "cpu"
+                ? await new PaddleOcr().RecognizeAsync(source, monitor, 0, total)
+                : await new MonitorOcr().RecognizeAsync(source, monitor, 0, total);
             object Bounds(Native.Rect bounds) => new { bounds.Left, bounds.Top, bounds.Right, bounds.Bottom };
             object Target(CapturedWord word)
             {
@@ -42,10 +54,16 @@ internal static partial class AgentChecks
             }
             var report = new
             {
-                SchemaVersion = 1, Engine = "Windows.Media.Ocr", Preprocessing = "GDI HALFTONE, uniform 2x capped at engine maximum",
+                SchemaVersion = 1, Engine = snapshot.Stages?.Engine ?? "Windows.Media.Ocr",
+                Preprocessing = engine == "cpu" ? $"BGR, longest side {PaddleOcr.DetectorTarget}, dimensions rounded to 32; native perspective crops, height 48" : "GDI HALFTONE, uniform 2x capped at engine maximum",
+                Stages = snapshot.Stages is { } stages ? new { stages.Engine, stages.Detector, stages.Recognizer,
+                    stages.ExecutionPath, stages.ModelLoadMs, stages.PreparationMs, stages.DetectionMs,
+                    stages.RecognitionMs, stages.GeometryMs, stages.GroupingMs, stages.LookupTargetsMs,
+                    stages.DetectedRegions, stages.RecognizedRegions, stages.DetectorTarget,
+                    stages.RegionThreshold, stages.BitmapThreshold, stages.RecognitionThreshold } : null,
                 NativeWidth = source.Width, NativeHeight = source.Height, snapshot.ImageWidth, snapshot.ImageHeight,
                 snapshot.CaptureMs, snapshot.OcrMs, snapshot.TotalMs,
-                Lines = snapshot.Lines.Select(line => new { line.Text, Bounds = Bounds(line.Bounds),
+                Lines = snapshot.Lines.Select(line => new { line.Text, Bounds = Bounds(line.Bounds), line.DetectorConfidence, line.RecognitionConfidence,
                     Words = line.Words.Select(word => new { word.Text, Bounds = Bounds(word.Bounds) }) }),
                 Groups = snapshot.Blocks.Select((block, index) => new { Index = index,
                     Text = string.Join(" ", block.Select(line => line.Text)), Lines = block.Select(line => Array.IndexOf(snapshot.Lines, line)) }),

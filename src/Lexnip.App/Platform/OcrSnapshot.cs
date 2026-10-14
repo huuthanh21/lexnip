@@ -3,11 +3,27 @@ using static Lexnip.App.Platform.Native;
 
 namespace Lexnip.App.Platform;
 
-internal sealed record CapturedWord(string Text, Rect Bounds, CapturedWord? SourceWord = null, int SourceStart = 0);
+internal sealed record OcrPoint(double X, double Y);
+internal sealed record OcrCharacter(string Text, int SourceStart, int TimeStep, float Confidence, OcrPoint[] Corners);
+internal sealed record CapturedWord(string Text, Rect Bounds, CapturedWord? SourceWord = null, int SourceStart = 0)
+{
+    internal OcrCharacter[]? Alignment { get; init; }
+}
+internal sealed record OcrStages(string Engine, string Detector, string Recognizer, string ExecutionPath,
+    double ModelLoadMs, double PreparationMs, double DetectionMs, double RecognitionMs,
+    double GeometryMs, double GroupingMs, double LookupTargetsMs, int DetectedRegions, int RecognizedRegions)
+{
+    internal int DetectorTarget { get; init; }
+    internal float RegionThreshold { get; init; }
+    internal float BitmapThreshold { get; init; }
+    internal float RecognitionThreshold { get; init; }
+}
 // Kept only for the lifetime of the active lookup; never written to diagnostics or disk.
 internal sealed record CapturedDesktop(byte[] Pixels, int Width, int Height);
 internal sealed record CapturedLine(CapturedWord[] Words)
 {
+    internal float? DetectorConfidence { get; init; }
+    internal float? RecognitionConfidence { get; init; }
     internal Rect Bounds => new(Words.Min(w => w.Bounds.Left), Words.Min(w => w.Bounds.Top), Words.Max(w => w.Bounds.Right), Words.Max(w => w.Bounds.Bottom));
     internal string Text => string.Join(" ", Words.Select(w => w.Text));
 }
@@ -20,6 +36,7 @@ internal sealed record LookupContext(string Word, string Text, int TargetStart =
 internal sealed record OcrSnapshot(CapturedLine[] Lines, int ImageWidth, int ImageHeight, double CaptureMs, double OcrMs, double TotalMs)
 {
     internal CapturedDesktop? Desktop { get; init; }
+    internal OcrStages? Stages { get; init; }
     internal CapturedWord[] Words => Lines.SelectMany(l => l.Words).ToArray();
     readonly Lazy<CapturedWord[]> lookupTargets = new(() => OcrLookupTargets.Create(Lines));
     internal CapturedWord[] LookupTargets => lookupTargets.Value;

@@ -34,12 +34,23 @@
     <ProjectReference Include="../Lexnip.Connection/Lexnip.Connection.csproj" />
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260921001" />
     <PackageReference Include="Vortice.Direct2D1" Version="3.8.3" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime.DirectML" Version="1.24.4" />
+    <PackageReference Include="OpenCvSharp4" Version="4.13.0.20260627" />
+    <PackageReference Include="OpenCvSharp4.runtime.win" Version="4.13.0.20260627" />
+    <PackageReference Include="Clipper2" Version="2.0.0" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.4654" PrivateAssets="all" />
+    <Content Include="Assets\Ocr\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <Target Name="PublishWinUIResources" BeforeTargets="ComputeFilesToPublish" DependsOnTargets="Build">
     <ItemGroup>
       <ResolvedFileToPublish Include="$(TargetDir)resources.pri" RelativePath="resources.pri" CopyToPublishDirectory="PreserveNewest" />
       <ResolvedFileToPublish Include="$(TargetDir)App.xbf" RelativePath="App.xbf" CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(TargetDir)App.xbf')" />
+    </ItemGroup>
+  </Target>
+  <!-- WinUI also carries DirectML.dll; publish the version pinned by ONNX Runtime. -->
+  <Target Name="PreferOcrDirectML" AfterTargets="ComputeFilesToPublish" BeforeTargets="_HandleFileConflictsForPublish">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="$(MicrosoftWindowsAppSDKMsixContent)\DirectML.dll" />
     </ItemGroup>
   </Target>
 </Project>
