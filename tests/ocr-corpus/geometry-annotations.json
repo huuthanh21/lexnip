@@ -15,8 +15,8 @@
       { "x": 137, "y": 615, "target": "Quiet", "context": "Quiet tilted words remain.", "targetStart": 0, "expectedBounds": { "left": 99, "top": 597, "right": 179, "bottom": 637 } },
       { "x": 210, "y": 605, "target": "tilted", "context": "Quiet tilted words remain.", "targetStart": 6, "expectedBounds": { "left": 179, "top": 588, "right": 254, "bottom": 626 } },
       { "x": 290, "y": 595, "target": "words", "context": "Quiet tilted words remain.", "targetStart": 13, "expectedBounds": { "left": 255, "top": 577, "right": 343, "bottom": 617 } },
-      { "x": 132, "y": 820, "target": "Soft", "context": "Soft textured words remain.", "targetStart": 0 },
-      { "x": 206, "y": 820, "target": "textured", "context": "Soft textured words remain.", "targetStart": 5 },
+      { "x": 132, "y": 820, "target": "Soft", "context": "Soft textured words remain.", "targetStart": 0, "alignmentBaselineBounds": { "left": 104, "top": 806, "right": 155, "bottom": 838 } },
+      { "x": 206, "y": 820, "target": "textured", "context": "Soft textured words remain.", "targetStart": 5, "alignmentBaselineBounds": { "left": 162, "top": 806, "right": 272, "bottom": 838 } },
       { "x": 133, "y": 1120, "target": "Ornate", "context": "Ornate narrow words remain.", "targetStart": 0 },
       { "x": 240, "y": 1120, "target": "narrow", "context": "Ornate narrow words remain.", "targetStart": 7 },
       { "x": 20, "y": 20, "target": null }
