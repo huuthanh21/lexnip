@@ -1,4 +1,5 @@
-param([Parameter(Mandatory)][string]$Executable, [Parameter(Mandatory)][string]$ReportDirectory)
+param([Parameter(Mandatory)][string]$Executable, [Parameter(Mandatory)][string]$ReportDirectory,
+    [ValidateSet('windows','cpu')][string]$Engine = 'windows')
 $ErrorActionPreference = 'Stop'
 New-Item -ItemType Directory -Force -Path $ReportDirectory | Out-Null
 $results = @()
@@ -6,11 +7,12 @@ foreach ($fixture in (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'annotat
     $image = Join-Path $PSScriptRoot $fixture.image
     $reportPath = [IO.Path]::GetFullPath((Join-Path $ReportDirectory ($fixture.id + '.json')))
     $points = @($fixture.clicks | ForEach-Object { "$($_.x),$($_.y)" })
-    $process = Start-Process -FilePath $Executable -ArgumentList (@('--ocr-image', ('"' + $image + '"'), ('"' + $reportPath + '"')) + $points) -PassThru -WindowStyle Hidden
+    $process = Start-Process -FilePath $Executable -ArgumentList (@('--ocr-image', ('"' + $image + '"'), ('"' + $reportPath + '"'), '--engine', $Engine) + $points) -PassThru -WindowStyle Hidden
     $null = $process.Handle
     $process.WaitForExit()
     if ($process.ExitCode -ne 0) { throw "Replay failed: $reportPath" }
     $report = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json
+    if ($Engine -eq 'cpu' -and $report.stages.executionPath -ne 'CPU') { throw 'CPU replay did not use the requested execution path.' }
     if ($report.nativeWidth -ne $fixture.width -or $report.nativeHeight -ne $fixture.height) { throw 'Native image dimensions changed.' }
     for ($i = 0; $i -lt $fixture.clicks.Count; $i++) {
         $expected = $fixture.clicks[$i]; $actual = $report.clicks[$i]

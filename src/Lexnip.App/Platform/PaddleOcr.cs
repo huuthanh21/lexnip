@@ -1,0 +1,321 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using Clipper2Lib;
+using Microsoft.ML.OnnxRuntime;
+using Microsoft.ML.OnnxRuntime.Tensors;
+using OpenCvSharp;
+using Rect = Lexnip.App.Platform.Native.Rect;
+
+namespace Lexnip.App.Platform;
+
+// Complete native-pixel-to-snapshot operation. No model/session exists before an explicit call.
+internal sealed class PaddleOcr
+{
+    // Frozen screenshot evidence: 1280/.8 omitted ordinary regions; 1920/.4 preserves them.
+    internal const int DetectorTarget = 1920;
+    internal const float RegionThreshold = .4f;
+    internal const float BitmapThreshold = .2f;
+    internal const float RecognitionThreshold = .65f;
+    internal Task<OcrSnapshot> RecognizeAsync(CapturedDesktop source, Rect monitor, double captureMs,
+        Stopwatch total, CancellationToken ct = default) => Task.Run(() => Recognize(source, monitor, captureMs, total, ct), ct);
+
+    static OcrSnapshot Recognize(CapturedDesktop source, Rect monitor, double captureMs, Stopwatch total, CancellationToken ct)
+    {
+        if (source.Width != monitor.Width || source.Height != monitor.Height || source.Width <= 0 || source.Height <= 0 ||
+            source.Pixels.Length != checked(source.Width * source.Height * 4))
+            throw new ArgumentException("Native screenshot dimensions do not match the monitor.");
+        ct.ThrowIfCancellationRequested();
+        var operation = Stopwatch.StartNew();
+        var stage = Stopwatch.StartNew();
+        var root = Path.Combine(AppContext.BaseDirectory, "Assets", "Ocr");
+        Verify(root, "tiny-det.onnx", "193bab7a04fca699a6c82e6abb5b81bdb28177f0abd4062552b04908dafb19f8", ct);
+        Verify(root, "tiny-det.yml", "3ac018be6f97499a08faa3bbdeb33640968d9307f6736d152902747a9f259593", ct);
+        Verify(root, "tiny-rec.onnx", "9ef676d6ed3c88256a2d92c640c44f25b0c40947e111b14b8be8f594091563e6", ct);
+        Verify(root, "tiny-rec.yml", "66170210bad538e83fff3c4a3867e547d6bf20b50d64b20347c4b913f3034ea1", ct);
+        Verify(root, "ppocrv6_tiny_dict.txt", "c5cbe34ef40c29c4df07ed012bf96569cb69a2d2a01a07027e9f13cb832bd9cd", ct);
+        string[] classes = ["", ..File.ReadAllLines(Path.Combine(root, "ppocrv6_tiny_dict.txt")), " "];
+        if (classes.Length != 6906) throw new InvalidDataException("OCR character table does not match the tiny recognizer.");
+        using var options = new SessionOptions { EnableMemoryPattern = false, ExecutionMode = ExecutionMode.ORT_SEQUENTIAL };
+        // Session construction is synchronous: cancellation prevents the next stage, never concurrent disposal.
+        using var detector = new InferenceSession(Path.Combine(root, "tiny-det.onnx"), options);
+        ct.ThrowIfCancellationRequested();
+        using var recognizer = new InferenceSession(Path.Combine(root, "tiny-rec.onnx"), options);
+        ct.ThrowIfCancellationRequested();
+        Contract(detector, 4, null);
+        Contract(recognizer, 3, classes.Length);
+        double loadMs = stage.Elapsed.TotalMilliseconds;
+
+        stage.Restart();
+        using var bgra = new Mat(source.Height, source.Width, MatType.CV_8UC4);
+        Marshal.Copy(source.Pixels, 0, bgra.Data, source.Pixels.Length);
+        using var native = new Mat();
+        Cv2.CvtColor(bgra, native, ColorConversionCodes.BGRA2BGR);
+        double ratio = (double)DetectorTarget / Math.Max(source.Width, source.Height);
+        int width = Math.Max(32, (int)Math.Round((int)(source.Width * ratio) / 32d) * 32);
+        int height = Math.Max(32, (int)Math.Round((int)(source.Height * ratio) / 32d) * 32);
+        using var resized = new Mat();
+        Cv2.Resize(native, resized, new Size(width, height), 0, 0, InterpolationFlags.Linear);
+        var detectorTensor = ImageTensor(resized, width, detection: true);
+        double preparationMs = stage.Elapsed.TotalMilliseconds;
+        ct.ThrowIfCancellationRequested();
+
+        stage.Restart();
+        using var detOutput = Run(detector, detectorTensor, ct);
+        var map = detOutput.Single().AsTensor<float>();
+        if (map.Dimensions.Length != 4 || map.Dimensions[0] != 1 || map.Dimensions[1] != 1)
+            throw new InvalidDataException("Unexpected detector probability map.");
+        double detectionMs = stage.Elapsed.TotalMilliseconds;
+        stage.Restart();
+        var regions = Regions(map, source.Width, source.Height, ct);
+        double geometryMs = stage.Elapsed.TotalMilliseconds;
+        double recognitionMs = 0;
+        int recognized = 0;
+        var lines = new List<CapturedLine>();
+        foreach (var region in regions)
+        {
+            ct.ThrowIfCancellationRequested();
+            stage.Restart();
+            using var crop = Rectify(native, region.Quad);
+            int validWidth = Math.Max(1, Math.Min(3200, (int)Math.Ceiling(48d * crop.Pixels.Width / crop.Pixels.Height)));
+            int tensorWidth = Math.Max(320, validWidth);
+            using var recImage = new Mat();
+            Cv2.Resize(crop.Pixels, recImage, new Size(validWidth, 48), 0, 0, InterpolationFlags.Linear);
+            var input = ImageTensor(recImage, tensorWidth, detection: false);
+            geometryMs += stage.Elapsed.TotalMilliseconds;
+            ct.ThrowIfCancellationRequested();
+            stage.Restart();
+            using var output = Run(recognizer, input, ct);
+            var probabilities = output.Single().AsTensor<float>();
+            var emissions = Decode(probabilities, classes);
+            recognitionMs += stage.Elapsed.TotalMilliseconds;
+            ct.ThrowIfCancellationRequested();
+            if (emissions.Count == 0 || emissions.Average(e => e.Confidence) < RecognitionThreshold) continue;
+            recognized++;
+            stage.Restart();
+            var text = string.Concat(emissions.Select(e => e.Text));
+            var characters = Characters(emissions, probabilities.Dimensions[1], tensorWidth, validWidth, crop, monitor);
+            var words = Regex.Matches(text, @"\S+").Select(m =>
+            {
+                var alignment = characters.Where(c => c.SourceStart < m.Index + m.Length && c.SourceStart + c.Text.Length > m.Index)
+                    .Select(c => c with { SourceStart = c.SourceStart - m.Index }).ToArray();
+                return new CapturedWord(m.Value, Bounds(alignment.SelectMany(c => c.Corners), monitor)) { Alignment = alignment };
+            }).Where(w => w.Bounds.Width > 0 && w.Bounds.Height > 0).ToArray();
+            if (words.Length > 0) lines.Add(new(words) { DetectorConfidence = region.Confidence,
+                RecognitionConfidence = emissions.Average(e => e.Confidence) });
+            geometryMs += stage.Elapsed.TotalMilliseconds;
+        }
+        ct.ThrowIfCancellationRequested();
+        stage.Restart();
+        var snapshot = new OcrSnapshot(lines.OrderBy(l => l.Bounds.Top).ThenBy(l => l.Bounds.Left).ToArray(), width, height,
+            captureMs, operation.Elapsed.TotalMilliseconds, total.Elapsed.TotalMilliseconds) { Desktop = source };
+        _ = snapshot.Blocks;
+        double groupingMs = stage.Elapsed.TotalMilliseconds;
+        stage.Restart();
+        _ = snapshot.LookupTargets;
+        double targetsMs = stage.Elapsed.TotalMilliseconds;
+        ct.ThrowIfCancellationRequested();
+        return snapshot with { OcrMs = operation.Elapsed.TotalMilliseconds, TotalMs = total.Elapsed.TotalMilliseconds,
+            Stages = new("PP-OCRv6", "tiny", "tiny", "CPU", loadMs, preparationMs, detectionMs,
+                recognitionMs, geometryMs, groupingMs, targetsMs, regions.Count, recognized)
+                { DetectorTarget = DetectorTarget, RegionThreshold = RegionThreshold,
+                  BitmapThreshold = BitmapThreshold, RecognitionThreshold = RecognitionThreshold } };
+    }
+
+    static void Verify(string root, string file, string hash, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        using var stream = File.OpenRead(Path.Combine(root, file));
+        if (!Convert.ToHexStringLower(SHA256.HashData(stream)).Equals(hash, StringComparison.Ordinal))
+            throw new InvalidDataException("Bundled OCR asset integrity check failed: " + file);
+    }
+    static void Contract(InferenceSession session, int outputRank, int? classes)
+    {
+        if (session.InputMetadata.Count != 1 || !session.InputMetadata.TryGetValue("x", out var input) ||
+            input.ElementType != typeof(float) || input.Dimensions.Length != 4 || input.Dimensions[1] != 3 ||
+            session.OutputMetadata.Count != 1 || !session.OutputMetadata.TryGetValue("fetch_name_0", out var output) ||
+            output.ElementType != typeof(float) || output.Dimensions.Length != outputRank ||
+            (classes is not null && (input.Dimensions[2] != 48 || output.Dimensions[2] != classes)))
+            throw new InvalidDataException("Bundled OCR model contract does not match its configuration.");
+    }
+    static IDisposableReadOnlyCollection<DisposableNamedOnnxValue> Run(InferenceSession session, DenseTensor<float> tensor, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        using var run = new RunOptions();
+        using var registration = ct.Register(() => run.Terminate = true);
+        try
+        {
+            var result = session.Run([NamedOnnxValue.CreateFromTensor("x", tensor)], session.OutputMetadata.Keys.ToArray(), run);
+            if (ct.IsCancellationRequested) { result.Dispose(); ct.ThrowIfCancellationRequested(); }
+            return result;
+        }
+        catch (OnnxRuntimeException) when (ct.IsCancellationRequested) { throw new OperationCanceledException(ct); }
+    }
+    static DenseTensor<float> ImageTensor(Mat image, int width, bool detection)
+    {
+        int imageWidth = image.Width, imageHeight = image.Height;
+        int plane = width * imageHeight;
+        var data = new float[plane * 3]; // right padding remains normalized neutral zero.
+        var bytes = new byte[imageWidth * imageHeight * 3];
+        Marshal.Copy(image.Data, bytes, 0, bytes.Length);
+        double[] means = [.485, .456, .406], deviations = [.229, .224, .225];
+        for (int y = 0; y < imageHeight; y++)
+            for (int x = 0; x < imageWidth; x++)
+                for (int channel = 0; channel < 3; channel++)
+                {
+                    byte pixel = bytes[(y * imageWidth + x) * 3 + channel];
+                    data[channel * plane + y * width + x] = detection
+                        ? (float)((pixel / 255d - means[channel]) / deviations[channel]) : pixel / 127.5f - 1;
+                }
+        return new(data, [1, 3, imageHeight, width]);
+    }
+
+    sealed record DetectedRegion(Point2f[] Quad, float Confidence);
+    static List<DetectedRegion> Regions(Tensor<float> map, int sourceWidth, int sourceHeight, CancellationToken ct)
+    {
+        int height = map.Dimensions[2], width = map.Dimensions[3];
+        var probabilities = map.ToArray();
+        byte[] bitmap = probabilities.Select(p => (byte)(p > BitmapThreshold ? 255 : 0)).ToArray();
+        using var binary = new Mat(height, width, MatType.CV_8UC1);
+        Marshal.Copy(bitmap, 0, binary.Data, bitmap.Length);
+        Cv2.FindContours(binary, out OpenCvSharp.Point[][] contours, out _, RetrievalModes.List, ContourApproximationModes.ApproxSimple);
+        var result = new List<DetectedRegion>();
+        foreach (var contour in contours.Take(3000))
+        {
+            ct.ThrowIfCancellationRequested();
+            if (contour.Length < 3) continue;
+            var rectangle = Cv2.MinAreaRect(contour);
+            if (Math.Min(rectangle.Size.Width, rectangle.Size.Height) < 3) continue;
+            var box = Order(rectangle.Points());
+            float confidence = (float)Score(box, probabilities, width, height);
+            if (confidence < RegionThreshold) continue;
+            double area = Math.Abs(Cv2.ContourArea(box));
+            double perimeter = Cv2.ArcLength(box, true);
+            if (perimeter <= 0 || area <= 0) continue;
+            // DB unclip: polygon offset with round joins, followed by a new minimum-area rectangle.
+            const double precision = 1024;
+            var path = new Path64(box.Select(p => new Point64(p.X * precision, p.Y * precision)));
+            var offset = new ClipperOffset();
+            offset.AddPath(path, JoinType.Round, EndType.Polygon);
+            var expanded = new Paths64();
+            offset.Execute(area * 1.4 / perimeter * precision, expanded);
+            if (expanded.Count != 1 || expanded[0].Count < 3) continue;
+            var expandedRectangle = Cv2.MinAreaRect(expanded[0].Select(p => new Point2f((float)(p.X / precision), (float)(p.Y / precision))));
+            if (Math.Min(expandedRectangle.Size.Width, expandedRectangle.Size.Height) < 5) continue;
+            var native = Order(expandedRectangle.Points()).Select(p => new Point2f(
+                Math.Clamp(p.X * sourceWidth / width, 0, sourceWidth - 1),
+                Math.Clamp(p.Y * sourceHeight / height, 0, sourceHeight - 1))).ToArray();
+            if (native.All(p => float.IsFinite(p.X) && float.IsFinite(p.Y))) result.Add(new(native, confidence));
+        }
+        return result.OrderBy(q => q.Quad.Min(p => p.Y)).ThenBy(q => q.Quad.Min(p => p.X)).ToList();
+    }
+    static double Score(Point2f[] box, float[] probabilities, int width, int height)
+    {
+        int left = Math.Clamp((int)Math.Floor(box.Min(p => p.X)), 0, width - 1);
+        int top = Math.Clamp((int)Math.Floor(box.Min(p => p.Y)), 0, height - 1);
+        int right = Math.Clamp((int)Math.Ceiling(box.Max(p => p.X)), 0, width - 1);
+        int bottom = Math.Clamp((int)Math.Ceiling(box.Max(p => p.Y)), 0, height - 1);
+        using var mask = new Mat(bottom - top + 1, right - left + 1, MatType.CV_8UC1, Scalar.All(0));
+        // Upstream casts coordinates relative to the mask origin to int32 (truncates, not rounds).
+        Cv2.FillPoly(mask, [box.Select(p => new OpenCvSharp.Point((int)(p.X - left), (int)(p.Y - top))).ToArray()], Scalar.All(1));
+        var bytes = new byte[mask.Width * mask.Height];
+        Marshal.Copy(mask.Data, bytes, 0, bytes.Length);
+        double sum = 0; int count = 0;
+        for (int y = top; y <= bottom; y++)
+            for (int x = left; x <= right; x++)
+                if (bytes[(y - top) * mask.Width + x - left] != 0) { sum += probabilities[y * width + x]; count++; }
+        return count == 0 ? 0 : sum / count;
+    }
+    static Point2f[] Order(Point2f[] points)
+    {
+        var x = points.OrderBy(p => p.X).ToArray();
+        var left = x[..2].OrderBy(p => p.Y).ToArray();
+        var right = x[2..].OrderBy(p => p.Y).ToArray();
+        return [left[0], right[0], right[1], left[1]];
+    }
+    sealed class Crop(Mat pixels, Mat inverse, bool rotated) : IDisposable
+    {
+        internal Mat Pixels { get; } = pixels;
+        internal OcrPoint Project(double x, double y, Rect monitor)
+        {
+            if (rotated) (x, y) = (Pixels.Height - y, x);
+            double denominator = inverse.At<double>(2, 0) * x + inverse.At<double>(2, 1) * y + inverse.At<double>(2, 2);
+            return new(monitor.Left + (inverse.At<double>(0, 0) * x + inverse.At<double>(0, 1) * y + inverse.At<double>(0, 2)) / denominator,
+                monitor.Top + (inverse.At<double>(1, 0) * x + inverse.At<double>(1, 1) * y + inverse.At<double>(1, 2)) / denominator);
+        }
+        public void Dispose() { Pixels.Dispose(); inverse.Dispose(); }
+    }
+    static Crop Rectify(Mat image, Point2f[] quad)
+    {
+        static double Distance(Point2f a, Point2f b) => Math.Sqrt(Math.Pow(a.X - b.X, 2) + Math.Pow(a.Y - b.Y, 2));
+        int width = Math.Max(1, (int)Math.Max(Distance(quad[0], quad[1]), Distance(quad[3], quad[2])));
+        int height = Math.Max(1, (int)Math.Max(Distance(quad[0], quad[3]), Distance(quad[1], quad[2])));
+        Point2f[] destination = [new(0, 0), new(width, 0), new(width, height), new(0, height)];
+        using var transform = Cv2.GetPerspectiveTransform(quad, destination);
+        var inverse = Cv2.GetPerspectiveTransform(destination, quad);
+        var pixels = new Mat();
+        try
+        {
+            Cv2.WarpPerspective(image, pixels, transform, new Size(width, height), InterpolationFlags.Cubic, BorderTypes.Replicate);
+            bool rotated = height / (double)width >= 1.5;
+            if (rotated) Cv2.Rotate(pixels, pixels, RotateFlags.Rotate90Counterclockwise);
+            return new(pixels, inverse, rotated);
+        }
+        catch { pixels.Dispose(); inverse.Dispose(); throw; }
+    }
+    sealed record Emission(string Text, int Start, int First, int Last, float Confidence);
+    static List<Emission> Decode(Tensor<float> output, string[] classes)
+    {
+        if (output.Dimensions.Length != 3 || output.Dimensions[0] != 1 || output.Dimensions[2] != classes.Length)
+            throw new InvalidDataException("Unexpected recognizer class probabilities.");
+        var data = output.ToArray();
+        var result = new List<Emission>();
+        int previous = -1, sourceStart = 0;
+        for (int step = 0; step < output.Dimensions[1]; step++)
+        {
+            int selected = 0; float confidence = data[step * classes.Length];
+            for (int index = 1; index < classes.Length; index++)
+                if (data[step * classes.Length + index] > confidence) { selected = index; confidence = data[step * classes.Length + index]; }
+            if (selected != 0 && selected != previous)
+            {
+                string text = classes[selected];
+                result.Add(new(text, sourceStart, step, step, confidence));
+                sourceStart += text.Length;
+            }
+            else if (selected != 0 && result.Count > 0)
+                result[^1] = result[^1] with { Last = step };
+            previous = selected; // blank resets repeated-letter collapse.
+        }
+        return result;
+    }
+    static OcrCharacter[] Characters(List<Emission> emissions, int steps, int tensorWidth, int validWidth, Crop crop, Rect monitor)
+    {
+        var characters = new List<OcrCharacter>();
+        for (int index = 0; index < emissions.Count; index++)
+        {
+            var emission = emissions[index];
+            double center = (emission.First + emission.Last + 1) / 2d;
+            double left = index == 0 ? Math.Max(0, emission.First - .5) :
+                ((emissions[index - 1].First + emissions[index - 1].Last + 1) / 2d + center) / 2;
+            double right = index == emissions.Count - 1 ? emission.Last + 1.5 :
+                (center + (emissions[index + 1].First + emissions[index + 1].Last + 1) / 2d) / 2;
+            left = Math.Clamp(left * tensorWidth / steps, 0, validWidth) * crop.Pixels.Width / validWidth;
+            right = Math.Clamp(right * tensorWidth / steps, 0, validWidth) * crop.Pixels.Width / validWidth;
+            characters.Add(new(emission.Text, emission.Start, emission.First, emission.Confidence,
+                [crop.Project(left, 0, monitor), crop.Project(right, 0, monitor),
+                 crop.Project(right, crop.Pixels.Height, monitor), crop.Project(left, crop.Pixels.Height, monitor)]));
+        }
+        return characters.ToArray();
+    }
+    static Rect Bounds(IEnumerable<OcrPoint> points, Rect monitor)
+    {
+        var corners = points.ToArray();
+        if (corners.Length == 0) return new();
+        return new(Math.Clamp((int)Math.Floor(corners.Min(p => p.X)), monitor.Left, monitor.Right),
+            Math.Clamp((int)Math.Floor(corners.Min(p => p.Y)), monitor.Top, monitor.Bottom),
+            Math.Clamp((int)Math.Ceiling(corners.Max(p => p.X)), monitor.Left, monitor.Right),
+            Math.Clamp((int)Math.Ceiling(corners.Max(p => p.Y)), monitor.Top, monitor.Bottom));
+    }
+}

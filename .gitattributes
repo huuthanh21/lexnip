@@ -1,0 +1,4 @@
+# Pinned model assets are verified by their upstream byte hashes.
+src/Lexnip.App/Assets/Ocr/*.onnx -text
+src/Lexnip.App/Assets/Ocr/*.yml -text
+src/Lexnip.App/Assets/Ocr/ppocrv6_tiny_dict.txt -text

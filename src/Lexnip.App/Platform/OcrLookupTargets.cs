@@ -10,15 +10,28 @@ internal static class OcrLookupTargets
     internal static CapturedWord[] Create(CapturedLine[] lines)
     {
         var targets = new List<CapturedWord>();
-        using var write = DWrite.DWriteCreateFactory<IDWriteFactory>();
-        using var format = write.CreateTextFormat("Segoe UI", 16);
-        format.WordWrapping = WordWrapping.NoWrap;
         foreach (var source in lines.SelectMany(l => l.Words))
         {
             if (OcrSnapshot.IsLookupTarget(source.Text)) { targets.Add(source); continue; }
             var parts = Regex.Matches(source.Text, @"[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*")
                 .Where(m => OcrSnapshot.IsLookupTarget(m.Value)).ToArray();
             if (parts.Length == 0 || source.Bounds.Width <= 0) continue;
+            if (source.Alignment is { } alignment)
+            {
+                foreach (var part in parts)
+                {
+                    var corners = alignment.Where(c => c.SourceStart < part.Index + part.Length &&
+                        c.SourceStart + c.Text.Length > part.Index).SelectMany(c => c.Corners).ToArray();
+                    if (corners.Length == 0) continue;
+                    targets.Add(new(part.Value, new Rect((int)Math.Floor(corners.Min(p => p.X)),
+                        (int)Math.Floor(corners.Min(p => p.Y)), (int)Math.Ceiling(corners.Max(p => p.X)),
+                        (int)Math.Ceiling(corners.Max(p => p.Y))), source, part.Index));
+                }
+                continue;
+            }
+            using var write = DWrite.DWriteCreateFactory<IDWriteFactory>();
+            using var format = write.CreateTextFormat("Segoe UI", 16);
+            format.WordWrapping = WordWrapping.NoWrap;
             using var layout = write.CreateTextLayout(source.Text, format, float.MaxValue, float.MaxValue);
             double width = layout.Metrics.WidthIncludingTrailingWhitespace;
             if (width <= 0) continue;
