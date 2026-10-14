@@ -20,7 +20,6 @@ internal sealed class DesktopCapture(MonitorOcr ocr) : IMonitorCapture
                 var total = Stopwatch.StartNew(); var monitor = MonitorBounds(cursor);
                 bool shellVisible = IsWindowVisible(ShellHwnd) && !IsIconic(ShellHwnd);
                 var capture = Stopwatch.StartNew();
-                Windows.Graphics.Imaging.SoftwareBitmap? bitmap = null;
                 CapturedDesktop? desktop = null;
                 try
                 {
@@ -33,7 +32,7 @@ internal sealed class DesktopCapture(MonitorOcr ocr) : IMonitorCapture
                         if (IsWindowVisible(ShellHwnd)) throw new InvalidOperationException("Cannot hide Lexnip settings for clean capture.");
                     }
                     DwmFlush(); ct.ThrowIfCancellationRequested(); Interlocked.Increment(ref Count);
-                    bitmap = MonitorOcr.Capture(monitor, ocr.MaximumDimension, out desktop);
+                    desktop = MonitorOcr.CaptureNative(monitor);
                 }
                 finally
                 {
@@ -41,14 +40,11 @@ internal sealed class DesktopCapture(MonitorOcr ocr) : IMonitorCapture
                     Overlay?.RestoreAfterCapture();
                 }
                 capture.Stop();
-                using (bitmap)
-                {
-                    ct.ThrowIfCancellationRequested();
-                    var result = (await ocr.RecognizeAsync(bitmap!, monitor, capture.Elapsed.TotalMilliseconds, total)) with { Desktop = desktop };
-                    ct.ThrowIfCancellationRequested();
-                    AppEvidence.Write("capture-complete", $"count={Count}; captureMs={result.CaptureMs:F1}; ocrMs={result.OcrMs:F1}; totalMs={result.TotalMs:F1}; words={result.Words.Length}; ownUiExcluded=true");
-                    return result;
-                }
+                ct.ThrowIfCancellationRequested();
+                var result = await ocr.RecognizeAsync(desktop!, monitor, capture.Elapsed.TotalMilliseconds, total, ct);
+                ct.ThrowIfCancellationRequested();
+                AppEvidence.Write("capture-complete", $"count={Count}; captureMs={result.CaptureMs:F1}; ocrMs={result.OcrMs:F1}; totalMs={result.TotalMs:F1}; words={result.Words.Length}; ownUiExcluded=true");
+                return result;
             }, ct);
         }
         finally { gate.Release(); }

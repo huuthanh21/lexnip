@@ -33,13 +33,18 @@ internal sealed class MonitorOcr
         double ratio = Math.Min(2, (double)max / Math.Max(monitor.Width, monitor.Height));
         return (Math.Max(1, (int)Math.Floor(monitor.Width * ratio)), Math.Max(1, (int)Math.Floor(monitor.Height * ratio)));
     }
+    // Compatibility for diagnostic callers; live capture uses CaptureNative directly.
     internal static SoftwareBitmap Capture(Rect monitor, int maximum)
         => Capture(monitor, maximum, out _);
     internal static SoftwareBitmap Capture(Rect monitor, int maximum, out CapturedDesktop captured)
     {
-        var size = ImageSize(monitor, maximum);
+        captured = CaptureNative(monitor);
+        return Prepare(captured, maximum);
+    }
+    internal static CapturedDesktop CaptureNative(Rect monitor)
+    {
         var desktop = GetDC(0); Require(desktop != 0, "desktop DC");
-        nint dc = 0, bitmap = 0, old = 0, scaledDc = 0, scaledBitmap = 0, scaledOld = 0;
+        nint dc = 0, bitmap = 0, old = 0;
         try
         {
             dc = CreateCompatibleDC(desktop); Require(dc != 0, "capture DC");
@@ -48,22 +53,43 @@ internal sealed class MonitorOcr
             old = SelectObject(dc, bitmap);
             Require(StretchBlt(dc, 0, 0, monitor.Width, monitor.Height, desktop, monitor.Left, monitor.Top, monitor.Width, monitor.Height, 0x40CC0020), "monitor StretchBlt");
             Require(GdiFlush(), "capture GDI flush before CPU readback");
-            var original = new byte[checked(monitor.Width * monitor.Height * 4)];
-            Marshal.Copy(bits, original, 0, original.Length);
-            captured = new(original, monitor.Width, monitor.Height);
-            if (size.Width == monitor.Width && size.Height == monitor.Height)
-                return SoftwareBitmap.CreateCopyFromBuffer(original.AsBuffer(), BitmapPixelFormat.Bgra8, size.Width, size.Height, BitmapAlphaMode.Ignore);
-            // Keep the selection backdrop at native resolution while scaling only the OCR input.
-            scaledDc = CreateCompatibleDC(desktop); Require(scaledDc != 0, "scaled capture DC");
+            var pixels = new byte[checked(monitor.Width * monitor.Height * 4)];
+            Marshal.Copy(bits, pixels, 0, pixels.Length);
+            return new(pixels, monitor.Width, monitor.Height);
+        }
+        finally
+        {
+            if (old != 0) SelectObject(dc, old);
+            if (bitmap != 0) DeleteObject(bitmap);
+            if (dc != 0) DeleteDC(dc);
+            ReleaseDC(0, desktop);
+        }
+    }
+    static SoftwareBitmap Prepare(CapturedDesktop source, int maximum)
+    {
+        var size = ImageSize(new(0, 0, source.Width, source.Height), maximum);
+        if (size.Width == source.Width && size.Height == source.Height)
+            return SoftwareBitmap.CreateCopyFromBuffer(source.Pixels.AsBuffer(), BitmapPixelFormat.Bgra8, source.Width, source.Height, BitmapAlphaMode.Ignore);
+        // Both file replay and live capture rescale identical frozen BGRA pixels using GDI HALFTONE.
+        var screen = GetDC(0); Require(screen != 0, "rescale DC");
+        nint dc = 0, bitmap = 0, old = 0, scaledDc = 0, scaledBitmap = 0, scaledOld = 0;
+        try
+        {
+            dc = CreateCompatibleDC(screen); Require(dc != 0, "source DC");
+            var info = new BitmapInfo { Size = 40, Width = source.Width, Height = -source.Height, Planes = 1, BitCount = 32 };
+            bitmap = CreateDIBSection(screen, ref info, 0, out var bits, 0, 0); Require(bitmap != 0, "source DIB");
+            old = SelectObject(dc, bitmap);
+            Marshal.Copy(source.Pixels, 0, bits, source.Pixels.Length);
+            scaledDc = CreateCompatibleDC(screen); Require(scaledDc != 0, "scaled capture DC");
             info.Width = size.Width; info.Height = -size.Height;
-            scaledBitmap = CreateDIBSection(desktop, ref info, 0, out var scaledBits, 0, 0); Require(scaledBitmap != 0, "scaled capture DIB");
+            scaledBitmap = CreateDIBSection(screen, ref info, 0, out var scaledBits, 0, 0); Require(scaledBitmap != 0, "scaled capture DIB");
             scaledOld = SelectObject(scaledDc, scaledBitmap);
-            SetStretchBltMode(scaledDc, 4); // HALFTONE for enlargement or size-limit downsampling.
-            Require(StretchBlt(scaledDc, 0, 0, size.Width, size.Height, dc, 0, 0, monitor.Width, monitor.Height, 0x00CC0020), "OCR rescale");
+            SetStretchBltMode(scaledDc, 4);
+            Require(StretchBlt(scaledDc, 0, 0, size.Width, size.Height, dc, 0, 0, source.Width, source.Height, 0x00CC0020), "OCR rescale");
             Require(GdiFlush(), "scaled capture flush");
-            var bytes = new byte[checked(size.Width * size.Height * 4)];
-            Marshal.Copy(scaledBits, bytes, 0, bytes.Length);
-            return SoftwareBitmap.CreateCopyFromBuffer(bytes.AsBuffer(), BitmapPixelFormat.Bgra8, size.Width, size.Height, BitmapAlphaMode.Ignore);
+            var pixels = new byte[checked(size.Width * size.Height * 4)];
+            Marshal.Copy(scaledBits, pixels, 0, pixels.Length);
+            return SoftwareBitmap.CreateCopyFromBuffer(pixels.AsBuffer(), BitmapPixelFormat.Bgra8, size.Width, size.Height, BitmapAlphaMode.Ignore);
         }
         finally
         {
@@ -73,10 +99,24 @@ internal sealed class MonitorOcr
             if (old != 0) SelectObject(dc, old);
             if (bitmap != 0) DeleteObject(bitmap);
             if (dc != 0) DeleteDC(dc);
-            ReleaseDC(0, desktop);
+            ReleaseDC(0, screen);
         }
     }
-    internal async Task<OcrSnapshot> RecognizeAsync(SoftwareBitmap bitmap, Rect monitor, double captureMs, Stopwatch total)
+    // Approved screenshot-to-snapshot seam: native source pixels, including engine preparation.
+    internal async Task<OcrSnapshot> RecognizeAsync(CapturedDesktop source, Rect monitor, double captureMs, Stopwatch total, CancellationToken ct = default)
+    {
+        if (source.Width != monitor.Width || source.Height != monitor.Height ||
+            source.Pixels.Length != checked(source.Width * source.Height * 4))
+            throw new ArgumentException("Native screenshot dimensions do not match the monitor.");
+        ct.ThrowIfCancellationRequested();
+        using var bitmap = Prepare(source, MaximumDimension);
+        ct.ThrowIfCancellationRequested();
+        var snapshot = await RecognizeBitmapAsync(bitmap, monitor, captureMs, total);
+        ct.ThrowIfCancellationRequested();
+        _ = snapshot.LookupTargets;
+        return snapshot with { Desktop = source, TotalMs = total.Elapsed.TotalMilliseconds };
+    }
+    async Task<OcrSnapshot> RecognizeBitmapAsync(SoftwareBitmap bitmap, Rect monitor, double captureMs, Stopwatch total)
     {
         var watch = Stopwatch.StartNew();
         var result = await engine.RecognizeAsync(bitmap);

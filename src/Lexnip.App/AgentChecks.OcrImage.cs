@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices.WindowsRuntime;
+using System.Text.Json;
 using Windows.Graphics.Imaging;
 using Windows.Storage;
 using Lexnip.App.Platform;
@@ -7,27 +9,57 @@ namespace Lexnip.App;
 
 internal static partial class AgentChecks
 {
-    // Explicit file replay only; normal captures never persist recognized text.
-    internal static async Task<int> RunOcrImageAsync(string imagePath, string reportPath)
+    // Explicit file replay only; normal captures never persist recognized text or pixels.
+    internal static async Task<int> RunOcrImageAsync(string imagePath, string reportPath, string[]? clickPoints = null)
     {
+        var options = new JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
         try
         {
+            var points = (clickPoints ?? []).Select(value =>
+            {
+                var pair = value.Split(',');
+                if (pair.Length != 2) throw new ArgumentException("Click points must be x,y in native image coordinates.");
+                return new Native.Point(int.Parse(pair[0]), int.Parse(pair[1]));
+            }).ToArray();
+            var total = Stopwatch.StartNew();
             var file = await StorageFile.GetFileFromPathAsync(Path.GetFullPath(imagePath));
             using var stream = await file.OpenReadAsync();
             var decoder = await BitmapDecoder.CreateAsync(stream);
-            var ocr = new MonitorOcr();
-            var monitor = new Native.Rect(0, 0, (int)decoder.PixelWidth, (int)decoder.PixelHeight);
-            var size = MonitorOcr.ImageSize(monitor, ocr.MaximumDimension);
             using var bitmap = await decoder.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore,
-                new BitmapTransform { ScaledWidth = (uint)size.Width, ScaledHeight = (uint)size.Height, InterpolationMode = BitmapInterpolationMode.Fant },
-                ExifOrientationMode.IgnoreExifOrientation, ColorManagementMode.DoNotColorManage);
-            var snapshot = await ocr.RecognizeAsync(bitmap, monitor, 0, Stopwatch.StartNew());
-            var report = snapshot.Lines.Select(l => string.Join(" | ", l.Words.Select(w =>
-                $"{w.Text} [{w.Bounds.Left},{w.Bounds.Top},{w.Bounds.Right},{w.Bounds.Bottom}] selectable={LookupController.IsLookupTarget(w.Text)}")));
-            File.WriteAllLines(reportPath, report.Concat(["LOOKUP TARGETS"]).Concat(snapshot.LookupTargets.Select(w =>
-                $"{OcrSnapshot.CleanWord(w.Text)} [{w.Bounds.Left},{w.Bounds.Top},{w.Bounds.Right},{w.Bounds.Bottom}] selectable=True")));
+                new BitmapTransform(), ExifOrientationMode.IgnoreExifOrientation, ColorManagementMode.DoNotColorManage);
+            var pixels = new byte[checked(bitmap.PixelWidth * bitmap.PixelHeight * 4)];
+            bitmap.CopyToBuffer(pixels.AsBuffer());
+            var source = new CapturedDesktop(pixels, bitmap.PixelWidth, bitmap.PixelHeight);
+            var monitor = new Native.Rect(0, 0, source.Width, source.Height);
+            var snapshot = await new MonitorOcr().RecognizeAsync(source, monitor, 0, total);
+            object Bounds(Native.Rect bounds) => new { bounds.Left, bounds.Top, bounds.Right, bounds.Bottom };
+            object Target(CapturedWord word)
+            {
+                var context = snapshot.Context(word);
+                return new { Text = context.Word, Bounds = Bounds(word.Bounds), SourceText = (word.SourceWord ?? word).Text,
+                    word.SourceStart, Context = new { context.Text, context.TargetStart },
+                    Group = Array.FindIndex(snapshot.Blocks, block => block.Any(line => line.Words.Contains(word.SourceWord ?? word))) };
+            }
+            var report = new
+            {
+                SchemaVersion = 1, Engine = "Windows.Media.Ocr", Preprocessing = "GDI HALFTONE, uniform 2x capped at engine maximum",
+                NativeWidth = source.Width, NativeHeight = source.Height, snapshot.ImageWidth, snapshot.ImageHeight,
+                snapshot.CaptureMs, snapshot.OcrMs, snapshot.TotalMs,
+                Lines = snapshot.Lines.Select(line => new { line.Text, Bounds = Bounds(line.Bounds),
+                    Words = line.Words.Select(word => new { word.Text, Bounds = Bounds(word.Bounds) }) }),
+                Groups = snapshot.Blocks.Select((block, index) => new { Index = index,
+                    Text = string.Join(" ", block.Select(line => line.Text)), Lines = block.Select(line => Array.IndexOf(snapshot.Lines, line)) }),
+                Targets = snapshot.LookupTargets.Select(Target),
+                Clicks = points.Select(point => new { point.X, point.Y,
+                    Target = snapshot.SelectionTarget(point) is { } target ? Target(target) : null })
+            };
+            File.WriteAllText(reportPath, JsonSerializer.Serialize(report, options));
             return 0;
         }
-        catch (Exception error) { File.WriteAllText(reportPath, "FAIL " + error.Message); return 1; }
+        catch (Exception error)
+        {
+            File.WriteAllText(reportPath, JsonSerializer.Serialize(new { SchemaVersion = 1, Failure = error.Message }, options));
+            return 1;
+        }
     }
 }

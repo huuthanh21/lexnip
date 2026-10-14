@@ -9,7 +9,7 @@ internal static class Program
         if (args.Length >= 3 && args[0] == "--ocr-image")
         {
             WinRT.ComWrappersSupport.InitializeComWrappers();
-            return AgentChecks.RunOcrImageAsync(args[1], args[2]).GetAwaiter().GetResult();
+            return AgentChecks.RunOcrImageAsync(args[1], args[2], args[3..]).GetAwaiter().GetResult();
         }
         using var instance = new Mutex(true, AppProfile.MutexName, out var created);
         if (args.Contains("--quit")) return created || InstanceControl.Send(InstanceControl.QuitMessage) ? 0 : 2;
