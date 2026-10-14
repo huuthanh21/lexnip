@@ -1,0 +1,174 @@
+[
+  {
+    "height": 1440,
+    "clicks": [
+      {
+        "x": 250,
+        "context": "A weary detective waited. A detective returned. The well-known detective did not leave.",
+        "y": 115,
+        "targetStart": 8,
+        "target": "detective"
+      },
+      {
+        "x": 490,
+        "context": "A weary detective waited. A detective returned. The well-known detective did not leave.",
+        "y": 115,
+        "targetStart": 28,
+        "target": "detective"
+      },
+      {
+        "x": 20,
+        "y": 20,
+        "target": null
+      },
+      {
+        "x": 210,
+        "y": 150,
+        "target": "well-known",
+        "context": "A weary detective waited. A detective returned. The well-known detective did not leave.",
+        "targetStart": 52
+      },
+      {
+        "x": 132,
+        "y": 415,
+        "target": "Don't",
+        "context": "Don't leave the folder/file.txt behind.",
+        "targetStart": 0
+      },
+      {
+        "x": 305,
+        "y": 415,
+        "target": "folder",
+        "context": "Don't leave the folder/file.txt behind.",
+        "targetStart": 16
+      },
+      {
+        "x": 135,
+        "y": 715,
+        "target": "Small",
+        "context": "Small bright words remain selectable.",
+        "targetStart": 0
+      }
+    ],
+    "id": "ordinary",
+    "image": "ordinary.png",
+    "width": 2560
+  },
+  {
+    "width": 2560,
+    "image": "reported-folders.png",
+    "clicks": [
+      {
+        "x": 212,
+        "context": ".agents",
+        "y": 172,
+        "targetStart": 1,
+        "target": "agents",
+        "expectedBounds": {
+          "left": 195,
+          "top": 162,
+          "right": 255,
+          "bottom": 182
+        }
+      },
+      {
+        "x": 212,
+        "context": ".artifacts",
+        "y": 200,
+        "targetStart": 1,
+        "target": "artifacts",
+        "expectedBounds": {
+          "left": 195,
+          "top": 190,
+          "right": 255,
+          "bottom": 210
+        }
+      },
+      {
+        "x": 212,
+        "context": ".scratch",
+        "y": 228,
+        "targetStart": 1,
+        "target": "scratch",
+        "expectedBounds": {
+          "left": 195,
+          "top": 218,
+          "right": 255,
+          "bottom": 238
+        }
+      },
+      {
+        "x": 212,
+        "context": "dist",
+        "y": 256,
+        "targetStart": 0,
+        "target": "dist",
+        "expectedBounds": {
+          "left": 195,
+          "top": 246,
+          "right": 255,
+          "bottom": 266
+        }
+      },
+      {
+        "x": 212,
+        "context": "docs",
+        "y": 284,
+        "targetStart": 0,
+        "target": "docs",
+        "expectedBounds": {
+          "left": 195,
+          "top": 274,
+          "right": 255,
+          "bottom": 294
+        }
+      },
+      {
+        "x": 212,
+        "context": "scripts",
+        "y": 312,
+        "targetStart": 0,
+        "target": "scripts",
+        "expectedBounds": {
+          "left": 195,
+          "top": 302,
+          "right": 255,
+          "bottom": 322
+        }
+      },
+      {
+        "x": 212,
+        "context": "src",
+        "y": 340,
+        "targetStart": 0,
+        "target": "src",
+        "expectedBounds": {
+          "left": 195,
+          "top": 330,
+          "right": 255,
+          "bottom": 350
+        }
+      },
+      {
+        "x": 212,
+        "context": "tests",
+        "y": 368,
+        "targetStart": 0,
+        "target": "tests",
+        "expectedBounds": {
+          "left": 195,
+          "top": 358,
+          "right": 255,
+          "bottom": 378
+        }
+      },
+      {
+        "x": 1200,
+        "y": 800,
+        "target": null
+      }
+    ],
+    "id": "reported-folders",
+    "height": 1440
+  }
+]
