@@ -11,7 +11,7 @@ internal static partial class AgentChecks
 {
     // Opt-in process/resource observations through the complete native screenshot boundary.
     // No production sampling, test hooks, screenshots, source text or providers are involved.
-    internal static async Task<int> RunOcrLifetimeAsync(string imagePath, string reportPath)
+    internal static async Task<int> RunOcrLifetimeAsync(string imagePath, string reportPath, string engine = "auto", string? gpuFailure = null)
     {
         var observations = new List<object>();
         var assertions = new List<string>();
@@ -23,14 +23,19 @@ internal static partial class AgentChecks
             {
                 using var process = Process.GetCurrentProcess();
                 process.Refresh();
-                return new { process.PrivateMemorySize64, process.WorkingSet64, process.HandleCount,
+                return new { Utc = DateTime.UtcNow, process.PrivateMemorySize64, process.WorkingSet64, process.HandleCount,
                     Threads = process.Threads.Count, CpuMs = process.TotalProcessorTime.TotalMilliseconds };
             }
             object StageInfo(OcrStages stages) => new { stages.Engine, stages.Detector, stages.Recognizer,
                 stages.ExecutionPath, stages.ModelLoadMs, stages.PreparationMs, stages.DetectionMs,
                 stages.RecognitionMs, stages.GeometryMs, stages.GroupingMs, stages.LookupTargetsMs, stages.CleanupMs,
+                stages.FailedAttemptMs, stages.FallbackCount, stages.FailureCategory, stages.FailureStage,
                 stages.DetectedRegions, stages.RecognizedRegions };
-            var ocr = new PaddleOcr();
+            var execution = engine switch { "cpu" => OcrExecution.Cpu, "gpu" => OcrExecution.Gpu, "auto" => OcrExecution.Auto,
+                _ => throw new ArgumentException("Lifetime engine must be cpu, gpu or auto.") };
+            if (gpuFailure is not null && (engine != "auto" || gpuFailure is not ("init" or "inference")))
+                throw new ArgumentException("Forced lifetime GPU failure requires auto and init or inference.");
+            var ocr = new PaddleOcr(execution, gpuFailure is null ? null : () => DiagnosticGpuOptions(gpuFailure));
             using (var process = Process.GetCurrentProcess())
                 if (process.Modules.Cast<ProcessModule>().Any(module => module.ModuleName.Equals("onnxruntime.dll", StringComparison.OrdinalIgnoreCase)))
                     throw new InvalidOperationException("Constructing the OCR operation loaded the native inference runtime.");
@@ -46,10 +51,12 @@ internal static partial class AgentChecks
             var monitor = new Native.Rect(0, 0, source.Width, source.Height);
             var total = Stopwatch.StartNew();
             var first = await ocr.RecognizeAsync(source, monitor, 0, total);
-            if (first.LookupTargets.Length == 0 || first.Stages?.ExecutionPath != "CPU")
-                throw new InvalidOperationException("The supplied fixture did not produce selectable CPU OCR.");
+            if (first.LookupTargets.Length == 0 || first.Stages?.ExecutionPath is not ("CPU" or "DirectML"))
+                throw new InvalidOperationException("The supplied fixture did not produce selectable OCR.");
             observations.Add(new { Phase = "first-complete", first.OcrMs, first.TotalMs, Stages = StageInfo(first.Stages), Resources = Resources() });
-            assertions.Add("Complete screenshot operation returned selectable CPU output after scoped cleanup.");
+            if (gpuFailure is not null && (first.Stages.FallbackCount != 1 || first.Stages.ExecutionPath != "CPU"))
+                throw new InvalidOperationException("Forced GPU failure did not finish scoped recovery.");
+            assertions.Add("Complete screenshot operation returned selectable output after scoped cleanup.");
 
             // Measure another fresh-session operation after one-time CLR/OpenCV initialization.
             total.Restart();
@@ -76,7 +83,7 @@ internal static partial class AgentChecks
             {
                 total.Restart();
                 var snapshot = await ocr.RecognizeAsync(source, monitor, 0, total);
-                if (snapshot.LookupTargets.Length != first.LookupTargets.Length || snapshot.Stages?.ExecutionPath != "CPU")
+                if (snapshot.LookupTargets.Length != first.LookupTargets.Length || snapshot.Stages?.ExecutionPath != first.Stages.ExecutionPath)
                     throw new InvalidOperationException("Fresh OCR after cancellation did not reproduce the fixture.");
                 observations.Add(new { Phase = "fresh-complete", Attempt = attempt + 1,
                     snapshot.OcrMs, snapshot.TotalMs, Stages = StageInfo(snapshot.Stages), Resources = Resources() });
@@ -90,8 +97,8 @@ internal static partial class AgentChecks
             assertions.Add("An empty screenshot completed with zero groups/targets and retained native pixels.");
             observations.Add(new { Phase = "empty-complete", empty.OcrMs, empty.TotalMs, Stages = StageInfo(empty.Stages!), Resources = Resources() });
             observations.Add(new { Phase = "idle-after", Resources = Resources() });
-            await Task.Delay(500);
-            observations.Add(new { Phase = "idle-after-500ms", Resources = Resources() });
+            await Task.Delay(2000);
+            observations.Add(new { Phase = "idle-after-2000ms", Resources = Resources() });
             GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
             observations.Add(new { Phase = "idle-after-explicit-diagnostic-gc", Resources = Resources() });
             File.WriteAllText(reportPath, JsonSerializer.Serialize(new { Passed = true, Assertions = assertions,

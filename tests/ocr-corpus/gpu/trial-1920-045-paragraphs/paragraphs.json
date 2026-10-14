@@ -1,0 +1,2410 @@
+{
+  "schemaVersion": 1,
+  "engine": "PP-OCRv6",
+  "preprocessing": "BGR, longest side 1920, dimensions rounded to 32; native perspective crops, height 48",
+  "stages": {
+    "engine": "PP-OCRv6",
+    "detector": "small",
+    "recognizer": "tiny",
+    "executionPath": "DirectML",
+    "modelLoadMs": 724.5474,
+    "preparationMs": 80.9718,
+    "detectionMs": 127.6683,
+    "recognitionMs": 247.81419999999997,
+    "geometryMs": 99.3844,
+    "groupingMs": 9.3128,
+    "lookupTargetsMs": 25.8185,
+    "cleanupMs": 418.25340000000006,
+    "failedAttemptMs": 0,
+    "fallbackCount": 0,
+    "failureCategory": null,
+    "failureStage": null,
+    "detectedRegions": 14,
+    "recognizedRegions": 14,
+    "detectorTarget": 1920,
+    "regionThreshold": 0.45,
+    "bitmapThreshold": 0.2,
+    "recognitionThreshold": 0.65
+  },
+  "nativeWidth": 2560,
+  "nativeHeight": 1440,
+  "monitorLeft": 0,
+  "monitorTop": 0,
+  "imageWidth": 1920,
+  "imageHeight": 1088,
+  "captureMs": 0,
+  "ocrMs": 1736.2652,
+  "totalMs": 1825.5991,
+  "lines": [
+    {
+      "text": "The detective waited. Rain fell.",
+      "bounds": {
+        "left": 104,
+        "top": 109,
+        "right": 480,
+        "bottom": 132
+      },
+      "detectorConfidence": 0.86635447,
+      "recognitionConfidence": 0.99799556,
+      "words": [
+        {
+          "text": "The",
+          "bounds": {
+            "left": 104,
+            "top": 109,
+            "right": 151,
+            "bottom": 132
+          }
+        },
+        {
+          "text": "detective",
+          "bounds": {
+            "left": 159,
+            "top": 109,
+            "right": 270,
+            "bottom": 132
+          }
+        },
+        {
+          "text": "waited.",
+          "bounds": {
+            "left": 278,
+            "top": 109,
+            "right": 365,
+            "bottom": 132
+          }
+        },
+        {
+          "text": "Rain",
+          "bounds": {
+            "left": 375,
+            "top": 109,
+            "right": 427,
+            "bottom": 132
+          }
+        },
+        {
+          "text": "fell.",
+          "bounds": {
+            "left": 435,
+            "top": 109,
+            "right": 480,
+            "bottom": 132
+          }
+        }
+      ]
+    },
+    {
+      "text": "Lanterns glimmer above the quiet harbor.",
+      "bounds": {
+        "left": 1206,
+        "top": 110,
+        "right": 1717,
+        "bottom": 136
+      },
+      "detectorConfidence": 0.8755896,
+      "recognitionConfidence": 0.99822676,
+      "words": [
+        {
+          "text": "Lanterns",
+          "bounds": {
+            "left": 1206,
+            "top": 111,
+            "right": 1309,
+            "bottom": 132
+          }
+        },
+        {
+          "text": "glimmer",
+          "bounds": {
+            "left": 1318,
+            "top": 110,
+            "right": 1421,
+            "bottom": 136
+          }
+        },
+        {
+          "text": "above",
+          "bounds": {
+            "left": 1429,
+            "top": 110,
+            "right": 1502,
+            "bottom": 132
+          }
+        },
+        {
+          "text": "the",
+          "bounds": {
+            "left": 1510,
+            "top": 110,
+            "right": 1550,
+            "bottom": 132
+          }
+        },
+        {
+          "text": "quiet",
+          "bounds": {
+            "left": 1559,
+            "top": 110,
+            "right": 1622,
+            "bottom": 136
+          }
+        },
+        {
+          "text": "harbor.",
+          "bounds": {
+            "left": 1631,
+            "top": 110,
+            "right": 1717,
+            "bottom": 132
+          }
+        }
+      ]
+    },
+    {
+      "text": "The detective returned to the harbor.",
+      "bounds": {
+        "left": 104,
+        "top": 147,
+        "right": 562,
+        "bottom": 170
+      },
+      "detectorConfidence": 0.9373334,
+      "recognitionConfidence": 0.97921413,
+      "words": [
+        {
+          "text": "The",
+          "bounds": {
+            "left": 104,
+            "top": 147,
+            "right": 151,
+            "bottom": 170
+          }
+        },
+        {
+          "text": "detective",
+          "bounds": {
+            "left": 159,
+            "top": 147,
+            "right": 271,
+            "bottom": 170
+          }
+        },
+        {
+          "text": "returned",
+          "bounds": {
+            "left": 280,
+            "top": 147,
+            "right": 385,
+            "bottom": 170
+          }
+        },
+        {
+          "text": "to",
+          "bounds": {
+            "left": 393,
+            "top": 150,
+            "right": 419,
+            "bottom": 170
+          }
+        },
+        {
+          "text": "the",
+          "bounds": {
+            "left": 426,
+            "top": 147,
+            "right": 466,
+            "bottom": 170
+          }
+        },
+        {
+          "text": "harbor.",
+          "bounds": {
+            "left": 476,
+            "top": 147,
+            "right": 562,
+            "bottom": 170
+          }
+        }
+      ]
+    },
+    {
+      "text": "Don\u0027t leave the folder/file.txt behind.",
+      "bounds": {
+        "left": 1206,
+        "top": 148,
+        "right": 1659,
+        "bottom": 173
+      },
+      "detectorConfidence": 0.8703726,
+      "recognitionConfidence": 0.968901,
+      "words": [
+        {
+          "text": "Don\u0027t",
+          "bounds": {
+            "left": 1206,
+            "top": 149,
+            "right": 1272,
+            "bottom": 170
+          }
+        },
+        {
+          "text": "leave",
+          "bounds": {
+            "left": 1281,
+            "top": 148,
+            "right": 1343,
+            "bottom": 170
+          }
+        },
+        {
+          "text": "the",
+          "bounds": {
+            "left": 1351,
+            "top": 148,
+            "right": 1391,
+            "bottom": 170
+          }
+        },
+        {
+          "text": "folder/file.txt",
+          "bounds": {
+            "left": 1399,
+            "top": 148,
+            "right": 1560,
+            "bottom": 173
+          }
+        },
+        {
+          "text": "behind.",
+          "bounds": {
+            "left": 1569,
+            "top": 148,
+            "right": 1659,
+            "bottom": 170
+          }
+        }
+      ]
+    },
+    {
+      "text": "The well-known detective stayed.",
+      "bounds": {
+        "left": 105,
+        "top": 185,
+        "right": 515,
+        "bottom": 213
+      },
+      "detectorConfidence": 0.79015046,
+      "recognitionConfidence": 0.9876852,
+      "words": [
+        {
+          "text": "The",
+          "bounds": {
+            "left": 105,
+            "top": 185,
+            "right": 151,
+            "bottom": 208
+          }
+        },
+        {
+          "text": "well-known",
+          "bounds": {
+            "left": 159,
+            "top": 185,
+            "right": 300,
+            "bottom": 208
+          }
+        },
+        {
+          "text": "detective",
+          "bounds": {
+            "left": 310,
+            "top": 185,
+            "right": 421,
+            "bottom": 208
+          }
+        },
+        {
+          "text": "stayed.",
+          "bounds": {
+            "left": 430,
+            "top": 186,
+            "right": 515,
+            "bottom": 213
+          }
+        }
+      ]
+    },
+    {
+      "text": "The lights remain bright.",
+      "bounds": {
+        "left": 1205,
+        "top": 185,
+        "right": 1507,
+        "bottom": 214
+      },
+      "detectorConfidence": 0.86506206,
+      "recognitionConfidence": 0.9947907,
+      "words": [
+        {
+          "text": "The",
+          "bounds": {
+            "left": 1205,
+            "top": 185,
+            "right": 1251,
+            "bottom": 208
+          }
+        },
+        {
+          "text": "lights",
+          "bounds": {
+            "left": 1260,
+            "top": 185,
+            "right": 1326,
+            "bottom": 213
+          }
+        },
+        {
+          "text": "remain",
+          "bounds": {
+            "left": 1335,
+            "top": 185,
+            "right": 1419,
+            "bottom": 208
+          }
+        },
+        {
+          "text": "bright.",
+          "bounds": {
+            "left": 1429,
+            "top": 185,
+            "right": 1507,
+            "bottom": 214
+          }
+        }
+      ]
+    },
+    {
+      "text": "1. Ask the detective about the harbor.",
+      "bounds": {
+        "left": 107,
+        "top": 487,
+        "right": 569,
+        "bottom": 513
+      },
+      "detectorConfidence": 0.93079877,
+      "recognitionConfidence": 0.98277473,
+      "words": [
+        {
+          "text": "1.",
+          "bounds": {
+            "left": 107,
+            "top": 490,
+            "right": 125,
+            "bottom": 512
+          }
+        },
+        {
+          "text": "Ask",
+          "bounds": {
+            "left": 133,
+            "top": 489,
+            "right": 178,
+            "bottom": 512
+          }
+        },
+        {
+          "text": "the",
+          "bounds": {
+            "left": 185,
+            "top": 489,
+            "right": 225,
+            "bottom": 512
+          }
+        },
+        {
+          "text": "detective",
+          "bounds": {
+            "left": 234,
+            "top": 489,
+            "right": 346,
+            "bottom": 512
+          }
+        },
+        {
+          "text": "about",
+          "bounds": {
+            "left": 355,
+            "top": 489,
+            "right": 426,
+            "bottom": 512
+          }
+        },
+        {
+          "text": "the",
+          "bounds": {
+            "left": 433,
+            "top": 489,
+            "right": 473,
+            "bottom": 512
+          }
+        },
+        {
+          "text": "harbor.",
+          "bounds": {
+            "left": 482,
+            "top": 487,
+            "right": 569,
+            "bottom": 513
+          }
+        }
+      ]
+    },
+    {
+      "text": "The detective remembers the rain.",
+      "bounds": {
+        "left": 144,
+        "top": 527,
+        "right": 568,
+        "bottom": 550
+      },
+      "detectorConfidence": 0.93867785,
+      "recognitionConfidence": 0.97582394,
+      "words": [
+        {
+          "text": "The",
+          "bounds": {
+            "left": 144,
+            "top": 527,
+            "right": 191,
+            "bottom": 550
+          }
+        },
+        {
+          "text": "detective",
+          "bounds": {
+            "left": 199,
+            "top": 527,
+            "right": 310,
+            "bottom": 550
+          }
+        },
+        {
+          "text": "remembers",
+          "bounds": {
+            "left": 320,
+            "top": 527,
+            "right": 460,
+            "bottom": 550
+          }
+        },
+        {
+          "text": "the",
+          "bounds": {
+            "left": 468,
+            "top": 527,
+            "right": 508,
+            "bottom": 550
+          }
+        },
+        {
+          "text": "rain.",
+          "bounds": {
+            "left": 518,
+            "top": 527,
+            "right": 568,
+            "bottom": 550
+          }
+        }
+      ]
+    },
+    {
+      "text": "Ask again. The answer matters.",
+      "bounds": {
+        "left": 144,
+        "top": 565,
+        "right": 525,
+        "bottom": 592
+      },
+      "detectorConfidence": 0.8769785,
+      "recognitionConfidence": 0.97884804,
+      "words": [
+        {
+          "text": "Ask",
+          "bounds": {
+            "left": 144,
+            "top": 565,
+            "right": 189,
+            "bottom": 588
+          }
+        },
+        {
+          "text": "again.",
+          "bounds": {
+            "left": 197,
+            "top": 565,
+            "right": 269,
+            "bottom": 592
+          }
+        },
+        {
+          "text": "The",
+          "bounds": {
+            "left": 277,
+            "top": 565,
+            "right": 323,
+            "bottom": 588
+          }
+        },
+        {
+          "text": "answer",
+          "bounds": {
+            "left": 332,
+            "top": 572,
+            "right": 419,
+            "bottom": 588
+          }
+        },
+        {
+          "text": "matters.",
+          "bounds": {
+            "left": 428,
+            "top": 568,
+            "right": 525,
+            "bottom": 588
+          }
+        }
+      ]
+    },
+    {
+      "text": "2. Leave the detective alone.",
+      "bounds": {
+        "left": 105,
+        "top": 603,
+        "right": 454,
+        "bottom": 626
+      },
+      "detectorConfidence": 0.85563713,
+      "recognitionConfidence": 0.9866253,
+      "words": [
+        {
+          "text": "2.",
+          "bounds": {
+            "left": 105,
+            "top": 604,
+            "right": 125,
+            "bottom": 626
+          }
+        },
+        {
+          "text": "Leave",
+          "bounds": {
+            "left": 135,
+            "top": 604,
+            "right": 203,
+            "bottom": 626
+          }
+        },
+        {
+          "text": "the",
+          "bounds": {
+            "left": 211,
+            "top": 603,
+            "right": 251,
+            "bottom": 626
+          }
+        },
+        {
+          "text": "detective",
+          "bounds": {
+            "left": 260,
+            "top": 603,
+            "right": 372,
+            "bottom": 626
+          }
+        },
+        {
+          "text": "alone.",
+          "bounds": {
+            "left": 380,
+            "top": 603,
+            "right": 454,
+            "bottom": 626
+          }
+        }
+      ]
+    },
+    {
+      "text": "Wait outside. The detective stays.",
+      "bounds": {
+        "left": 145,
+        "top": 641,
+        "right": 555,
+        "bottom": 670
+      },
+      "detectorConfidence": 0.79608214,
+      "recognitionConfidence": 0.98723394,
+      "words": [
+        {
+          "text": "Wait",
+          "bounds": {
+            "left": 145,
+            "top": 641,
+            "right": 202,
+            "bottom": 664
+          }
+        },
+        {
+          "text": "outside.",
+          "bounds": {
+            "left": 209,
+            "top": 641,
+            "right": 305,
+            "bottom": 664
+          }
+        },
+        {
+          "text": "The",
+          "bounds": {
+            "left": 313,
+            "top": 641,
+            "right": 359,
+            "bottom": 664
+          }
+        },
+        {
+          "text": "detective",
+          "bounds": {
+            "left": 368,
+            "top": 641,
+            "right": 480,
+            "bottom": 664
+          }
+        },
+        {
+          "text": "stays.",
+          "bounds": {
+            "left": 488,
+            "top": 644,
+            "right": 555,
+            "bottom": 670
+          }
+        }
+      ]
+    },
+    {
+      "text": "A weary detective waited.",
+      "bounds": {
+        "left": 105,
+        "top": 889,
+        "right": 419,
+        "bottom": 915
+      },
+      "detectorConfidence": 0.88299066,
+      "recognitionConfidence": 0.9766761,
+      "words": [
+        {
+          "text": "A",
+          "bounds": {
+            "left": 105,
+            "top": 890,
+            "right": 123,
+            "bottom": 912
+          }
+        },
+        {
+          "text": "weary",
+          "bounds": {
+            "left": 130,
+            "top": 897,
+            "right": 204,
+            "bottom": 915
+          }
+        },
+        {
+          "text": "detective",
+          "bounds": {
+            "left": 212,
+            "top": 889,
+            "right": 323,
+            "bottom": 912
+          }
+        },
+        {
+          "text": "waited.",
+          "bounds": {
+            "left": 331,
+            "top": 889,
+            "right": 419,
+            "bottom": 912
+          }
+        }
+      ]
+    },
+    {
+      "text": "A detective returned. Rain fell at the harbor.",
+      "bounds": {
+        "left": 104,
+        "top": 927,
+        "right": 646,
+        "bottom": 950
+      },
+      "detectorConfidence": 0.8588988,
+      "recognitionConfidence": 0.9761046,
+      "words": [
+        {
+          "text": "A",
+          "bounds": {
+            "left": 104,
+            "top": 928,
+            "right": 124,
+            "bottom": 950
+          }
+        },
+        {
+          "text": "detective",
+          "bounds": {
+            "left": 131,
+            "top": 927,
+            "right": 243,
+            "bottom": 950
+          }
+        },
+        {
+          "text": "returned.",
+          "bounds": {
+            "left": 252,
+            "top": 927,
+            "right": 363,
+            "bottom": 950
+          }
+        },
+        {
+          "text": "Rain",
+          "bounds": {
+            "left": 373,
+            "top": 927,
+            "right": 425,
+            "bottom": 950
+          }
+        },
+        {
+          "text": "fell",
+          "bounds": {
+            "left": 434,
+            "top": 927,
+            "right": 470,
+            "bottom": 950
+          }
+        },
+        {
+          "text": "at",
+          "bounds": {
+            "left": 480,
+            "top": 930,
+            "right": 504,
+            "bottom": 950
+          }
+        },
+        {
+          "text": "the",
+          "bounds": {
+            "left": 510,
+            "top": 927,
+            "right": 550,
+            "bottom": 950
+          }
+        },
+        {
+          "text": "harbor.",
+          "bounds": {
+            "left": 560,
+            "top": 927,
+            "right": 646,
+            "bottom": 950
+          }
+        }
+      ]
+    },
+    {
+      "text": "The detective did not leave.",
+      "bounds": {
+        "left": 104,
+        "top": 965,
+        "right": 445,
+        "bottom": 988
+      },
+      "detectorConfidence": 0.7979864,
+      "recognitionConfidence": 0.99679893,
+      "words": [
+        {
+          "text": "The",
+          "bounds": {
+            "left": 104,
+            "top": 965,
+            "right": 150,
+            "bottom": 988
+          }
+        },
+        {
+          "text": "detective",
+          "bounds": {
+            "left": 159,
+            "top": 965,
+            "right": 271,
+            "bottom": 988
+          }
+        },
+        {
+          "text": "did",
+          "bounds": {
+            "left": 279,
+            "top": 965,
+            "right": 318,
+            "bottom": 988
+          }
+        },
+        {
+          "text": "not",
+          "bounds": {
+            "left": 328,
+            "top": 968,
+            "right": 368,
+            "bottom": 988
+          }
+        },
+        {
+          "text": "leave.",
+          "bounds": {
+            "left": 377,
+            "top": 966,
+            "right": 445,
+            "bottom": 988
+          }
+        }
+      ]
+    }
+  ],
+  "groups": [
+    {
+      "index": 0,
+      "text": "The detective waited. Rain fell. The detective returned to the harbor. The well-known detective stayed.",
+      "lines": [
+        0,
+        2,
+        4
+      ]
+    },
+    {
+      "index": 1,
+      "text": "Lanterns glimmer above the quiet harbor. Don\u0027t leave the folder/file.txt behind. The lights remain bright.",
+      "lines": [
+        1,
+        3,
+        5
+      ]
+    },
+    {
+      "index": 2,
+      "text": "1. Ask the detective about the harbor. The detective remembers the rain. Ask again. The answer matters.",
+      "lines": [
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "index": 3,
+      "text": "2. Leave the detective alone. Wait outside. The detective stays.",
+      "lines": [
+        9,
+        10
+      ]
+    },
+    {
+      "index": 4,
+      "text": "A weary detective waited. A detective returned. Rain fell at the harbor. The detective did not leave.",
+      "lines": [
+        11,
+        12,
+        13
+      ]
+    }
+  ],
+  "targets": [
+    {
+      "text": "The",
+      "bounds": {
+        "left": 104,
+        "top": 109,
+        "right": 151,
+        "bottom": 132
+      },
+      "sourceText": "The",
+      "sourceStart": 0,
+      "context": {
+        "text": "The detective waited. Rain fell. The detective returned to the harbor. The well-known detective stayed.",
+        "targetStart": 0
+      },
+      "group": 0
+    },
+    {
+      "text": "detective",
+      "bounds": {
+        "left": 159,
+        "top": 109,
+        "right": 270,
+        "bottom": 132
+      },
+      "sourceText": "detective",
+      "sourceStart": 0,
+      "context": {
+        "text": "The detective waited. Rain fell. The detective returned to the harbor. The well-known detective stayed.",
+        "targetStart": 4
+      },
+      "group": 0
+    },
+    {
+      "text": "waited",
+      "bounds": {
+        "left": 278,
+        "top": 109,
+        "right": 359,
+        "bottom": 132
+      },
+      "sourceText": "waited.",
+      "sourceStart": 0,
+      "context": {
+        "text": "The detective waited. Rain fell. The detective returned to the harbor. The well-known detective stayed.",
+        "targetStart": 14
+      },
+      "group": 0
+    },
+    {
+      "text": "Rain",
+      "bounds": {
+        "left": 375,
+        "top": 109,
+        "right": 427,
+        "bottom": 132
+      },
+      "sourceText": "Rain",
+      "sourceStart": 0,
+      "context": {
+        "text": "The detective waited. Rain fell. The detective returned to the harbor. The well-known detective stayed.",
+        "targetStart": 22
+      },
+      "group": 0
+    },
+    {
+      "text": "fell",
+      "bounds": {
+        "left": 435,
+        "top": 109,
+        "right": 473,
+        "bottom": 132
+      },
+      "sourceText": "fell.",
+      "sourceStart": 0,
+      "context": {
+        "text": "The detective waited. Rain fell. The detective returned to the harbor. The well-known detective stayed.",
+        "targetStart": 27
+      },
+      "group": 0
+    },
+    {
+      "text": "Lanterns",
+      "bounds": {
+        "left": 1206,
+        "top": 111,
+        "right": 1309,
+        "bottom": 132
+      },
+      "sourceText": "Lanterns",
+      "sourceStart": 0,
+      "context": {
+        "text": "Lanterns glimmer above the quiet harbor. Don\u0027t leave the folder/file.txt behind. The lights remain bright.",
+        "targetStart": 0
+      },
+      "group": 1
+    },
+    {
+      "text": "glimmer",
+      "bounds": {
+        "left": 1318,
+        "top": 110,
+        "right": 1421,
+        "bottom": 136
+      },
+      "sourceText": "glimmer",
+      "sourceStart": 0,
+      "context": {
+        "text": "Lanterns glimmer above the quiet harbor. Don\u0027t leave the folder/file.txt behind. The lights remain bright.",
+        "targetStart": 9
+      },
+      "group": 1
+    },
+    {
+      "text": "above",
+      "bounds": {
+        "left": 1429,
+        "top": 110,
+        "right": 1502,
+        "bottom": 132
+      },
+      "sourceText": "above",
+      "sourceStart": 0,
+      "context": {
+        "text": "Lanterns glimmer above the quiet harbor. Don\u0027t leave the folder/file.txt behind. The lights remain bright.",
+        "targetStart": 17
+      },
+      "group": 1
+    },
+    {
+      "text": "the",
+      "bounds": {
+        "left": 1510,
+        "top": 110,
+        "right": 1550,
+        "bottom": 132
+      },
+      "sourceText": "the",
+      "sourceStart": 0,
+      "context": {
+        "text": "Lanterns glimmer above the quiet harbor. Don\u0027t leave the folder/file.txt behind. The lights remain bright.",
+        "targetStart": 23
+      },
+      "group": 1
+    },
+    {
+      "text": "quiet",
+      "bounds": {
+        "left": 1559,
+        "top": 110,
+        "right": 1622,
+        "bottom": 136
+      },
+      "sourceText": "quiet",
+      "sourceStart": 0,
+      "context": {
+        "text": "Lanterns glimmer above the quiet harbor. Don\u0027t leave the folder/file.txt behind. The lights remain bright.",
+        "targetStart": 27
+      },
+      "group": 1
+    },
+    {
+      "text": "harbor",
+      "bounds": {
+        "left": 1631,
+        "top": 110,
+        "right": 1712,
+        "bottom": 132
+      },
+      "sourceText": "harbor.",
+      "sourceStart": 0,
+      "context": {
+        "text": "Lanterns glimmer above the quiet harbor. Don\u0027t leave the folder/file.txt behind. The lights remain bright.",
+        "targetStart": 33
+      },
+      "group": 1
+    },
+    {
+      "text": "The",
+      "bounds": {
+        "left": 104,
+        "top": 147,
+        "right": 151,
+        "bottom": 170
+      },
+      "sourceText": "The",
+      "sourceStart": 0,
+      "context": {
+        "text": "The detective waited. Rain fell. The detective returned to the harbor. The well-known detective stayed.",
+        "targetStart": 33
+      },
+      "group": 0
+    },
+    {
+      "text": "detective",
+      "bounds": {
+        "left": 159,
+        "top": 147,
+        "right": 271,
+        "bottom": 170
+      },
+      "sourceText": "detective",
+      "sourceStart": 0,
+      "context": {
+        "text": "The detective waited. Rain fell. The detective returned to the harbor. The well-known detective stayed.",
+        "targetStart": 37
+      },
+      "group": 0
+    },
+    {
+      "text": "returned",
+      "bounds": {
+        "left": 280,
+        "top": 147,
+        "right": 385,
+        "bottom": 170
+      },
+      "sourceText": "returned",
+      "sourceStart": 0,
+      "context": {
+        "text": "The detective waited. Rain fell. The detective returned to the harbor. The well-known detective stayed.",
+        "targetStart": 47
+      },
+      "group": 0
+    },
+    {
+      "text": "to",
+      "bounds": {
+        "left": 393,
+        "top": 150,
+        "right": 419,
+        "bottom": 170
+      },
+      "sourceText": "to",
+      "sourceStart": 0,
+      "context": {
+        "text": "The detective waited. Rain fell. The detective returned to the harbor. The well-known detective stayed.",
+        "targetStart": 56
+      },
+      "group": 0
+    },
+    {
+      "text": "the",
+      "bounds": {
+        "left": 426,
+        "top": 147,
+        "right": 466,
+        "bottom": 170
+      },
+      "sourceText": "the",
+      "sourceStart": 0,
+      "context": {
+        "text": "The detective waited. Rain fell. The detective returned to the harbor. The well-known detective stayed.",
+        "targetStart": 59
+      },
+      "group": 0
+    },
+    {
+      "text": "harbor",
+      "bounds": {
+        "left": 476,
+        "top": 147,
+        "right": 557,
+        "bottom": 170
+      },
+      "sourceText": "harbor.",
+      "sourceStart": 0,
+      "context": {
+        "text": "The detective waited. Rain fell. The detective returned to the harbor. The well-known detective stayed.",
+        "targetStart": 63
+      },
+      "group": 0
+    },
+    {
+      "text": "Don\u0027t",
+      "bounds": {
+        "left": 1206,
+        "top": 149,
+        "right": 1272,
+        "bottom": 170
+      },
+      "sourceText": "Don\u0027t",
+      "sourceStart": 0,
+      "context": {
+        "text": "Lanterns glimmer above the quiet harbor. Don\u0027t leave the folder/file.txt behind. The lights remain bright.",
+        "targetStart": 41
+      },
+      "group": 1
+    },
+    {
+      "text": "leave",
+      "bounds": {
+        "left": 1281,
+        "top": 148,
+        "right": 1343,
+        "bottom": 170
+      },
+      "sourceText": "leave",
+      "sourceStart": 0,
+      "context": {
+        "text": "Lanterns glimmer above the quiet harbor. Don\u0027t leave the folder/file.txt behind. The lights remain bright.",
+        "targetStart": 47
+      },
+      "group": 1
+    },
+    {
+      "text": "the",
+      "bounds": {
+        "left": 1351,
+        "top": 148,
+        "right": 1391,
+        "bottom": 170
+      },
+      "sourceText": "the",
+      "sourceStart": 0,
+      "context": {
+        "text": "Lanterns glimmer above the quiet harbor. Don\u0027t leave the folder/file.txt behind. The lights remain bright.",
+        "targetStart": 53
+      },
+      "group": 1
+    },
+    {
+      "text": "folder",
+      "bounds": {
+        "left": 1399,
+        "top": 148,
+        "right": 1475,
+        "bottom": 173
+      },
+      "sourceText": "folder/file.txt",
+      "sourceStart": 0,
+      "context": {
+        "text": "Lanterns glimmer above the quiet harbor. Don\u0027t leave the folder/file.txt behind. The lights remain bright.",
+        "targetStart": 57
+      },
+      "group": 1
+    },
+    {
+      "text": "file",
+      "bounds": {
+        "left": 1486,
+        "top": 148,
+        "right": 1522,
+        "bottom": 170
+      },
+      "sourceText": "folder/file.txt",
+      "sourceStart": 7,
+      "context": {
+        "text": "Lanterns glimmer above the quiet harbor. Don\u0027t leave the folder/file.txt behind. The lights remain bright.",
+        "targetStart": 64
+      },
+      "group": 1
+    },
+    {
+      "text": "txt",
+      "bounds": {
+        "left": 1528,
+        "top": 151,
+        "right": 1560,
+        "bottom": 170
+      },
+      "sourceText": "folder/file.txt",
+      "sourceStart": 12,
+      "context": {
+        "text": "Lanterns glimmer above the quiet harbor. Don\u0027t leave the folder/file.txt behind. The lights remain bright.",
+        "targetStart": 69
+      },
+      "group": 1
+    },
+    {
+      "text": "behind",
+      "bounds": {
+        "left": 1569,
+        "top": 148,
+        "right": 1652,
+        "bottom": 170
+      },
+      "sourceText": "behind.",
+      "sourceStart": 0,
+      "context": {
+        "text": "Lanterns glimmer above the quiet harbor. Don\u0027t leave the folder/file.txt behind. The lights remain bright.",
+        "targetStart": 73
+      },
+      "group": 1
+    },
+    {
+      "text": "The",
+      "bounds": {
+        "left": 105,
+        "top": 185,
+        "right": 151,
+        "bottom": 208
+      },
+      "sourceText": "The",
+      "sourceStart": 0,
+      "context": {
+        "text": "The detective waited. Rain fell. The detective returned to the harbor. The well-known detective stayed.",
+        "targetStart": 71
+      },
+      "group": 0
+    },
+    {
+      "text": "well-known",
+      "bounds": {
+        "left": 159,
+        "top": 185,
+        "right": 300,
+        "bottom": 208
+      },
+      "sourceText": "well-known",
+      "sourceStart": 0,
+      "context": {
+        "text": "The detective waited. Rain fell. The detective returned to the harbor. The well-known detective stayed.",
+        "targetStart": 75
+      },
+      "group": 0
+    },
+    {
+      "text": "detective",
+      "bounds": {
+        "left": 310,
+        "top": 185,
+        "right": 421,
+        "bottom": 208
+      },
+      "sourceText": "detective",
+      "sourceStart": 0,
+      "context": {
+        "text": "The detective waited. Rain fell. The detective returned to the harbor. The well-known detective stayed.",
+        "targetStart": 86
+      },
+      "group": 0
+    },
+    {
+      "text": "stayed",
+      "bounds": {
+        "left": 430,
+        "top": 186,
+        "right": 509,
+        "bottom": 213
+      },
+      "sourceText": "stayed.",
+      "sourceStart": 0,
+      "context": {
+        "text": "The detective waited. Rain fell. The detective returned to the harbor. The well-known detective stayed.",
+        "targetStart": 96
+      },
+      "group": 0
+    },
+    {
+      "text": "The",
+      "bounds": {
+        "left": 1205,
+        "top": 185,
+        "right": 1251,
+        "bottom": 208
+      },
+      "sourceText": "The",
+      "sourceStart": 0,
+      "context": {
+        "text": "Lanterns glimmer above the quiet harbor. Don\u0027t leave the folder/file.txt behind. The lights remain bright.",
+        "targetStart": 81
+      },
+      "group": 1
+    },
+    {
+      "text": "lights",
+      "bounds": {
+        "left": 1260,
+        "top": 185,
+        "right": 1326,
+        "bottom": 213
+      },
+      "sourceText": "lights",
+      "sourceStart": 0,
+      "context": {
+        "text": "Lanterns glimmer above the quiet harbor. Don\u0027t leave the folder/file.txt behind. The lights remain bright.",
+        "targetStart": 85
+      },
+      "group": 1
+    },
+    {
+      "text": "remain",
+      "bounds": {
+        "left": 1335,
+        "top": 185,
+        "right": 1419,
+        "bottom": 208
+      },
+      "sourceText": "remain",
+      "sourceStart": 0,
+      "context": {
+        "text": "Lanterns glimmer above the quiet harbor. Don\u0027t leave the folder/file.txt behind. The lights remain bright.",
+        "targetStart": 92
+      },
+      "group": 1
+    },
+    {
+      "text": "bright",
+      "bounds": {
+        "left": 1429,
+        "top": 185,
+        "right": 1503,
+        "bottom": 214
+      },
+      "sourceText": "bright.",
+      "sourceStart": 0,
+      "context": {
+        "text": "Lanterns glimmer above the quiet harbor. Don\u0027t leave the folder/file.txt behind. The lights remain bright.",
+        "targetStart": 99
+      },
+      "group": 1
+    },
+    {
+      "text": "Ask",
+      "bounds": {
+        "left": 133,
+        "top": 489,
+        "right": 178,
+        "bottom": 512
+      },
+      "sourceText": "Ask",
+      "sourceStart": 0,
+      "context": {
+        "text": "1. Ask the detective about the harbor. The detective remembers the rain. Ask again. The answer matters.",
+        "targetStart": 3
+      },
+      "group": 2
+    },
+    {
+      "text": "the",
+      "bounds": {
+        "left": 185,
+        "top": 489,
+        "right": 225,
+        "bottom": 512
+      },
+      "sourceText": "the",
+      "sourceStart": 0,
+      "context": {
+        "text": "1. Ask the detective about the harbor. The detective remembers the rain. Ask again. The answer matters.",
+        "targetStart": 7
+      },
+      "group": 2
+    },
+    {
+      "text": "detective",
+      "bounds": {
+        "left": 234,
+        "top": 489,
+        "right": 346,
+        "bottom": 512
+      },
+      "sourceText": "detective",
+      "sourceStart": 0,
+      "context": {
+        "text": "1. Ask the detective about the harbor. The detective remembers the rain. Ask again. The answer matters.",
+        "targetStart": 11
+      },
+      "group": 2
+    },
+    {
+      "text": "about",
+      "bounds": {
+        "left": 355,
+        "top": 489,
+        "right": 426,
+        "bottom": 512
+      },
+      "sourceText": "about",
+      "sourceStart": 0,
+      "context": {
+        "text": "1. Ask the detective about the harbor. The detective remembers the rain. Ask again. The answer matters.",
+        "targetStart": 21
+      },
+      "group": 2
+    },
+    {
+      "text": "the",
+      "bounds": {
+        "left": 433,
+        "top": 489,
+        "right": 473,
+        "bottom": 512
+      },
+      "sourceText": "the",
+      "sourceStart": 0,
+      "context": {
+        "text": "1. Ask the detective about the harbor. The detective remembers the rain. Ask again. The answer matters.",
+        "targetStart": 27
+      },
+      "group": 2
+    },
+    {
+      "text": "harbor",
+      "bounds": {
+        "left": 482,
+        "top": 489,
+        "right": 568,
+        "bottom": 512
+      },
+      "sourceText": "harbor.",
+      "sourceStart": 0,
+      "context": {
+        "text": "1. Ask the detective about the harbor. The detective remembers the rain. Ask again. The answer matters.",
+        "targetStart": 31
+      },
+      "group": 2
+    },
+    {
+      "text": "The",
+      "bounds": {
+        "left": 144,
+        "top": 527,
+        "right": 191,
+        "bottom": 550
+      },
+      "sourceText": "The",
+      "sourceStart": 0,
+      "context": {
+        "text": "1. Ask the detective about the harbor. The detective remembers the rain. Ask again. The answer matters.",
+        "targetStart": 39
+      },
+      "group": 2
+    },
+    {
+      "text": "detective",
+      "bounds": {
+        "left": 199,
+        "top": 527,
+        "right": 310,
+        "bottom": 550
+      },
+      "sourceText": "detective",
+      "sourceStart": 0,
+      "context": {
+        "text": "1. Ask the detective about the harbor. The detective remembers the rain. Ask again. The answer matters.",
+        "targetStart": 43
+      },
+      "group": 2
+    },
+    {
+      "text": "remembers",
+      "bounds": {
+        "left": 320,
+        "top": 527,
+        "right": 460,
+        "bottom": 550
+      },
+      "sourceText": "remembers",
+      "sourceStart": 0,
+      "context": {
+        "text": "1. Ask the detective about the harbor. The detective remembers the rain. Ask again. The answer matters.",
+        "targetStart": 53
+      },
+      "group": 2
+    },
+    {
+      "text": "the",
+      "bounds": {
+        "left": 468,
+        "top": 527,
+        "right": 508,
+        "bottom": 550
+      },
+      "sourceText": "the",
+      "sourceStart": 0,
+      "context": {
+        "text": "1. Ask the detective about the harbor. The detective remembers the rain. Ask again. The answer matters.",
+        "targetStart": 63
+      },
+      "group": 2
+    },
+    {
+      "text": "rain",
+      "bounds": {
+        "left": 518,
+        "top": 527,
+        "right": 562,
+        "bottom": 550
+      },
+      "sourceText": "rain.",
+      "sourceStart": 0,
+      "context": {
+        "text": "1. Ask the detective about the harbor. The detective remembers the rain. Ask again. The answer matters.",
+        "targetStart": 67
+      },
+      "group": 2
+    },
+    {
+      "text": "Ask",
+      "bounds": {
+        "left": 144,
+        "top": 565,
+        "right": 189,
+        "bottom": 588
+      },
+      "sourceText": "Ask",
+      "sourceStart": 0,
+      "context": {
+        "text": "1. Ask the detective about the harbor. The detective remembers the rain. Ask again. The answer matters.",
+        "targetStart": 73
+      },
+      "group": 2
+    },
+    {
+      "text": "again",
+      "bounds": {
+        "left": 197,
+        "top": 565,
+        "right": 263,
+        "bottom": 592
+      },
+      "sourceText": "again.",
+      "sourceStart": 0,
+      "context": {
+        "text": "1. Ask the detective about the harbor. The detective remembers the rain. Ask again. The answer matters.",
+        "targetStart": 77
+      },
+      "group": 2
+    },
+    {
+      "text": "The",
+      "bounds": {
+        "left": 277,
+        "top": 565,
+        "right": 323,
+        "bottom": 588
+      },
+      "sourceText": "The",
+      "sourceStart": 0,
+      "context": {
+        "text": "1. Ask the detective about the harbor. The detective remembers the rain. Ask again. The answer matters.",
+        "targetStart": 84
+      },
+      "group": 2
+    },
+    {
+      "text": "answer",
+      "bounds": {
+        "left": 332,
+        "top": 572,
+        "right": 419,
+        "bottom": 588
+      },
+      "sourceText": "answer",
+      "sourceStart": 0,
+      "context": {
+        "text": "1. Ask the detective about the harbor. The detective remembers the rain. Ask again. The answer matters.",
+        "targetStart": 88
+      },
+      "group": 2
+    },
+    {
+      "text": "matters",
+      "bounds": {
+        "left": 428,
+        "top": 568,
+        "right": 520,
+        "bottom": 588
+      },
+      "sourceText": "matters.",
+      "sourceStart": 0,
+      "context": {
+        "text": "1. Ask the detective about the harbor. The detective remembers the rain. Ask again. The answer matters.",
+        "targetStart": 95
+      },
+      "group": 2
+    },
+    {
+      "text": "Leave",
+      "bounds": {
+        "left": 135,
+        "top": 604,
+        "right": 203,
+        "bottom": 626
+      },
+      "sourceText": "Leave",
+      "sourceStart": 0,
+      "context": {
+        "text": "2. Leave the detective alone. Wait outside. The detective stays.",
+        "targetStart": 3
+      },
+      "group": 3
+    },
+    {
+      "text": "the",
+      "bounds": {
+        "left": 211,
+        "top": 603,
+        "right": 251,
+        "bottom": 626
+      },
+      "sourceText": "the",
+      "sourceStart": 0,
+      "context": {
+        "text": "2. Leave the detective alone. Wait outside. The detective stays.",
+        "targetStart": 9
+      },
+      "group": 3
+    },
+    {
+      "text": "detective",
+      "bounds": {
+        "left": 260,
+        "top": 603,
+        "right": 372,
+        "bottom": 626
+      },
+      "sourceText": "detective",
+      "sourceStart": 0,
+      "context": {
+        "text": "2. Leave the detective alone. Wait outside. The detective stays.",
+        "targetStart": 13
+      },
+      "group": 3
+    },
+    {
+      "text": "alone",
+      "bounds": {
+        "left": 380,
+        "top": 603,
+        "right": 448,
+        "bottom": 626
+      },
+      "sourceText": "alone.",
+      "sourceStart": 0,
+      "context": {
+        "text": "2. Leave the detective alone. Wait outside. The detective stays.",
+        "targetStart": 23
+      },
+      "group": 3
+    },
+    {
+      "text": "Wait",
+      "bounds": {
+        "left": 145,
+        "top": 641,
+        "right": 202,
+        "bottom": 664
+      },
+      "sourceText": "Wait",
+      "sourceStart": 0,
+      "context": {
+        "text": "2. Leave the detective alone. Wait outside. The detective stays.",
+        "targetStart": 30
+      },
+      "group": 3
+    },
+    {
+      "text": "outside",
+      "bounds": {
+        "left": 209,
+        "top": 641,
+        "right": 299,
+        "bottom": 664
+      },
+      "sourceText": "outside.",
+      "sourceStart": 0,
+      "context": {
+        "text": "2. Leave the detective alone. Wait outside. The detective stays.",
+        "targetStart": 35
+      },
+      "group": 3
+    },
+    {
+      "text": "The",
+      "bounds": {
+        "left": 313,
+        "top": 641,
+        "right": 359,
+        "bottom": 664
+      },
+      "sourceText": "The",
+      "sourceStart": 0,
+      "context": {
+        "text": "2. Leave the detective alone. Wait outside. The detective stays.",
+        "targetStart": 44
+      },
+      "group": 3
+    },
+    {
+      "text": "detective",
+      "bounds": {
+        "left": 368,
+        "top": 641,
+        "right": 480,
+        "bottom": 664
+      },
+      "sourceText": "detective",
+      "sourceStart": 0,
+      "context": {
+        "text": "2. Leave the detective alone. Wait outside. The detective stays.",
+        "targetStart": 48
+      },
+      "group": 3
+    },
+    {
+      "text": "stays",
+      "bounds": {
+        "left": 488,
+        "top": 644,
+        "right": 549,
+        "bottom": 670
+      },
+      "sourceText": "stays.",
+      "sourceStart": 0,
+      "context": {
+        "text": "2. Leave the detective alone. Wait outside. The detective stays.",
+        "targetStart": 58
+      },
+      "group": 3
+    },
+    {
+      "text": "A",
+      "bounds": {
+        "left": 105,
+        "top": 890,
+        "right": 123,
+        "bottom": 912
+      },
+      "sourceText": "A",
+      "sourceStart": 0,
+      "context": {
+        "text": "A weary detective waited. A detective returned. Rain fell at the harbor. The detective did not leave.",
+        "targetStart": 0
+      },
+      "group": 4
+    },
+    {
+      "text": "weary",
+      "bounds": {
+        "left": 130,
+        "top": 897,
+        "right": 204,
+        "bottom": 915
+      },
+      "sourceText": "weary",
+      "sourceStart": 0,
+      "context": {
+        "text": "A weary detective waited. A detective returned. Rain fell at the harbor. The detective did not leave.",
+        "targetStart": 2
+      },
+      "group": 4
+    },
+    {
+      "text": "detective",
+      "bounds": {
+        "left": 212,
+        "top": 889,
+        "right": 323,
+        "bottom": 912
+      },
+      "sourceText": "detective",
+      "sourceStart": 0,
+      "context": {
+        "text": "A weary detective waited. A detective returned. Rain fell at the harbor. The detective did not leave.",
+        "targetStart": 8
+      },
+      "group": 4
+    },
+    {
+      "text": "waited",
+      "bounds": {
+        "left": 331,
+        "top": 889,
+        "right": 413,
+        "bottom": 912
+      },
+      "sourceText": "waited.",
+      "sourceStart": 0,
+      "context": {
+        "text": "A weary detective waited. A detective returned. Rain fell at the harbor. The detective did not leave.",
+        "targetStart": 18
+      },
+      "group": 4
+    },
+    {
+      "text": "A",
+      "bounds": {
+        "left": 104,
+        "top": 928,
+        "right": 124,
+        "bottom": 950
+      },
+      "sourceText": "A",
+      "sourceStart": 0,
+      "context": {
+        "text": "A weary detective waited. A detective returned. Rain fell at the harbor. The detective did not leave.",
+        "targetStart": 26
+      },
+      "group": 4
+    },
+    {
+      "text": "detective",
+      "bounds": {
+        "left": 131,
+        "top": 927,
+        "right": 243,
+        "bottom": 950
+      },
+      "sourceText": "detective",
+      "sourceStart": 0,
+      "context": {
+        "text": "A weary detective waited. A detective returned. Rain fell at the harbor. The detective did not leave.",
+        "targetStart": 28
+      },
+      "group": 4
+    },
+    {
+      "text": "returned",
+      "bounds": {
+        "left": 252,
+        "top": 927,
+        "right": 357,
+        "bottom": 950
+      },
+      "sourceText": "returned.",
+      "sourceStart": 0,
+      "context": {
+        "text": "A weary detective waited. A detective returned. Rain fell at the harbor. The detective did not leave.",
+        "targetStart": 38
+      },
+      "group": 4
+    },
+    {
+      "text": "Rain",
+      "bounds": {
+        "left": 373,
+        "top": 927,
+        "right": 425,
+        "bottom": 950
+      },
+      "sourceText": "Rain",
+      "sourceStart": 0,
+      "context": {
+        "text": "A weary detective waited. A detective returned. Rain fell at the harbor. The detective did not leave.",
+        "targetStart": 48
+      },
+      "group": 4
+    },
+    {
+      "text": "fell",
+      "bounds": {
+        "left": 434,
+        "top": 927,
+        "right": 470,
+        "bottom": 950
+      },
+      "sourceText": "fell",
+      "sourceStart": 0,
+      "context": {
+        "text": "A weary detective waited. A detective returned. Rain fell at the harbor. The detective did not leave.",
+        "targetStart": 53
+      },
+      "group": 4
+    },
+    {
+      "text": "at",
+      "bounds": {
+        "left": 480,
+        "top": 930,
+        "right": 504,
+        "bottom": 950
+      },
+      "sourceText": "at",
+      "sourceStart": 0,
+      "context": {
+        "text": "A weary detective waited. A detective returned. Rain fell at the harbor. The detective did not leave.",
+        "targetStart": 58
+      },
+      "group": 4
+    },
+    {
+      "text": "the",
+      "bounds": {
+        "left": 510,
+        "top": 927,
+        "right": 550,
+        "bottom": 950
+      },
+      "sourceText": "the",
+      "sourceStart": 0,
+      "context": {
+        "text": "A weary detective waited. A detective returned. Rain fell at the harbor. The detective did not leave.",
+        "targetStart": 61
+      },
+      "group": 4
+    },
+    {
+      "text": "harbor",
+      "bounds": {
+        "left": 560,
+        "top": 927,
+        "right": 641,
+        "bottom": 950
+      },
+      "sourceText": "harbor.",
+      "sourceStart": 0,
+      "context": {
+        "text": "A weary detective waited. A detective returned. Rain fell at the harbor. The detective did not leave.",
+        "targetStart": 65
+      },
+      "group": 4
+    },
+    {
+      "text": "The",
+      "bounds": {
+        "left": 104,
+        "top": 965,
+        "right": 150,
+        "bottom": 988
+      },
+      "sourceText": "The",
+      "sourceStart": 0,
+      "context": {
+        "text": "A weary detective waited. A detective returned. Rain fell at the harbor. The detective did not leave.",
+        "targetStart": 73
+      },
+      "group": 4
+    },
+    {
+      "text": "detective",
+      "bounds": {
+        "left": 159,
+        "top": 965,
+        "right": 271,
+        "bottom": 988
+      },
+      "sourceText": "detective",
+      "sourceStart": 0,
+      "context": {
+        "text": "A weary detective waited. A detective returned. Rain fell at the harbor. The detective did not leave.",
+        "targetStart": 77
+      },
+      "group": 4
+    },
+    {
+      "text": "did",
+      "bounds": {
+        "left": 279,
+        "top": 965,
+        "right": 318,
+        "bottom": 988
+      },
+      "sourceText": "did",
+      "sourceStart": 0,
+      "context": {
+        "text": "A weary detective waited. A detective returned. Rain fell at the harbor. The detective did not leave.",
+        "targetStart": 87
+      },
+      "group": 4
+    },
+    {
+      "text": "not",
+      "bounds": {
+        "left": 328,
+        "top": 968,
+        "right": 368,
+        "bottom": 988
+      },
+      "sourceText": "not",
+      "sourceStart": 0,
+      "context": {
+        "text": "A weary detective waited. A detective returned. Rain fell at the harbor. The detective did not leave.",
+        "targetStart": 91
+      },
+      "group": 4
+    },
+    {
+      "text": "leave",
+      "bounds": {
+        "left": 377,
+        "top": 966,
+        "right": 439,
+        "bottom": 988
+      },
+      "sourceText": "leave.",
+      "sourceStart": 0,
+      "context": {
+        "text": "A weary detective waited. A detective returned. Rain fell at the harbor. The detective did not leave.",
+        "targetStart": 95
+      },
+      "group": 4
+    }
+  ],
+  "clicks": [
+    {
+      "x": 225,
+      "y": 155,
+      "target": {
+        "text": "detective",
+        "bounds": {
+          "left": 159,
+          "top": 147,
+          "right": 271,
+          "bottom": 170
+        },
+        "sourceText": "detective",
+        "sourceStart": 0,
+        "context": {
+          "text": "The detective waited. Rain fell. The detective returned to the harbor. The well-known detective stayed.",
+          "targetStart": 37
+        },
+        "group": 0
+      },
+      "directTarget": {
+        "text": "detective",
+        "bounds": {
+          "left": 159,
+          "top": 147,
+          "right": 271,
+          "bottom": 170
+        },
+        "sourceText": "detective",
+        "sourceStart": 0,
+        "context": {
+          "text": "The detective waited. Rain fell. The detective returned to the harbor. The well-known detective stayed.",
+          "targetStart": 37
+        },
+        "group": 0
+      }
+    },
+    {
+      "x": 350,
+      "y": 193,
+      "target": {
+        "text": "detective",
+        "bounds": {
+          "left": 310,
+          "top": 185,
+          "right": 421,
+          "bottom": 208
+        },
+        "sourceText": "detective",
+        "sourceStart": 0,
+        "context": {
+          "text": "The detective waited. Rain fell. The detective returned to the harbor. The well-known detective stayed.",
+          "targetStart": 86
+        },
+        "group": 0
+      },
+      "directTarget": {
+        "text": "detective",
+        "bounds": {
+          "left": 310,
+          "top": 185,
+          "right": 421,
+          "bottom": 208
+        },
+        "sourceText": "detective",
+        "sourceStart": 0,
+        "context": {
+          "text": "The detective waited. Rain fell. The detective returned to the harbor. The well-known detective stayed.",
+          "targetStart": 86
+        },
+        "group": 0
+      }
+    },
+    {
+      "x": 1260,
+      "y": 155,
+      "target": {
+        "text": "Don\u0027t",
+        "bounds": {
+          "left": 1206,
+          "top": 149,
+          "right": 1272,
+          "bottom": 170
+        },
+        "sourceText": "Don\u0027t",
+        "sourceStart": 0,
+        "context": {
+          "text": "Lanterns glimmer above the quiet harbor. Don\u0027t leave the folder/file.txt behind. The lights remain bright.",
+          "targetStart": 41
+        },
+        "group": 1
+      },
+      "directTarget": {
+        "text": "Don\u0027t",
+        "bounds": {
+          "left": 1206,
+          "top": 149,
+          "right": 1272,
+          "bottom": 170
+        },
+        "sourceText": "Don\u0027t",
+        "sourceStart": 0,
+        "context": {
+          "text": "Lanterns glimmer above the quiet harbor. Don\u0027t leave the folder/file.txt behind. The lights remain bright.",
+          "targetStart": 41
+        },
+        "group": 1
+      }
+    },
+    {
+      "x": 260,
+      "y": 535,
+      "target": {
+        "text": "detective",
+        "bounds": {
+          "left": 199,
+          "top": 527,
+          "right": 310,
+          "bottom": 550
+        },
+        "sourceText": "detective",
+        "sourceStart": 0,
+        "context": {
+          "text": "1. Ask the detective about the harbor. The detective remembers the rain. Ask again. The answer matters.",
+          "targetStart": 43
+        },
+        "group": 2
+      },
+      "directTarget": {
+        "text": "detective",
+        "bounds": {
+          "left": 199,
+          "top": 527,
+          "right": 310,
+          "bottom": 550
+        },
+        "sourceText": "detective",
+        "sourceStart": 0,
+        "context": {
+          "text": "1. Ask the detective about the harbor. The detective remembers the rain. Ask again. The answer matters.",
+          "targetStart": 43
+        },
+        "group": 2
+      }
+    },
+    {
+      "x": 300,
+      "y": 611,
+      "target": {
+        "text": "detective",
+        "bounds": {
+          "left": 260,
+          "top": 603,
+          "right": 372,
+          "bottom": 626
+        },
+        "sourceText": "detective",
+        "sourceStart": 0,
+        "context": {
+          "text": "2. Leave the detective alone. Wait outside. The detective stays.",
+          "targetStart": 13
+        },
+        "group": 3
+      },
+      "directTarget": {
+        "text": "detective",
+        "bounds": {
+          "left": 260,
+          "top": 603,
+          "right": 372,
+          "bottom": 626
+        },
+        "sourceText": "detective",
+        "sourceStart": 0,
+        "context": {
+          "text": "2. Leave the detective alone. Wait outside. The detective stays.",
+          "targetStart": 13
+        },
+        "group": 3
+      }
+    },
+    {
+      "x": 370,
+      "y": 649,
+      "target": {
+        "text": "detective",
+        "bounds": {
+          "left": 368,
+          "top": 641,
+          "right": 480,
+          "bottom": 664
+        },
+        "sourceText": "detective",
+        "sourceStart": 0,
+        "context": {
+          "text": "2. Leave the detective alone. Wait outside. The detective stays.",
+          "targetStart": 48
+        },
+        "group": 3
+      },
+      "directTarget": {
+        "text": "detective",
+        "bounds": {
+          "left": 368,
+          "top": 641,
+          "right": 480,
+          "bottom": 664
+        },
+        "sourceText": "detective",
+        "sourceStart": 0,
+        "context": {
+          "text": "2. Leave the detective alone. Wait outside. The detective stays.",
+          "targetStart": 48
+        },
+        "group": 3
+      }
+    },
+    {
+      "x": 180,
+      "y": 935,
+      "target": {
+        "text": "detective",
+        "bounds": {
+          "left": 131,
+          "top": 927,
+          "right": 243,
+          "bottom": 950
+        },
+        "sourceText": "detective",
+        "sourceStart": 0,
+        "context": {
+          "text": "A weary detective waited. A detective returned. Rain fell at the harbor. The detective did not leave.",
+          "targetStart": 28
+        },
+        "group": 4
+      },
+      "directTarget": {
+        "text": "detective",
+        "bounds": {
+          "left": 131,
+          "top": 927,
+          "right": 243,
+          "bottom": 950
+        },
+        "sourceText": "detective",
+        "sourceStart": 0,
+        "context": {
+          "text": "A weary detective waited. A detective returned. Rain fell at the harbor. The detective did not leave.",
+          "targetStart": 28
+        },
+        "group": 4
+      }
+    },
+    {
+      "x": 225,
+      "y": 973,
+      "target": {
+        "text": "detective",
+        "bounds": {
+          "left": 159,
+          "top": 965,
+          "right": 271,
+          "bottom": 988
+        },
+        "sourceText": "detective",
+        "sourceStart": 0,
+        "context": {
+          "text": "A weary detective waited. A detective returned. Rain fell at the harbor. The detective did not leave.",
+          "targetStart": 77
+        },
+        "group": 4
+      },
+      "directTarget": {
+        "text": "detective",
+        "bounds": {
+          "left": 159,
+          "top": 965,
+          "right": 271,
+          "bottom": 988
+        },
+        "sourceText": "detective",
+        "sourceStart": 0,
+        "context": {
+          "text": "A weary detective waited. A detective returned. Rain fell at the harbor. The detective did not leave.",
+          "targetStart": 77
+        },
+        "group": 4
+      }
+    }
+  ]
+}

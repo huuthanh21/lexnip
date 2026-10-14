@@ -1,11 +1,11 @@
-PP-OCRv6 tiny detector and tiny recognizer
+PP-OCRv6 small/tiny detectors and tiny recognizer
 Copyright PaddlePaddle Authors. Apache License 2.0; LICENSE-PaddleOCR.txt.
 Public upstream ONNX exports, matching configuration and character table are
 unmodified. Exact repositories, revisions and SHA-256 hashes: models.json.
 
 Recognition classes are the supplied dictionary in order, prefixed with CTC
 blank and suffixed with ASCII space. Model output contains 6906 Softmax classes.
-Both models use their matching BGR channel order. Detector normalization is
+All models use their matching BGR channel order. Detector normalization is
 pixel/255, mean [0.485,0.456,0.406], std [0.229,0.224,0.225]. Recognition uses
 height 48, pixel/127.5-1 and neutral zero right padding, minimum width 320.
 Initial CPU target 1280 / region threshold 0.8 omitted ordinary screenshot text.
@@ -13,6 +13,12 @@ Measured CPU target 1920 / upstream region threshold 0.4 passes the frozen
 ordinary corpus and selects all eight reported folder labels. Bitmap threshold
 0.2, unclip 1.4 and recognition threshold 0.65 remain unchanged. Runtime tuning
 does not change these unmodified upstream configuration files.
+GPU trials on the same frozen corpus: 1920/0.8 omitted ordinary lines and
+seven folder labels; 1920/0.45 lost a leading period; 2560/0.45 retained all
+source text but exposed a trailing-character height issue; 2240/0.45 and
+2240/0.4 omitted src. Measured GPU target 2560 / region 0.45 plus reliable
+text-height refinement passes the 47 frozen ordinary/folder/geometry/context
+clicks. CPU retains 1920/0.4. These are fixture measurements, not game load.
 
 ONNX Runtime 1.24.4: Copyright Microsoft Corporation, MIT license;
 LICENSE-OnnxRuntime.txt and NOTICES-OnnxRuntime.txt.

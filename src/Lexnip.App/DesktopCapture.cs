@@ -50,7 +50,7 @@ internal sealed class DesktopCapture : IMonitorCapture
                 var result = await ocr.RecognizeAsync(desktop!, monitor, capture.Elapsed.TotalMilliseconds, total, ct);
                 ct.ThrowIfCancellationRequested();
                 var stages = result.Stages!;
-                AppEvidence.Write("capture-complete", $"count={Count}; engine={stages.Engine}; detector={stages.Detector}; recognizer={stages.Recognizer}; path={stages.ExecutionPath}; captureMs={result.CaptureMs:F1}; modelLoadMs={stages.ModelLoadMs:F1}; preparationMs={stages.PreparationMs:F1}; detectionMs={stages.DetectionMs:F1}; recognitionMs={stages.RecognitionMs:F1}; geometryMs={stages.GeometryMs:F1}; groupingMs={stages.GroupingMs:F1}; targetsMs={stages.LookupTargetsMs:F1}; cleanupMs={stages.CleanupMs:F1}; ocrMs={result.OcrMs:F1}; totalMs={result.TotalMs:F1}; words={result.Words.Length}; ownUiExcluded=true");
+                AppEvidence.Write("capture-complete", $"count={Count}; engine={stages.Engine}; detector={stages.Detector}; recognizer={stages.Recognizer}; path={stages.ExecutionPath}; fallbackCount={stages.FallbackCount}; failureCategory={stages.FailureCategory ?? "none"}; failureStage={stages.FailureStage ?? "none"}; failedAttemptMs={stages.FailedAttemptMs:F1}; captureMs={result.CaptureMs:F1}; modelLoadMs={stages.ModelLoadMs:F1}; preparationMs={stages.PreparationMs:F1}; detectionMs={stages.DetectionMs:F1}; recognitionMs={stages.RecognitionMs:F1}; geometryMs={stages.GeometryMs:F1}; groupingMs={stages.GroupingMs:F1}; targetsMs={stages.LookupTargetsMs:F1}; cleanupMs={stages.CleanupMs:F1}; ocrMs={result.OcrMs:F1}; totalMs={result.TotalMs:F1}; words={result.Words.Length}; ownUiExcluded=true");
                 return result;
             }, ct);
         }

@@ -1,0 +1,297 @@
+{
+  "passed": true,
+  "assertions": [
+    "Constructing an idle OCR operation did not load ONNX Runtime.",
+    "Complete screenshot operation returned selectable output after scoped cleanup.",
+    "Pre-canceled, model-load and timed native-operation cancellations returned no snapshot.",
+    "Three fresh operations after cancellation reproduced the complete target count.",
+    "An empty screenshot completed with zero groups/targets and retained native pixels."
+  ],
+  "observations": [
+    {
+      "phase": "idle-before",
+      "resources": {
+        "utc": "2026-10-14T18:07:57.009877Z",
+        "privateMemorySize64": 12877824,
+        "workingSet64": 41783296,
+        "handleCount": 208,
+        "threads": 8,
+        "cpuMs": 78.125
+      }
+    },
+    {
+      "phase": "first-complete",
+      "ocrMs": 2232.285,
+      "totalMs": 2234.7983,
+      "stages": {
+        "engine": "PP-OCRv6",
+        "detector": "small",
+        "recognizer": "tiny",
+        "executionPath": "DirectML",
+        "modelLoadMs": 755.1619,
+        "preparationMs": 230.0114,
+        "detectionMs": 157.9477,
+        "recognitionMs": 76.1322,
+        "geometryMs": 133.53549999999996,
+        "groupingMs": 6.3268,
+        "lookupTargetsMs": 500.1469,
+        "cleanupMs": 371.2751999999998,
+        "failedAttemptMs": 0,
+        "fallbackCount": 0,
+        "failureCategory": null,
+        "failureStage": null,
+        "detectedRegions": 4,
+        "recognizedRegions": 4
+      },
+      "resources": {
+        "utc": "2026-10-14T18:07:59.3577515Z",
+        "privateMemorySize64": 329924608,
+        "workingSet64": 317632512,
+        "handleCount": 618,
+        "threads": 34,
+        "cpuMs": 8828.125
+      }
+    },
+    {
+      "phase": "fresh-profile",
+      "ocrMs": 2573.552,
+      "totalMs": 2573.9853,
+      "stages": {
+        "engine": "PP-OCRv6",
+        "detector": "small",
+        "recognizer": "tiny",
+        "executionPath": "DirectML",
+        "modelLoadMs": 1893.4637,
+        "preparationMs": 228.6326,
+        "detectionMs": 178.7013,
+        "recognitionMs": 111.3477,
+        "geometryMs": 34.1644,
+        "groupingMs": 0.2617,
+        "lookupTargetsMs": 0.5049,
+        "cleanupMs": 126.33530000000019,
+        "failedAttemptMs": 0,
+        "fallbackCount": 0,
+        "failureCategory": null,
+        "failureStage": null,
+        "detectedRegions": 4,
+        "recognizedRegions": 4
+      },
+      "resources": {
+        "utc": "2026-10-14T18:08:01.9344998Z",
+        "privateMemorySize64": 421392384,
+        "workingSet64": 415154176,
+        "handleCount": 626,
+        "threads": 35,
+        "cpuMs": 17625
+      }
+    },
+    {
+      "phase": "canceled-and-cleaned",
+      "cancelAfterMs": 0,
+      "elapsedMs": 2.4557,
+      "resources": {
+        "utc": "2026-10-14T18:08:01.941266Z",
+        "privateMemorySize64": 421400576,
+        "workingSet64": 415404032,
+        "handleCount": 626,
+        "threads": 35,
+        "cpuMs": 17625
+      }
+    },
+    {
+      "phase": "canceled-and-cleaned",
+      "cancelAfterMs": 50,
+      "elapsedMs": 104.4574,
+      "resources": {
+        "utc": "2026-10-14T18:08:02.0504568Z",
+        "privateMemorySize64": 422047744,
+        "workingSet64": 415932416,
+        "handleCount": 630,
+        "threads": 36,
+        "cpuMs": 17703.125
+      }
+    },
+    {
+      "phase": "canceled-and-cleaned",
+      "cancelAfterMs": 2211.44695,
+      "elapsedMs": 2388.1485,
+      "resources": {
+        "utc": "2026-10-14T18:08:04.4406064Z",
+        "privateMemorySize64": 467955712,
+        "workingSet64": 461094912,
+        "handleCount": 630,
+        "threads": 36,
+        "cpuMs": 25984.375
+      }
+    },
+    {
+      "phase": "fresh-complete",
+      "attempt": 1,
+      "ocrMs": 2720.5239,
+      "totalMs": 2720.5738,
+      "stages": {
+        "engine": "PP-OCRv6",
+        "detector": "small",
+        "recognizer": "tiny",
+        "executionPath": "DirectML",
+        "modelLoadMs": 2027.4182,
+        "preparationMs": 251.9787,
+        "detectionMs": 174.5455,
+        "recognitionMs": 115.58330000000001,
+        "geometryMs": 41.4473,
+        "groupingMs": 0.2813,
+        "lookupTargetsMs": 0.1878,
+        "cleanupMs": 108.96270000000004,
+        "failedAttemptMs": 0,
+        "fallbackCount": 0,
+        "failureCategory": null,
+        "failureStage": null,
+        "detectedRegions": 4,
+        "recognizedRegions": 4
+      },
+      "resources": {
+        "utc": "2026-10-14T18:08:07.1660144Z",
+        "privateMemorySize64": 495853568,
+        "workingSet64": 487550976,
+        "handleCount": 630,
+        "threads": 36,
+        "cpuMs": 34546.875
+      }
+    },
+    {
+      "phase": "fresh-complete",
+      "attempt": 2,
+      "ocrMs": 2787.5262,
+      "totalMs": 2787.6221,
+      "stages": {
+        "engine": "PP-OCRv6",
+        "detector": "small",
+        "recognizer": "tiny",
+        "executionPath": "DirectML",
+        "modelLoadMs": 2061.274,
+        "preparationMs": 285.8511,
+        "detectionMs": 181.5677,
+        "recognitionMs": 103.9435,
+        "geometryMs": 45.7085,
+        "groupingMs": 0.3998,
+        "lookupTargetsMs": 0.0724,
+        "cleanupMs": 108.60499999999956,
+        "failedAttemptMs": 0,
+        "fallbackCount": 0,
+        "failureCategory": null,
+        "failureStage": null,
+        "detectedRegions": 4,
+        "recognizedRegions": 4
+      },
+      "resources": {
+        "utc": "2026-10-14T18:08:09.9571916Z",
+        "privateMemorySize64": 482463744,
+        "workingSet64": 474370048,
+        "handleCount": 630,
+        "threads": 36,
+        "cpuMs": 43031.25
+      }
+    },
+    {
+      "phase": "fresh-complete",
+      "attempt": 3,
+      "ocrMs": 2699.5626,
+      "totalMs": 2699.624,
+      "stages": {
+        "engine": "PP-OCRv6",
+        "detector": "small",
+        "recognizer": "tiny",
+        "executionPath": "DirectML",
+        "modelLoadMs": 1960.8464,
+        "preparationMs": 261.9868,
+        "detectionMs": 226.9866,
+        "recognitionMs": 96.73030000000001,
+        "geometryMs": 36.7838,
+        "groupingMs": 0.2735,
+        "lookupTargetsMs": 0.2864,
+        "cleanupMs": 115.57590000000027,
+        "failedAttemptMs": 0,
+        "fallbackCount": 0,
+        "failureCategory": null,
+        "failureStage": null,
+        "detectedRegions": 4,
+        "recognizedRegions": 4
+      },
+      "resources": {
+        "utc": "2026-10-14T18:08:12.6599195Z",
+        "privateMemorySize64": 436117504,
+        "workingSet64": 428564480,
+        "handleCount": 630,
+        "threads": 36,
+        "cpuMs": 51671.875
+      }
+    },
+    {
+      "phase": "empty-complete",
+      "ocrMs": 2650.4585,
+      "totalMs": 2650.5336,
+      "stages": {
+        "engine": "PP-OCRv6",
+        "detector": "small",
+        "recognizer": "tiny",
+        "executionPath": "DirectML",
+        "modelLoadMs": 1919.9788,
+        "preparationMs": 255.2786,
+        "detectionMs": 192.9858,
+        "recognitionMs": 0,
+        "geometryMs": 22.0054,
+        "groupingMs": 0.4669,
+        "lookupTargetsMs": 0.0218,
+        "cleanupMs": 259.71720000000005,
+        "failedAttemptMs": 0,
+        "fallbackCount": 0,
+        "failureCategory": null,
+        "failureStage": null,
+        "detectedRegions": 0,
+        "recognizedRegions": 0
+      },
+      "resources": {
+        "utc": "2026-10-14T18:08:15.3138277Z",
+        "privateMemorySize64": 441384960,
+        "workingSet64": 436113408,
+        "handleCount": 630,
+        "threads": 36,
+        "cpuMs": 60031.25
+      }
+    },
+    {
+      "phase": "idle-after",
+      "resources": {
+        "utc": "2026-10-14T18:08:15.3158541Z",
+        "privateMemorySize64": 441384960,
+        "workingSet64": 436113408,
+        "handleCount": 630,
+        "threads": 36,
+        "cpuMs": 60031.25
+      }
+    },
+    {
+      "phase": "idle-after-2000ms",
+      "resources": {
+        "utc": "2026-10-14T18:08:17.3205829Z",
+        "privateMemorySize64": 432234496,
+        "workingSet64": 427085824,
+        "handleCount": 630,
+        "threads": 36,
+        "cpuMs": 60031.25
+      }
+    },
+    {
+      "phase": "idle-after-explicit-diagnostic-gc",
+      "resources": {
+        "utc": "2026-10-14T18:08:17.3274082Z",
+        "privateMemorySize64": 429887488,
+        "workingSet64": 424206336,
+        "handleCount": 630,
+        "threads": 36,
+        "cpuMs": 60046.875
+      }
+    }
+  ],
+  "note": "Process memory includes CLR/native allocator caches and the diagnostic\u0027s retained fixture; memory is observed, never required to be zero. Timed cancellation does not prove a particular native stage was active."
+}

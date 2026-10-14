@@ -1,6 +1,7 @@
 param([Parameter(Mandatory)][string]$Executable, [Parameter(Mandatory)][string]$ReportDirectory,
-    [ValidateSet('windows','cpu')][string]$Engine = 'windows', [switch]$RequireReportedSuccess,
-    [string]$Annotations = (Join-Path $PSScriptRoot 'annotations.json'))
+    [ValidateSet('windows','cpu','gpu','auto')][string]$Engine = 'windows', [switch]$RequireReportedSuccess,
+    [string]$Annotations = (Join-Path $PSScriptRoot 'annotations.json'),
+    [ValidateSet('init','inference')][string]$GpuFailure)
 $ErrorActionPreference = 'Stop'
 New-Item -ItemType Directory -Force -Path $ReportDirectory | Out-Null
 $results = @()
@@ -11,12 +12,20 @@ foreach ($fixture in (Get-Content -LiteralPath $Annotations -Raw | ConvertFrom-J
     $originY = if ($fixture.origin) { $fixture.origin.y } else { 0 }
     $points = @($fixture.clicks | ForEach-Object { "$($_.x + $originX),$($_.y + $originY)" })
     $originArgs = if ($fixture.origin) { @('--origin', "$originX,$originY") } else { @() }
-    $process = Start-Process -FilePath $Executable -ArgumentList (@('--ocr-image', ('"' + $image + '"'), ('"' + $reportPath + '"'), '--engine', $Engine) + $originArgs + $points) -PassThru -WindowStyle Hidden
+    $failureArgs = if ($GpuFailure) { @('--gpu-failure', $GpuFailure) } else { @() }
+    $process = Start-Process -FilePath $Executable -ArgumentList (@('--ocr-image', ('"' + $image + '"'), ('"' + $reportPath + '"'), '--engine', $Engine) + $failureArgs + $originArgs + $points) -PassThru -WindowStyle Hidden
     $null = $process.Handle
     $process.WaitForExit()
     if ($process.ExitCode -ne 0) { throw "Replay failed: $reportPath" }
     $report = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json
     if ($Engine -eq 'cpu' -and $report.stages.executionPath -ne 'CPU') { throw 'CPU replay did not use the requested execution path.' }
+    if ($Engine -eq 'gpu' -and ($report.stages.executionPath -ne 'DirectML' -or $report.stages.detector -ne 'small')) { throw 'GPU replay did not use small detection through DirectML.' }
+    if ($GpuFailure) {
+        $expectedStage = if ($GpuFailure -eq 'init') { 'model-load' } else { 'detection' }
+        if ($report.stages.executionPath -ne 'CPU' -or $report.stages.detector -ne 'tiny' -or
+            $report.stages.fallbackCount -ne 1 -or $report.stages.failureStage -ne $expectedStage -or
+            $report.stages.failedAttemptMs -le 0 -or $report.ocrMs -lt $report.stages.failedAttemptMs) { throw 'GPU failure did not recover once through a complete CPU operation.' }
+    }
     if ($report.nativeWidth -ne $fixture.width -or $report.nativeHeight -ne $fixture.height) { throw 'Native image dimensions changed.' }
     for ($i = 0; $i -lt $fixture.clicks.Count; $i++) {
         $expected = $fixture.clicks[$i]; $actual = $report.clicks[$i]
@@ -33,7 +42,9 @@ foreach ($fixture in (Get-Content -LiteralPath $Annotations -Raw | ConvertFrom-J
                 $e = $expected.expectedBounds
                 $geometryFailure = $geometryFailure -or $b.left -lt ($e.left + $originX) -or $b.right -gt ($e.right + $originX) -or $b.top -lt ($e.top + $originY) -or $b.bottom -gt ($e.bottom + $originY)
             }
-            if ($expected.alignmentBaselineBounds) {
+            # The numeric baseline is from the tiny CPU detector; common physical
+            # bounds above remain frozen for both differently sized detectors.
+            if ($expected.alignmentBaselineBounds -and $report.stages.executionPath -eq 'CPU') {
                 $e = $expected.alignmentBaselineBounds
                 $geometryFailure = $geometryFailure -or $b.left -ne ($e.left + $originX) -or $b.right -ne ($e.right + $originX) -or $b.top -ne ($e.top + $originY) -or $b.bottom -ne ($e.bottom + $originY)
             }

@@ -6,10 +6,12 @@ internal static class Program
     static int Main(string[] args)
     {
         if (args.Contains("--ocr-checks")) return AgentChecks.RunOcrOnlyAsync().GetAwaiter().GetResult();
-        if (args.Length == 3 && args[0] == "--ocr-lifetime-checks")
+        if ((args.Length == 3 || args.Length == 5 && args[3] == "--engine" ||
+            args.Length == 7 && args[3] == "--engine" && args[5] == "--gpu-failure") && args[0] == "--ocr-lifetime-checks")
         {
             WinRT.ComWrappersSupport.InitializeComWrappers();
-            return AgentChecks.RunOcrLifetimeAsync(args[1], args[2]).GetAwaiter().GetResult();
+            return AgentChecks.RunOcrLifetimeAsync(args[1], args[2], args.Length >= 5 ? args[4] : "auto",
+                args.Length == 7 ? args[6] : null).GetAwaiter().GetResult();
         }
         if (args.Length >= 3 && args[0] == "--ocr-image")
         {
