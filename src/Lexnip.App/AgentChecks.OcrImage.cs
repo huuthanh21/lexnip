@@ -50,7 +50,7 @@ internal static partial class AgentChecks
                 var context = snapshot.Context(word);
                 return new { Text = context.Word, Bounds = Bounds(word.Bounds), SourceText = (word.SourceWord ?? word).Text,
                     word.SourceStart, Context = new { context.Text, context.TargetStart },
-                    Group = Array.FindIndex(snapshot.Blocks, block => block.Any(line => line.Words.Contains(word.SourceWord ?? word))) };
+                    Group = Array.FindIndex(snapshot.Groups, group => group.Contains(word.SourceWord ?? word)) };
             }
             var report = new
             {
@@ -65,8 +65,8 @@ internal static partial class AgentChecks
                 snapshot.CaptureMs, snapshot.OcrMs, snapshot.TotalMs,
                 Lines = snapshot.Lines.Select(line => new { line.Text, Bounds = Bounds(line.Bounds), line.DetectorConfidence, line.RecognitionConfidence,
                     Words = line.Words.Select(word => new { word.Text, Bounds = Bounds(word.Bounds) }) }),
-                Groups = snapshot.Blocks.Select((block, index) => new { Index = index,
-                    Text = string.Join(" ", block.Select(line => line.Text)), Lines = block.Select(line => Array.IndexOf(snapshot.Lines, line)) }),
+                Groups = snapshot.Groups.Select((group, index) => new { Index = index,
+                    group.Text, Lines = group.Lines.Select(line => Array.IndexOf(snapshot.Lines, line)) }),
                 Targets = snapshot.LookupTargets.Select(Target),
                 Clicks = points.Select(point => new { point.X, point.Y,
                     Target = snapshot.SelectionTarget(point) is { } target ? Target(target) : null })

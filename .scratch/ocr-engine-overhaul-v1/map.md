@@ -4,7 +4,7 @@
 
 [Approved spec](spec.md). The user approved publication of these seven tickets on 2026-10-14. Tickets 01 and 02 are resolved; remaining blockers must be resolved before a ticket can be claimed.
 
-The current frontier is [03: precise word selection](issues/03-precise-word-selection.md) and [04: paragraph context](issues/04-paragraph-context.md).
+The current frontier is [03: precise word selection](issues/03-precise-word-selection.md); [04: paragraph context](issues/04-paragraph-context.md) is resolved.
 
 | Ticket | Blocked by |
 | --- | --- |
@@ -22,6 +22,7 @@ Dependency order: 01 → 02 → {03, 04} → 05 → 06 → 07.
 
 - [01 resolved](issues/01-native-screenshot-replay.md): live and explicit replay share native pixels → prepared image → full snapshot. Frozen 2560 × 1440 ordinary and reported-folder corpus records Windows omissions of dist/docs/src and the lost .scratch dot. Ordinary replay/142 integrated/14 OCR checks pass; activation cursor failure reproduces unchanged dd639874. No real-game evidence yet.
 - [02 resolved](issues/02-tiny-cpu-ocr.md): bundled PP-OCRv6 tiny CPU models, integrity checks and real DB contours/perspective native crops produce alignment-based snapshots through explicit replay. Measured 1920 / region 0.4 replaces initial 1280 / 0.8 after frozen scale/threshold trials; all seven ordinary expectations and all eight reported folder selections/context/offsets pass. One-pixel `.scratch` bounds failure remains for 03, grouping for 04, live cleanup/resource observations for 05 and game/offline release evidence for 07. Production default remains Windows OCR. Development publish, 143 integrated, 14 OCR and 14 deployment checks pass; known baseline activation cursor assertion still fails.
+- [04 resolved](issues/04-paragraph-context.md): cached explicit spatial paragraphs replace consecutive-result membership and share exact source spans with Context, replay and selection containers. Frozen 2560 × 1440 column/wrapped-choice/paragraph replay passes five complete groups and eight selected occurrences; original ordinary and folder contexts/offsets remain exact. Supported development publish, 143 integrated and 14 OCR checks pass. Word geometry remains ticket03; real-game and idle/lifetime evidence remains later work.
 
 - User approved the complete screenshot-to-snapshot test boundary plus existing app checks for activation, cancellation and no OCR work while idle.
 - Start with Lookupper's documented English configuration: small GPU detector, tiny CPU fallback detector, tiny recognizer on both paths.

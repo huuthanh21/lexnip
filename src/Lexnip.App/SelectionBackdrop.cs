@@ -24,12 +24,12 @@ internal sealed class SelectionBackdrop
         }
         int padding = Math.Max(4, (int)Math.Round(6 * scale));
         var selectableSources = snapshot.LookupTargets.Select(w => w.SourceWord ?? w).ToHashSet();
-        Containers = snapshot.Blocks.Where(b => b.SelectMany(l => l.Words).Any(selectableSources.Contains))
-            .Select(b => new Rect(
-                Math.Max(0, b.Min(l => l.Bounds.Left) - monitor.Left - padding),
-                Math.Max(0, b.Min(l => l.Bounds.Top) - monitor.Top - padding),
-                Math.Min(width, b.Max(l => l.Bounds.Right) - monitor.Left + padding),
-                Math.Min(height, b.Max(l => l.Bounds.Bottom) - monitor.Top + padding))).ToArray();
+        Containers = snapshot.Groups.Where(group => group.Lines.SelectMany(l => l.Words).Any(selectableSources.Contains))
+            .Select(group => new Rect(
+                Math.Max(0, group.Bounds.Left - monitor.Left - padding),
+                Math.Max(0, group.Bounds.Top - monitor.Top - padding),
+                Math.Min(width, group.Bounds.Right - monitor.Left + padding),
+                Math.Min(height, group.Bounds.Bottom - monitor.Top + padding))).ToArray();
         foreach (var box in Containers)
             for (int y = box.Top; y < box.Bottom; y++)
                 for (int x = box.Left; x < box.Right; x++)
