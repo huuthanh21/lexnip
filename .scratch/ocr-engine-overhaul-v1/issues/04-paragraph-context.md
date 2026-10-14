@@ -1,6 +1,6 @@
 # 04: Give each lookup coherent paragraph context
 
-Status: ready-for-agent
+Status: claimed
 Type: task
 Blocked by: 02
 Created: 2026-10-14

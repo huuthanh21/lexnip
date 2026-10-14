@@ -1,0 +1,23 @@
+{
+  "id": "paragraphs",
+  "image": "paragraphs.png",
+  "width": 2560,
+  "height": 1440,
+  "groups": [
+    "The detective waited. Rain fell. The detective returned to the harbor. The well-known detective stayed.",
+    "Lanterns glimmer above the quiet harbor. Don't leave the folder/file.txt behind. The lights remain bright.",
+    "1. Ask the detective about the harbor. The detective remembers the rain. Ask again. The answer matters.",
+    "2. Leave the detective alone. Wait outside. The detective stays.",
+    "A weary detective waited. A detective returned. Rain fell at the harbor. The detective did not leave."
+  ],
+  "clicks": [
+    { "x": 225, "y": 155, "target": "detective", "group": 0, "targetStart": 37 },
+    { "x": 350, "y": 193, "target": "detective", "group": 0, "targetStart": 86 },
+    { "x": 1260, "y": 155, "target": "Don't", "group": 1, "targetStart": 41 },
+    { "x": 260, "y": 535, "target": "detective", "group": 2, "targetStart": 43 },
+    { "x": 300, "y": 611, "target": "detective", "group": 3, "targetStart": 13 },
+    { "x": 370, "y": 649, "target": "detective", "group": 3, "targetStart": 48 },
+    { "x": 180, "y": 935, "target": "detective", "group": 4, "targetStart": 28 },
+    { "x": 225, "y": 973, "target": "detective", "group": 4, "targetStart": 77 }
+  ]
+}
