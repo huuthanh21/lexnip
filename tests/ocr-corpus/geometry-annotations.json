@@ -1,0 +1,36 @@
+[
+  {
+    "id": "geometry", "image": "geometry.png", "width": 2560, "height": 1440,
+    "clicks": [
+      { "x": 145, "y": 122, "target": "Will", "context": "Will will wait.", "targetStart": 0, "expectedBounds": { "left": 99, "top": 105, "right": 150, "bottom": 135 } },
+      { "x": 159, "y": 122, "target": "will", "context": "Will will wait.", "targetStart": 5, "expectedBounds": { "left": 155, "top": 105, "right": 202, "bottom": 135 } },
+      { "x": 196, "y": 122, "target": "will", "context": "Will will wait.", "targetStart": 5 },
+      { "x": 220, "y": 122, "target": "wait", "context": "Will will wait.", "targetStart": 10, "expectedBounds": { "left": 207, "top": 105, "right": 264, "bottom": 135 } },
+      { "x": 271, "y": 128, "target": null },
+      { "x": 130, "y": 320, "target": "Don't", "context": "Don't re-enter folder/file.txt.", "targetStart": 0 },
+      { "x": 226, "y": 320, "target": "re-enter", "context": "Don't re-enter folder/file.txt.", "targetStart": 6 },
+      { "x": 340, "y": 320, "target": "folder", "context": "Don't re-enter folder/file.txt.", "targetStart": 15 },
+      { "x": 411, "y": 320, "target": "file", "context": "Don't re-enter folder/file.txt.", "targetStart": 22 },
+      { "x": 447, "y": 320, "target": "txt", "context": "Don't re-enter folder/file.txt.", "targetStart": 27 },
+      { "x": 137, "y": 615, "target": "Quiet", "context": "Quiet tilted words remain.", "targetStart": 0, "expectedBounds": { "left": 99, "top": 597, "right": 179, "bottom": 637 } },
+      { "x": 210, "y": 605, "target": "tilted", "context": "Quiet tilted words remain.", "targetStart": 6, "expectedBounds": { "left": 179, "top": 588, "right": 254, "bottom": 626 } },
+      { "x": 290, "y": 595, "target": "words", "context": "Quiet tilted words remain.", "targetStart": 13, "expectedBounds": { "left": 255, "top": 577, "right": 343, "bottom": 617 } },
+      { "x": 132, "y": 820, "target": "Soft", "context": "Soft textured words remain.", "targetStart": 0 },
+      { "x": 206, "y": 820, "target": "textured", "context": "Soft textured words remain.", "targetStart": 5 },
+      { "x": 133, "y": 1120, "target": "Ornate", "context": "Ornate narrow words remain.", "targetStart": 0 },
+      { "x": 240, "y": 1120, "target": "narrow", "context": "Ornate narrow words remain.", "targetStart": 7 },
+      { "x": 20, "y": 20, "target": null }
+    ]
+  },
+  {
+    "id": "geometry-negative-origin", "image": "geometry.png", "width": 2560, "height": 1440,
+    "origin": { "x": -2560, "y": -1440 },
+    "clicks": [
+      { "x": 145, "y": 122, "target": "Will", "context": "Will will wait.", "targetStart": 0, "expectedBounds": { "left": 99, "top": 105, "right": 150, "bottom": 135 } },
+      { "x": 159, "y": 122, "target": "will", "context": "Will will wait.", "targetStart": 5 },
+      { "x": 411, "y": 320, "target": "file", "context": "Don't re-enter folder/file.txt.", "targetStart": 22 },
+      { "x": 210, "y": 605, "target": "tilted", "context": "Quiet tilted words remain.", "targetStart": 6, "expectedBounds": { "left": 179, "top": 588, "right": 254, "bottom": 626 } },
+      { "x": 20, "y": 20, "target": null }
+    ]
+  }
+]

@@ -1,6 +1,6 @@
 # 03: Make difficult English words accurately selectable
 
-Status: ready-for-agent
+Status: claimed
 Type: task
 Blocked by: 02
 Created: 2026-10-14
@@ -21,4 +21,5 @@ Parent: [V1 OCR engine overhaul](../spec.md)
 ## Comments
 
 - 2026-10-14: Published after the user approved the seven-ticket breakdown and its blocking edges. Implementation has not started.
+
 
