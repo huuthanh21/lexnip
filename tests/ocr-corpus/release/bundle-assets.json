@@ -1,0 +1,322 @@
+[
+  {
+    "channel": "Lexnip.Dev",
+    "file": "LICENSE-Clipper2.txt",
+    "sha256": "36266A8FD073568394CB81CDB2B124F7FDAE2C64C1A7ED09DB34B4D22EFA2951",
+    "gitBlob": "127a5bc39ba030c7cb99cc0aedc4f280ffe27310",
+    "bytes": 1359,
+    "gitCheckoutFiltersApplied": true
+  },
+  {
+    "channel": "Lexnip.Dev",
+    "file": "LICENSE-DirectML.txt",
+    "sha256": "A05138E3A085FF60A44881EEDFA58DCCB03ECC1D7B1F6AE888418E8C2FEC4B8D",
+    "gitBlob": "b7e56457f777042dee6a9c4e54a9a093791c3cbe",
+    "bytes": 10439,
+    "gitCheckoutFiltersApplied": true
+  },
+  {
+    "channel": "Lexnip.Dev",
+    "file": "LICENSE-OnnxRuntime.txt",
+    "sha256": "C250D6278F0B47A6439FB7592B08B58A55EB9F535AA49A1DB63211C3F982B674",
+    "gitBlob": "48bc6bb4996ac924359e8e28b9ae88970e5ed3fc",
+    "bytes": 1094,
+    "gitCheckoutFiltersApplied": true
+  },
+  {
+    "channel": "Lexnip.Dev",
+    "file": "LICENSE-OpenCV.txt",
+    "sha256": "3DDF9BE5C28FE27DAD143A5DC76EEA25222AD1DD68934A047064E56ED2FA40C5",
+    "gitBlob": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+    "bytes": 11560,
+    "gitCheckoutFiltersApplied": true
+  },
+  {
+    "channel": "Lexnip.Dev",
+    "file": "LICENSE-OpenCvSharp.txt",
+    "sha256": "64736A7A64DA32BA48DD1198894F3F6B9E42349861ACCF56DDEBF298E0D839FB",
+    "gitBlob": "434e92781acd46ded134a5bbc94d432a4f756d5b",
+    "bytes": 11537,
+    "gitCheckoutFiltersApplied": true
+  },
+  {
+    "channel": "Lexnip.Dev",
+    "file": "LICENSE-PaddleOCR.txt",
+    "sha256": "8AE60061CDD89D5B70A5D71B2816ECC0DA0BEE21947688BFF4B39928512A45AF",
+    "gitBlob": "430edfa0cfcb59f15b7aa5457427d0faf2e40dac",
+    "bytes": 11577,
+    "gitCheckoutFiltersApplied": true
+  },
+  {
+    "channel": "Lexnip.Dev",
+    "file": "models.json",
+    "sha256": "3382E14F0E96C9105EBB8B18BC14EC83787C96514C4541BC90E64DE78145CB53",
+    "gitBlob": "d1ab5d18f8288b27c4ec7b510ed48fd5b1dd9dd6",
+    "bytes": 1568,
+    "gitCheckoutFiltersApplied": true
+  },
+  {
+    "channel": "Lexnip.Dev",
+    "file": "NOTICE.txt",
+    "sha256": "A7AF35156EBE763F59F623207EF306DD08A60203CDF86C473E5E02454597D24E",
+    "gitBlob": "69a9b443853e8bc530ed5cb5b05c73c97127e73d",
+    "bytes": 2142,
+    "gitCheckoutFiltersApplied": true
+  },
+  {
+    "channel": "Lexnip.Dev",
+    "file": "NOTICES-DirectML.txt",
+    "sha256": "2C95795C13FF48A58B6ED916F37901C23D964B5D9D601AF422F17AD2172E7950",
+    "gitBlob": "ae75895a887d00594e7a6a04db2cbf85b059abf8",
+    "bytes": 4577,
+    "gitCheckoutFiltersApplied": true
+  },
+  {
+    "channel": "Lexnip.Dev",
+    "file": "NOTICES-OnnxRuntime.txt",
+    "sha256": "FB0AF774B4D7CFFC5B9D046F2AAEADE2F37DF2F80ABF8033C95DFFFCC77A8866",
+    "gitBlob": "fbd9f9a95f6013d8ecaef81e02b0033e5882a675",
+    "bytes": 331175,
+    "gitCheckoutFiltersApplied": true
+  },
+  {
+    "channel": "Lexnip.Dev",
+    "file": "ppocrv6_tiny_dict.txt",
+    "sha256": "C5CBE34EF40C29C4DF07ED012BF96569CB69A2D2A01A07027E9F13CB832BD9CD",
+    "gitBlob": "3757d1814521c6384f21b210573fd7d19e161714",
+    "bytes": 27156,
+    "gitCheckoutFiltersApplied": true
+  },
+  {
+    "channel": "Lexnip.Dev",
+    "file": "small-det.onnx",
+    "sha256": "D73E0058B7A8086BBD57F3D10B8BCD4FF95363F67E06E2762B5E814FE9C9410E",
+    "gitBlob": "15b8ac47ae4a1fbb15cfc23ceb3f3664fc591c57",
+    "bytes": 9880512,
+    "gitCheckoutFiltersApplied": true
+  },
+  {
+    "channel": "Lexnip.Dev",
+    "file": "small-det.yml",
+    "sha256": "193F435274BF9F0B5F71A929BBFBCF148282DF7E633B34E7C373E8F44741B516",
+    "gitBlob": "9ce7e05c2621f968d47d4011c04c30cbd91be173",
+    "bytes": 885,
+    "gitCheckoutFiltersApplied": true
+  },
+  {
+    "channel": "Lexnip.Dev",
+    "file": "tiny-det.onnx",
+    "sha256": "193BAB7A04FCA699A6C82E6ABB5B81BDB28177F0ABD4062552B04908DAFB19F8",
+    "gitBlob": "0089a4e181d8b121837777f6063d0ba4871cac08",
+    "bytes": 1780590,
+    "gitCheckoutFiltersApplied": true
+  },
+  {
+    "channel": "Lexnip.Dev",
+    "file": "tiny-det.yml",
+    "sha256": "3AC018BE6F97499A08FAA3BBDEB33640968D9307F6736D152902747A9F259593",
+    "gitBlob": "28dccd0baa8a939287aaa410cbacdbc94b2e0925",
+    "bytes": 883,
+    "gitCheckoutFiltersApplied": true
+  },
+  {
+    "channel": "Lexnip.Dev",
+    "file": "tiny-rec.onnx",
+    "sha256": "9EF676D6ED3C88256A2D92C640C44F25B0C40947E111B14B8BE8F594091563E6",
+    "gitBlob": "8b1a391b5eb2e21361863172dd8fd0f93dceaf58",
+    "bytes": 4462639,
+    "gitCheckoutFiltersApplied": true
+  },
+  {
+    "channel": "Lexnip.Dev",
+    "file": "tiny-rec.yml",
+    "sha256": "66170210BAD538E83FFF3C4A3867E547D6BF20B50D64B20347C4B913F3034EA1",
+    "gitBlob": "85905320b166ff9fd95efbb69d1b0107f8ea3150",
+    "bytes": 55571,
+    "gitCheckoutFiltersApplied": true
+  },
+  {
+    "channel": "Lexnip.Dev",
+    "file": "onnxruntime.dll",
+    "sha256": "E7EEDEC6A6F26DC39DC948276A75EF6D2BEE3FFF944D874CEED0BBD3B97BFF40",
+    "version": "1.24.20260316.9.2d92497"
+  },
+  {
+    "channel": "Lexnip.Dev",
+    "file": "DirectML.dll",
+    "sha256": "9C9E6D822561C6C41B90E6994B3E8857CF1D66DBFB1E0C4C799C7C89B4E92DA1",
+    "version": "1.15.4+241025-1615.1.dml-1.15.fac7597"
+  },
+  {
+    "channel": "Lexnip.Dev",
+    "file": "OpenCvSharpExtern.dll",
+    "sha256": "41E6A418637B7992814A668272E3197306F75C01B151DDB24AC2DE183FB9C3F3",
+    "version": null
+  },
+  {
+    "channel": "Lexnip.Dev",
+    "file": "resources.pri",
+    "sha256": "A797989BF730EBFFD9A818F639772772FAC7D2F272474F9C715735A68CAB38C4",
+    "version": null
+  },
+  {
+    "channel": "Lexnip",
+    "file": "LICENSE-Clipper2.txt",
+    "sha256": "36266A8FD073568394CB81CDB2B124F7FDAE2C64C1A7ED09DB34B4D22EFA2951",
+    "gitBlob": "127a5bc39ba030c7cb99cc0aedc4f280ffe27310",
+    "bytes": 1359,
+    "gitCheckoutFiltersApplied": true
+  },
+  {
+    "channel": "Lexnip",
+    "file": "LICENSE-DirectML.txt",
+    "sha256": "A05138E3A085FF60A44881EEDFA58DCCB03ECC1D7B1F6AE888418E8C2FEC4B8D",
+    "gitBlob": "b7e56457f777042dee6a9c4e54a9a093791c3cbe",
+    "bytes": 10439,
+    "gitCheckoutFiltersApplied": true
+  },
+  {
+    "channel": "Lexnip",
+    "file": "LICENSE-OnnxRuntime.txt",
+    "sha256": "C250D6278F0B47A6439FB7592B08B58A55EB9F535AA49A1DB63211C3F982B674",
+    "gitBlob": "48bc6bb4996ac924359e8e28b9ae88970e5ed3fc",
+    "bytes": 1094,
+    "gitCheckoutFiltersApplied": true
+  },
+  {
+    "channel": "Lexnip",
+    "file": "LICENSE-OpenCV.txt",
+    "sha256": "3DDF9BE5C28FE27DAD143A5DC76EEA25222AD1DD68934A047064E56ED2FA40C5",
+    "gitBlob": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+    "bytes": 11560,
+    "gitCheckoutFiltersApplied": true
+  },
+  {
+    "channel": "Lexnip",
+    "file": "LICENSE-OpenCvSharp.txt",
+    "sha256": "64736A7A64DA32BA48DD1198894F3F6B9E42349861ACCF56DDEBF298E0D839FB",
+    "gitBlob": "434e92781acd46ded134a5bbc94d432a4f756d5b",
+    "bytes": 11537,
+    "gitCheckoutFiltersApplied": true
+  },
+  {
+    "channel": "Lexnip",
+    "file": "LICENSE-PaddleOCR.txt",
+    "sha256": "8AE60061CDD89D5B70A5D71B2816ECC0DA0BEE21947688BFF4B39928512A45AF",
+    "gitBlob": "430edfa0cfcb59f15b7aa5457427d0faf2e40dac",
+    "bytes": 11577,
+    "gitCheckoutFiltersApplied": true
+  },
+  {
+    "channel": "Lexnip",
+    "file": "models.json",
+    "sha256": "3382E14F0E96C9105EBB8B18BC14EC83787C96514C4541BC90E64DE78145CB53",
+    "gitBlob": "d1ab5d18f8288b27c4ec7b510ed48fd5b1dd9dd6",
+    "bytes": 1568,
+    "gitCheckoutFiltersApplied": true
+  },
+  {
+    "channel": "Lexnip",
+    "file": "NOTICE.txt",
+    "sha256": "A7AF35156EBE763F59F623207EF306DD08A60203CDF86C473E5E02454597D24E",
+    "gitBlob": "69a9b443853e8bc530ed5cb5b05c73c97127e73d",
+    "bytes": 2142,
+    "gitCheckoutFiltersApplied": true
+  },
+  {
+    "channel": "Lexnip",
+    "file": "NOTICES-DirectML.txt",
+    "sha256": "2C95795C13FF48A58B6ED916F37901C23D964B5D9D601AF422F17AD2172E7950",
+    "gitBlob": "ae75895a887d00594e7a6a04db2cbf85b059abf8",
+    "bytes": 4577,
+    "gitCheckoutFiltersApplied": true
+  },
+  {
+    "channel": "Lexnip",
+    "file": "NOTICES-OnnxRuntime.txt",
+    "sha256": "FB0AF774B4D7CFFC5B9D046F2AAEADE2F37DF2F80ABF8033C95DFFFCC77A8866",
+    "gitBlob": "fbd9f9a95f6013d8ecaef81e02b0033e5882a675",
+    "bytes": 331175,
+    "gitCheckoutFiltersApplied": true
+  },
+  {
+    "channel": "Lexnip",
+    "file": "ppocrv6_tiny_dict.txt",
+    "sha256": "C5CBE34EF40C29C4DF07ED012BF96569CB69A2D2A01A07027E9F13CB832BD9CD",
+    "gitBlob": "3757d1814521c6384f21b210573fd7d19e161714",
+    "bytes": 27156,
+    "gitCheckoutFiltersApplied": true
+  },
+  {
+    "channel": "Lexnip",
+    "file": "small-det.onnx",
+    "sha256": "D73E0058B7A8086BBD57F3D10B8BCD4FF95363F67E06E2762B5E814FE9C9410E",
+    "gitBlob": "15b8ac47ae4a1fbb15cfc23ceb3f3664fc591c57",
+    "bytes": 9880512,
+    "gitCheckoutFiltersApplied": true
+  },
+  {
+    "channel": "Lexnip",
+    "file": "small-det.yml",
+    "sha256": "193F435274BF9F0B5F71A929BBFBCF148282DF7E633B34E7C373E8F44741B516",
+    "gitBlob": "9ce7e05c2621f968d47d4011c04c30cbd91be173",
+    "bytes": 885,
+    "gitCheckoutFiltersApplied": true
+  },
+  {
+    "channel": "Lexnip",
+    "file": "tiny-det.onnx",
+    "sha256": "193BAB7A04FCA699A6C82E6ABB5B81BDB28177F0ABD4062552B04908DAFB19F8",
+    "gitBlob": "0089a4e181d8b121837777f6063d0ba4871cac08",
+    "bytes": 1780590,
+    "gitCheckoutFiltersApplied": true
+  },
+  {
+    "channel": "Lexnip",
+    "file": "tiny-det.yml",
+    "sha256": "3AC018BE6F97499A08FAA3BBDEB33640968D9307F6736D152902747A9F259593",
+    "gitBlob": "28dccd0baa8a939287aaa410cbacdbc94b2e0925",
+    "bytes": 883,
+    "gitCheckoutFiltersApplied": true
+  },
+  {
+    "channel": "Lexnip",
+    "file": "tiny-rec.onnx",
+    "sha256": "9EF676D6ED3C88256A2D92C640C44F25B0C40947E111B14B8BE8F594091563E6",
+    "gitBlob": "8b1a391b5eb2e21361863172dd8fd0f93dceaf58",
+    "bytes": 4462639,
+    "gitCheckoutFiltersApplied": true
+  },
+  {
+    "channel": "Lexnip",
+    "file": "tiny-rec.yml",
+    "sha256": "66170210BAD538E83FFF3C4A3867E547D6BF20B50D64B20347C4B913F3034EA1",
+    "gitBlob": "85905320b166ff9fd95efbb69d1b0107f8ea3150",
+    "bytes": 55571,
+    "gitCheckoutFiltersApplied": true
+  },
+  {
+    "channel": "Lexnip",
+    "file": "onnxruntime.dll",
+    "sha256": "E7EEDEC6A6F26DC39DC948276A75EF6D2BEE3FFF944D874CEED0BBD3B97BFF40",
+    "version": "1.24.20260316.9.2d92497"
+  },
+  {
+    "channel": "Lexnip",
+    "file": "DirectML.dll",
+    "sha256": "9C9E6D822561C6C41B90E6994B3E8857CF1D66DBFB1E0C4C799C7C89B4E92DA1",
+    "version": "1.15.4+241025-1615.1.dml-1.15.fac7597"
+  },
+  {
+    "channel": "Lexnip",
+    "file": "OpenCvSharpExtern.dll",
+    "sha256": "41E6A418637B7992814A668272E3197306F75C01B151DDB24AC2DE183FB9C3F3",
+    "version": null
+  },
+  {
+    "channel": "Lexnip",
+    "file": "resources.pri",
+    "sha256": "5E1253E65A7CC9BEA4EE8CADDA4FDE091C02A691E1173B4C3853D8A91AC429A4",
+    "version": null
+  }
+]
