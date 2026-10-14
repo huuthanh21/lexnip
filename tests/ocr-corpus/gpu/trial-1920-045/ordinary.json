@@ -1,0 +1,949 @@
+{
+  "schemaVersion": 1,
+  "engine": "PP-OCRv6",
+  "preprocessing": "BGR, longest side 1920, dimensions rounded to 32; native perspective crops, height 48",
+  "stages": {
+    "engine": "PP-OCRv6",
+    "detector": "small",
+    "recognizer": "tiny",
+    "executionPath": "DirectML",
+    "modelLoadMs": 715.002,
+    "preparationMs": 184.6364,
+    "detectionMs": 123.4376,
+    "recognitionMs": 81.3557,
+    "geometryMs": 116.60650000000001,
+    "groupingMs": 7.3589,
+    "lookupTargetsMs": 460.3229,
+    "cleanupMs": 532.9576,
+    "failedAttemptMs": 0,
+    "fallbackCount": 0,
+    "failureCategory": null,
+    "failureStage": null,
+    "detectedRegions": 4,
+    "recognizedRegions": 4,
+    "detectorTarget": 1920,
+    "regionThreshold": 0.45,
+    "bitmapThreshold": 0.2,
+    "recognitionThreshold": 0.65
+  },
+  "nativeWidth": 2560,
+  "nativeHeight": 1440,
+  "monitorLeft": 0,
+  "monitorTop": 0,
+  "imageWidth": 1920,
+  "imageHeight": 1088,
+  "captureMs": 0,
+  "ocrMs": 2223.7819,
+  "totalMs": 2323.5858,
+  "lines": [
+    {
+      "text": "A weary detective waited. A detective returned.",
+      "bounds": {
+        "left": 103,
+        "top": 107,
+        "right": 606,
+        "bottom": 131
+      },
+      "detectorConfidence": 0.779577,
+      "recognitionConfidence": 0.97468495,
+      "words": [
+        {
+          "text": "A",
+          "bounds": {
+            "left": 103,
+            "top": 108,
+            "right": 120,
+            "bottom": 127
+          }
+        },
+        {
+          "text": "weary",
+          "bounds": {
+            "left": 125,
+            "top": 113,
+            "right": 188,
+            "bottom": 131
+          }
+        },
+        {
+          "text": "detective",
+          "bounds": {
+            "left": 195,
+            "top": 107,
+            "right": 292,
+            "bottom": 127
+          }
+        },
+        {
+          "text": "waited.",
+          "bounds": {
+            "left": 299,
+            "top": 107,
+            "right": 375,
+            "bottom": 127
+          }
+        },
+        {
+          "text": "A",
+          "bounds": {
+            "left": 382,
+            "top": 108,
+            "right": 398,
+            "bottom": 127
+          }
+        },
+        {
+          "text": "detective",
+          "bounds": {
+            "left": 405,
+            "top": 107,
+            "right": 502,
+            "bottom": 127
+          }
+        },
+        {
+          "text": "returned.",
+          "bounds": {
+            "left": 510,
+            "top": 107,
+            "right": 606,
+            "bottom": 127
+          }
+        }
+      ]
+    },
+    {
+      "text": "The well-known detective did not leave.",
+      "bounds": {
+        "left": 103,
+        "top": 135,
+        "right": 531,
+        "bottom": 161
+      },
+      "detectorConfidence": 0.8635942,
+      "recognitionConfidence": 0.99048215,
+      "words": [
+        {
+          "text": "The",
+          "bounds": {
+            "left": 103,
+            "top": 139,
+            "right": 144,
+            "bottom": 159
+          }
+        },
+        {
+          "text": "well-known",
+          "bounds": {
+            "left": 150,
+            "top": 139,
+            "right": 273,
+            "bottom": 159
+          }
+        },
+        {
+          "text": "detective",
+          "bounds": {
+            "left": 281,
+            "top": 139,
+            "right": 378,
+            "bottom": 159
+          }
+        },
+        {
+          "text": "did",
+          "bounds": {
+            "left": 386,
+            "top": 135,
+            "right": 420,
+            "bottom": 161
+          }
+        },
+        {
+          "text": "not",
+          "bounds": {
+            "left": 429,
+            "top": 141,
+            "right": 464,
+            "bottom": 159
+          }
+        },
+        {
+          "text": "leave.",
+          "bounds": {
+            "left": 471,
+            "top": 139,
+            "right": 531,
+            "bottom": 159
+          }
+        }
+      ]
+    },
+    {
+      "text": "Don\u0027t leave the folder/file.txt behind.",
+      "bounds": {
+        "left": 106,
+        "top": 407,
+        "right": 499,
+        "bottom": 430
+      },
+      "detectorConfidence": 0.87257046,
+      "recognitionConfidence": 0.9980655,
+      "words": [
+        {
+          "text": "Don\u0027t",
+          "bounds": {
+            "left": 106,
+            "top": 408,
+            "right": 164,
+            "bottom": 427
+          }
+        },
+        {
+          "text": "leave",
+          "bounds": {
+            "left": 172,
+            "top": 407,
+            "right": 226,
+            "bottom": 427
+          }
+        },
+        {
+          "text": "the",
+          "bounds": {
+            "left": 233,
+            "top": 407,
+            "right": 268,
+            "bottom": 427
+          }
+        },
+        {
+          "text": "folder/file.txt",
+          "bounds": {
+            "left": 275,
+            "top": 407,
+            "right": 413,
+            "bottom": 430
+          }
+        },
+        {
+          "text": "behind.",
+          "bounds": {
+            "left": 420,
+            "top": 407,
+            "right": 499,
+            "bottom": 427
+          }
+        }
+      ]
+    },
+    {
+      "text": "Small bright words remain selectable.",
+      "bounds": {
+        "left": 104,
+        "top": 707,
+        "right": 501,
+        "bottom": 729
+      },
+      "detectorConfidence": 0.8305052,
+      "recognitionConfidence": 0.98173577,
+      "words": [
+        {
+          "text": "Small",
+          "bounds": {
+            "left": 104,
+            "top": 707,
+            "right": 161,
+            "bottom": 727
+          }
+        },
+        {
+          "text": "bright",
+          "bounds": {
+            "left": 170,
+            "top": 707,
+            "right": 234,
+            "bottom": 729
+          }
+        },
+        {
+          "text": "words",
+          "bounds": {
+            "left": 239,
+            "top": 707,
+            "right": 303,
+            "bottom": 727
+          }
+        },
+        {
+          "text": "remain",
+          "bounds": {
+            "left": 311,
+            "top": 708,
+            "right": 383,
+            "bottom": 727
+          }
+        },
+        {
+          "text": "selectable.",
+          "bounds": {
+            "left": 391,
+            "top": 707,
+            "right": 501,
+            "bottom": 727
+          }
+        }
+      ]
+    }
+  ],
+  "groups": [
+    {
+      "index": 0,
+      "text": "A weary detective waited. A detective returned. The well-known detective did not leave.",
+      "lines": [
+        0,
+        1
+      ]
+    },
+    {
+      "index": 1,
+      "text": "Don\u0027t leave the folder/file.txt behind.",
+      "lines": [
+        2
+      ]
+    },
+    {
+      "index": 2,
+      "text": "Small bright words remain selectable.",
+      "lines": [
+        3
+      ]
+    }
+  ],
+  "targets": [
+    {
+      "text": "A",
+      "bounds": {
+        "left": 103,
+        "top": 108,
+        "right": 120,
+        "bottom": 127
+      },
+      "sourceText": "A",
+      "sourceStart": 0,
+      "context": {
+        "text": "A weary detective waited. A detective returned. The well-known detective did not leave.",
+        "targetStart": 0
+      },
+      "group": 0
+    },
+    {
+      "text": "weary",
+      "bounds": {
+        "left": 125,
+        "top": 113,
+        "right": 188,
+        "bottom": 131
+      },
+      "sourceText": "weary",
+      "sourceStart": 0,
+      "context": {
+        "text": "A weary detective waited. A detective returned. The well-known detective did not leave.",
+        "targetStart": 2
+      },
+      "group": 0
+    },
+    {
+      "text": "detective",
+      "bounds": {
+        "left": 195,
+        "top": 107,
+        "right": 292,
+        "bottom": 127
+      },
+      "sourceText": "detective",
+      "sourceStart": 0,
+      "context": {
+        "text": "A weary detective waited. A detective returned. The well-known detective did not leave.",
+        "targetStart": 8
+      },
+      "group": 0
+    },
+    {
+      "text": "waited",
+      "bounds": {
+        "left": 299,
+        "top": 107,
+        "right": 370,
+        "bottom": 127
+      },
+      "sourceText": "waited.",
+      "sourceStart": 0,
+      "context": {
+        "text": "A weary detective waited. A detective returned. The well-known detective did not leave.",
+        "targetStart": 18
+      },
+      "group": 0
+    },
+    {
+      "text": "A",
+      "bounds": {
+        "left": 382,
+        "top": 108,
+        "right": 398,
+        "bottom": 127
+      },
+      "sourceText": "A",
+      "sourceStart": 0,
+      "context": {
+        "text": "A weary detective waited. A detective returned. The well-known detective did not leave.",
+        "targetStart": 26
+      },
+      "group": 0
+    },
+    {
+      "text": "detective",
+      "bounds": {
+        "left": 405,
+        "top": 107,
+        "right": 502,
+        "bottom": 127
+      },
+      "sourceText": "detective",
+      "sourceStart": 0,
+      "context": {
+        "text": "A weary detective waited. A detective returned. The well-known detective did not leave.",
+        "targetStart": 28
+      },
+      "group": 0
+    },
+    {
+      "text": "returned",
+      "bounds": {
+        "left": 510,
+        "top": 107,
+        "right": 600,
+        "bottom": 127
+      },
+      "sourceText": "returned.",
+      "sourceStart": 0,
+      "context": {
+        "text": "A weary detective waited. A detective returned. The well-known detective did not leave.",
+        "targetStart": 38
+      },
+      "group": 0
+    },
+    {
+      "text": "The",
+      "bounds": {
+        "left": 103,
+        "top": 139,
+        "right": 144,
+        "bottom": 159
+      },
+      "sourceText": "The",
+      "sourceStart": 0,
+      "context": {
+        "text": "A weary detective waited. A detective returned. The well-known detective did not leave.",
+        "targetStart": 48
+      },
+      "group": 0
+    },
+    {
+      "text": "well-known",
+      "bounds": {
+        "left": 150,
+        "top": 139,
+        "right": 273,
+        "bottom": 159
+      },
+      "sourceText": "well-known",
+      "sourceStart": 0,
+      "context": {
+        "text": "A weary detective waited. A detective returned. The well-known detective did not leave.",
+        "targetStart": 52
+      },
+      "group": 0
+    },
+    {
+      "text": "detective",
+      "bounds": {
+        "left": 281,
+        "top": 139,
+        "right": 378,
+        "bottom": 159
+      },
+      "sourceText": "detective",
+      "sourceStart": 0,
+      "context": {
+        "text": "A weary detective waited. A detective returned. The well-known detective did not leave.",
+        "targetStart": 63
+      },
+      "group": 0
+    },
+    {
+      "text": "did",
+      "bounds": {
+        "left": 386,
+        "top": 135,
+        "right": 420,
+        "bottom": 161
+      },
+      "sourceText": "did",
+      "sourceStart": 0,
+      "context": {
+        "text": "A weary detective waited. A detective returned. The well-known detective did not leave.",
+        "targetStart": 73
+      },
+      "group": 0
+    },
+    {
+      "text": "not",
+      "bounds": {
+        "left": 429,
+        "top": 141,
+        "right": 464,
+        "bottom": 159
+      },
+      "sourceText": "not",
+      "sourceStart": 0,
+      "context": {
+        "text": "A weary detective waited. A detective returned. The well-known detective did not leave.",
+        "targetStart": 77
+      },
+      "group": 0
+    },
+    {
+      "text": "leave",
+      "bounds": {
+        "left": 471,
+        "top": 139,
+        "right": 526,
+        "bottom": 159
+      },
+      "sourceText": "leave.",
+      "sourceStart": 0,
+      "context": {
+        "text": "A weary detective waited. A detective returned. The well-known detective did not leave.",
+        "targetStart": 81
+      },
+      "group": 0
+    },
+    {
+      "text": "Don\u0027t",
+      "bounds": {
+        "left": 106,
+        "top": 408,
+        "right": 164,
+        "bottom": 427
+      },
+      "sourceText": "Don\u0027t",
+      "sourceStart": 0,
+      "context": {
+        "text": "Don\u0027t leave the folder/file.txt behind.",
+        "targetStart": 0
+      },
+      "group": 1
+    },
+    {
+      "text": "leave",
+      "bounds": {
+        "left": 172,
+        "top": 407,
+        "right": 226,
+        "bottom": 427
+      },
+      "sourceText": "leave",
+      "sourceStart": 0,
+      "context": {
+        "text": "Don\u0027t leave the folder/file.txt behind.",
+        "targetStart": 6
+      },
+      "group": 1
+    },
+    {
+      "text": "the",
+      "bounds": {
+        "left": 233,
+        "top": 407,
+        "right": 268,
+        "bottom": 427
+      },
+      "sourceText": "the",
+      "sourceStart": 0,
+      "context": {
+        "text": "Don\u0027t leave the folder/file.txt behind.",
+        "targetStart": 12
+      },
+      "group": 1
+    },
+    {
+      "text": "folder",
+      "bounds": {
+        "left": 275,
+        "top": 407,
+        "right": 342,
+        "bottom": 430
+      },
+      "sourceText": "folder/file.txt",
+      "sourceStart": 0,
+      "context": {
+        "text": "Don\u0027t leave the folder/file.txt behind.",
+        "targetStart": 16
+      },
+      "group": 1
+    },
+    {
+      "text": "file",
+      "bounds": {
+        "left": 350,
+        "top": 407,
+        "right": 380,
+        "bottom": 427
+      },
+      "sourceText": "folder/file.txt",
+      "sourceStart": 7,
+      "context": {
+        "text": "Don\u0027t leave the folder/file.txt behind.",
+        "targetStart": 23
+      },
+      "group": 1
+    },
+    {
+      "text": "txt",
+      "bounds": {
+        "left": 385,
+        "top": 409,
+        "right": 413,
+        "bottom": 427
+      },
+      "sourceText": "folder/file.txt",
+      "sourceStart": 12,
+      "context": {
+        "text": "Don\u0027t leave the folder/file.txt behind.",
+        "targetStart": 28
+      },
+      "group": 1
+    },
+    {
+      "text": "behind",
+      "bounds": {
+        "left": 420,
+        "top": 407,
+        "right": 493,
+        "bottom": 427
+      },
+      "sourceText": "behind.",
+      "sourceStart": 0,
+      "context": {
+        "text": "Don\u0027t leave the folder/file.txt behind.",
+        "targetStart": 32
+      },
+      "group": 1
+    },
+    {
+      "text": "Small",
+      "bounds": {
+        "left": 104,
+        "top": 707,
+        "right": 161,
+        "bottom": 727
+      },
+      "sourceText": "Small",
+      "sourceStart": 0,
+      "context": {
+        "text": "Small bright words remain selectable.",
+        "targetStart": 0
+      },
+      "group": 2
+    },
+    {
+      "text": "bright",
+      "bounds": {
+        "left": 170,
+        "top": 707,
+        "right": 234,
+        "bottom": 729
+      },
+      "sourceText": "bright",
+      "sourceStart": 0,
+      "context": {
+        "text": "Small bright words remain selectable.",
+        "targetStart": 6
+      },
+      "group": 2
+    },
+    {
+      "text": "words",
+      "bounds": {
+        "left": 239,
+        "top": 707,
+        "right": 303,
+        "bottom": 727
+      },
+      "sourceText": "words",
+      "sourceStart": 0,
+      "context": {
+        "text": "Small bright words remain selectable.",
+        "targetStart": 13
+      },
+      "group": 2
+    },
+    {
+      "text": "remain",
+      "bounds": {
+        "left": 311,
+        "top": 708,
+        "right": 383,
+        "bottom": 727
+      },
+      "sourceText": "remain",
+      "sourceStart": 0,
+      "context": {
+        "text": "Small bright words remain selectable.",
+        "targetStart": 19
+      },
+      "group": 2
+    },
+    {
+      "text": "selectable",
+      "bounds": {
+        "left": 391,
+        "top": 707,
+        "right": 496,
+        "bottom": 727
+      },
+      "sourceText": "selectable.",
+      "sourceStart": 0,
+      "context": {
+        "text": "Small bright words remain selectable.",
+        "targetStart": 26
+      },
+      "group": 2
+    }
+  ],
+  "clicks": [
+    {
+      "x": 250,
+      "y": 115,
+      "target": {
+        "text": "detective",
+        "bounds": {
+          "left": 195,
+          "top": 107,
+          "right": 292,
+          "bottom": 127
+        },
+        "sourceText": "detective",
+        "sourceStart": 0,
+        "context": {
+          "text": "A weary detective waited. A detective returned. The well-known detective did not leave.",
+          "targetStart": 8
+        },
+        "group": 0
+      },
+      "directTarget": {
+        "text": "detective",
+        "bounds": {
+          "left": 195,
+          "top": 107,
+          "right": 292,
+          "bottom": 127
+        },
+        "sourceText": "detective",
+        "sourceStart": 0,
+        "context": {
+          "text": "A weary detective waited. A detective returned. The well-known detective did not leave.",
+          "targetStart": 8
+        },
+        "group": 0
+      }
+    },
+    {
+      "x": 490,
+      "y": 115,
+      "target": {
+        "text": "detective",
+        "bounds": {
+          "left": 405,
+          "top": 107,
+          "right": 502,
+          "bottom": 127
+        },
+        "sourceText": "detective",
+        "sourceStart": 0,
+        "context": {
+          "text": "A weary detective waited. A detective returned. The well-known detective did not leave.",
+          "targetStart": 28
+        },
+        "group": 0
+      },
+      "directTarget": {
+        "text": "detective",
+        "bounds": {
+          "left": 405,
+          "top": 107,
+          "right": 502,
+          "bottom": 127
+        },
+        "sourceText": "detective",
+        "sourceStart": 0,
+        "context": {
+          "text": "A weary detective waited. A detective returned. The well-known detective did not leave.",
+          "targetStart": 28
+        },
+        "group": 0
+      }
+    },
+    {
+      "x": 20,
+      "y": 20,
+      "target": null,
+      "directTarget": null
+    },
+    {
+      "x": 210,
+      "y": 150,
+      "target": {
+        "text": "well-known",
+        "bounds": {
+          "left": 150,
+          "top": 139,
+          "right": 273,
+          "bottom": 159
+        },
+        "sourceText": "well-known",
+        "sourceStart": 0,
+        "context": {
+          "text": "A weary detective waited. A detective returned. The well-known detective did not leave.",
+          "targetStart": 52
+        },
+        "group": 0
+      },
+      "directTarget": {
+        "text": "well-known",
+        "bounds": {
+          "left": 150,
+          "top": 139,
+          "right": 273,
+          "bottom": 159
+        },
+        "sourceText": "well-known",
+        "sourceStart": 0,
+        "context": {
+          "text": "A weary detective waited. A detective returned. The well-known detective did not leave.",
+          "targetStart": 52
+        },
+        "group": 0
+      }
+    },
+    {
+      "x": 132,
+      "y": 415,
+      "target": {
+        "text": "Don\u0027t",
+        "bounds": {
+          "left": 106,
+          "top": 408,
+          "right": 164,
+          "bottom": 427
+        },
+        "sourceText": "Don\u0027t",
+        "sourceStart": 0,
+        "context": {
+          "text": "Don\u0027t leave the folder/file.txt behind.",
+          "targetStart": 0
+        },
+        "group": 1
+      },
+      "directTarget": {
+        "text": "Don\u0027t",
+        "bounds": {
+          "left": 106,
+          "top": 408,
+          "right": 164,
+          "bottom": 427
+        },
+        "sourceText": "Don\u0027t",
+        "sourceStart": 0,
+        "context": {
+          "text": "Don\u0027t leave the folder/file.txt behind.",
+          "targetStart": 0
+        },
+        "group": 1
+      }
+    },
+    {
+      "x": 305,
+      "y": 415,
+      "target": {
+        "text": "folder",
+        "bounds": {
+          "left": 275,
+          "top": 407,
+          "right": 342,
+          "bottom": 430
+        },
+        "sourceText": "folder/file.txt",
+        "sourceStart": 0,
+        "context": {
+          "text": "Don\u0027t leave the folder/file.txt behind.",
+          "targetStart": 16
+        },
+        "group": 1
+      },
+      "directTarget": {
+        "text": "folder",
+        "bounds": {
+          "left": 275,
+          "top": 407,
+          "right": 342,
+          "bottom": 430
+        },
+        "sourceText": "folder/file.txt",
+        "sourceStart": 0,
+        "context": {
+          "text": "Don\u0027t leave the folder/file.txt behind.",
+          "targetStart": 16
+        },
+        "group": 1
+      }
+    },
+    {
+      "x": 135,
+      "y": 715,
+      "target": {
+        "text": "Small",
+        "bounds": {
+          "left": 104,
+          "top": 707,
+          "right": 161,
+          "bottom": 727
+        },
+        "sourceText": "Small",
+        "sourceStart": 0,
+        "context": {
+          "text": "Small bright words remain selectable.",
+          "targetStart": 0
+        },
+        "group": 2
+      },
+      "directTarget": {
+        "text": "Small",
+        "bounds": {
+          "left": 104,
+          "top": 707,
+          "right": 161,
+          "bottom": 727
+        },
+        "sourceText": "Small",
+        "sourceStart": 0,
+        "context": {
+          "text": "Small bright words remain selectable.",
+          "targetStart": 0
+        },
+        "group": 2
+      }
+    }
+  ]
+}

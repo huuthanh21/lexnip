@@ -11,29 +11,65 @@ using Rect = Lexnip.App.Platform.Native.Rect;
 
 namespace Lexnip.App.Platform;
 
+internal enum OcrExecution { Auto, Cpu, Gpu }
+
 // Complete native-pixel-to-snapshot operation. No model/session exists before an explicit call.
-internal sealed class PaddleOcr
+internal sealed class PaddleOcr(OcrExecution execution = OcrExecution.Auto, Func<SessionOptions>? gpuOptions = null)
 {
     // Frozen screenshot evidence: 1280/.8 omitted ordinary regions; 1920/.4 preserves them.
     internal const int DetectorTarget = 1920;
+    internal const int GpuDetectorTarget = 2560;
     internal const float RegionThreshold = .4f;
     internal const float BitmapThreshold = .2f;
     internal const float RecognitionThreshold = .65f;
+    internal const float GpuRegionThreshold = .45f;
     internal Task<OcrSnapshot> RecognizeAsync(CapturedDesktop source, Rect monitor, double captureMs,
         Stopwatch total, CancellationToken ct = default) => Task.Run(() => Recognize(source, monitor, captureMs, total, ct), ct);
 
-    static OcrSnapshot Recognize(CapturedDesktop source, Rect monitor, double captureMs, Stopwatch total, CancellationToken ct)
+    OcrSnapshot Recognize(CapturedDesktop source, Rect monitor, double captureMs, Stopwatch total, CancellationToken ct)
     {
+        if (source.Width != monitor.Width || source.Height != monitor.Height || source.Width <= 0 || source.Height <= 0 ||
+            source.Pixels.Length != checked(source.Width * source.Height * 4))
+            throw new ArgumentException("Native screenshot dimensions do not match the monitor.");
         var operation = Stopwatch.StartNew();
-        var snapshot = RecognizeScoped(source, monitor, captureMs, total, ct);
-        // Every using in the scoped operation has finished, including both native sessions.
+        string? failureCategory = null, failureStage = null;
+        double failedMs = 0;
+        OcrSnapshot snapshot;
+        if (execution != OcrExecution.Cpu)
+        {
+            var attempt = new Attempt();
+            try { snapshot = RecognizeScoped(source, monitor, captureMs, total, ct, true, attempt); }
+            catch (Exception error) when (Recoverable(error))
+            {
+                // Scoped unwinding disposes the entire GPU attempt before recovery.
+                // Cancellation (including a Run termination) must never start CPU work.
+                ct.ThrowIfCancellationRequested();
+                if (execution == OcrExecution.Gpu) throw;
+                failureCategory = error switch {
+                    OnnxRuntimeException => "runtime", InvalidDataException => "model-integrity",
+                    IOException => "model-access", _ => "runtime-unavailable" };
+                failureStage = attempt.Stage;
+                failedMs = operation.Elapsed.TotalMilliseconds;
+                AppEvidence.Write("ocr-fallback", $"engine=PP-OCRv6; failedPath=DirectML; failedDetector=small; recognizer=tiny; category={failureCategory}; stage={failureStage}; failedAttemptMs={failedMs:F1}; recoveryPath=CPU; recoveryDetector=tiny; attempt=1");
+                snapshot = RecognizeScoped(source, monitor, captureMs, total, ct, false, new());
+            }
+        }
+        else snapshot = RecognizeScoped(source, monitor, captureMs, total, ct, false, new());
+        // Every using has finished; recovery has rebuilt its own inputs from source.
         double ocrMs = operation.Elapsed.TotalMilliseconds;
         ct.ThrowIfCancellationRequested();
         return snapshot with { OcrMs = ocrMs, TotalMs = total.Elapsed.TotalMilliseconds,
-            Stages = snapshot.Stages! with { CleanupMs = Math.Max(0, ocrMs - snapshot.OcrMs) } };
+            Stages = snapshot.Stages! with { CleanupMs = Math.Max(0, ocrMs - failedMs - snapshot.OcrMs),
+                FailedAttemptMs = failedMs, FallbackCount = failureCategory is null ? 0 : 1,
+                FailureCategory = failureCategory, FailureStage = failureStage } };
     }
 
-    static OcrSnapshot RecognizeScoped(CapturedDesktop source, Rect monitor, double captureMs, Stopwatch total, CancellationToken ct)
+    static bool Recoverable(Exception error) => error is OnnxRuntimeException or IOException or InvalidDataException
+        or DllNotFoundException or EntryPointNotFoundException or BadImageFormatException;
+    sealed class Attempt { internal string Stage = "model-load"; }
+
+    OcrSnapshot RecognizeScoped(CapturedDesktop source, Rect monitor, double captureMs, Stopwatch total, CancellationToken ct,
+        bool gpu, Attempt attempt)
     {
         if (source.Width != monitor.Width || source.Height != monitor.Height || source.Width <= 0 || source.Height <= 0 ||
             source.Pixels.Length != checked(source.Width * source.Height * 4))
@@ -42,18 +78,24 @@ internal sealed class PaddleOcr
         var operation = Stopwatch.StartNew();
         var stage = Stopwatch.StartNew();
         var root = Path.Combine(AppContext.BaseDirectory, "Assets", "Ocr");
-        Verify(root, "tiny-det.onnx", "193bab7a04fca699a6c82e6abb5b81bdb28177f0abd4062552b04908dafb19f8", ct);
-        Verify(root, "tiny-det.yml", "3ac018be6f97499a08faa3bbdeb33640968d9307f6736d152902747a9f259593", ct);
+        string detectorModel = gpu ? "small" : "tiny";
+        int detectorTarget = gpu ? GpuDetectorTarget : DetectorTarget;
+        float regionThreshold = gpu ? GpuRegionThreshold : RegionThreshold;
+        Verify(root, detectorModel + "-det.onnx", gpu ? "d73e0058b7a8086bbd57f3d10b8bcd4ff95363f67e06e2762b5e814fe9c9410e" : "193bab7a04fca699a6c82e6abb5b81bdb28177f0abd4062552b04908dafb19f8", ct);
+        Verify(root, detectorModel + "-det.yml", gpu ? "193f435274bf9f0b5f71a929bbfbcf148282df7e633b34e7c373e8f44741b516" : "3ac018be6f97499a08faa3bbdeb33640968d9307f6736d152902747a9f259593", ct);
         Verify(root, "tiny-rec.onnx", "9ef676d6ed3c88256a2d92c640c44f25b0c40947e111b14b8be8f594091563e6", ct);
         Verify(root, "tiny-rec.yml", "66170210bad538e83fff3c4a3867e547d6bf20b50d64b20347c4b913f3034ea1", ct);
         Verify(root, "ppocrv6_tiny_dict.txt", "c5cbe34ef40c29c4df07ed012bf96569cb69a2d2a01a07027e9f13cb832bd9cd", ct);
         string[] classes = ["", ..File.ReadAllLines(Path.Combine(root, "ppocrv6_tiny_dict.txt")), " "];
         if (classes.Length != 6906) throw new InvalidDataException("OCR character table does not match the tiny recognizer.");
         ct.ThrowIfCancellationRequested();
-        using var options = new SessionOptions { EnableMemoryPattern = false, ExecutionMode = ExecutionMode.ORT_SEQUENTIAL };
+        using var options = gpu && gpuOptions is not null ? gpuOptions() : new SessionOptions();
+        options.EnableMemoryPattern = false;
+        options.ExecutionMode = ExecutionMode.ORT_SEQUENTIAL;
+        if (gpu && gpuOptions is null) options.AppendExecutionProvider_DML(0);
         // Session construction is synchronous: cancellation prevents the next stage, never concurrent disposal.
         ct.ThrowIfCancellationRequested();
-        using var detector = new InferenceSession(Path.Combine(root, "tiny-det.onnx"), options);
+        using var detector = new InferenceSession(Path.Combine(root, detectorModel + "-det.onnx"), options);
         ct.ThrowIfCancellationRequested();
         using var recognizer = new InferenceSession(Path.Combine(root, "tiny-rec.onnx"), options);
         ct.ThrowIfCancellationRequested();
@@ -61,12 +103,13 @@ internal sealed class PaddleOcr
         Contract(recognizer, 3, classes.Length);
         double loadMs = stage.Elapsed.TotalMilliseconds;
 
+        attempt.Stage = "preparation";
         stage.Restart();
         using var bgra = new Mat(source.Height, source.Width, MatType.CV_8UC4);
         Marshal.Copy(source.Pixels, 0, bgra.Data, source.Pixels.Length);
         using var native = new Mat();
         Cv2.CvtColor(bgra, native, ColorConversionCodes.BGRA2BGR);
-        double ratio = (double)DetectorTarget / Math.Max(source.Width, source.Height);
+        double ratio = (double)detectorTarget / Math.Max(source.Width, source.Height);
         int width = Math.Max(32, (int)Math.Round((int)(source.Width * ratio) / 32d) * 32);
         int height = Math.Max(32, (int)Math.Round((int)(source.Height * ratio) / 32d) * 32);
         using var resized = new Mat();
@@ -75,6 +118,7 @@ internal sealed class PaddleOcr
         double preparationMs = stage.Elapsed.TotalMilliseconds;
         ct.ThrowIfCancellationRequested();
 
+        attempt.Stage = "detection";
         stage.Restart();
         using var detOutput = Run(detector, detectorTensor, ct);
         var map = detOutput.Single().AsTensor<float>();
@@ -83,7 +127,8 @@ internal sealed class PaddleOcr
         double detectionMs = stage.Elapsed.TotalMilliseconds;
         ct.ThrowIfCancellationRequested();
         stage.Restart();
-        var regions = Regions(map, source.Width, source.Height, ct);
+        attempt.Stage = "geometry";
+        var regions = Regions(map, source.Width, source.Height, regionThreshold, ct);
         double geometryMs = stage.Elapsed.TotalMilliseconds;
         double recognitionMs = 0;
         int recognized = 0;
@@ -101,6 +146,7 @@ internal sealed class PaddleOcr
             geometryMs += stage.Elapsed.TotalMilliseconds;
             ct.ThrowIfCancellationRequested();
             stage.Restart();
+            attempt.Stage = "recognition";
             using var output = Run(recognizer, input, ct);
             var probabilities = output.Single().AsTensor<float>();
             ct.ThrowIfCancellationRequested();
@@ -110,6 +156,7 @@ internal sealed class PaddleOcr
             if (emissions.Count == 0 || emissions.Average(e => e.Confidence) < RecognitionThreshold) continue;
             recognized++;
             stage.Restart();
+            attempt.Stage = "geometry";
             var text = string.Concat(emissions.Select(e => e.Text));
             var characters = Characters(emissions, probabilities.Dimensions[1], tensorWidth, validWidth, crop, monitor);
             var words = Regex.Matches(text, @"\S+").Select(m =>
@@ -124,19 +171,21 @@ internal sealed class PaddleOcr
         }
         ct.ThrowIfCancellationRequested();
         stage.Restart();
+        attempt.Stage = "grouping";
         var snapshot = new OcrSnapshot(lines.OrderBy(l => l.Bounds.Top).ThenBy(l => l.Bounds.Left).ToArray(), width, height,
             captureMs, operation.Elapsed.TotalMilliseconds, total.Elapsed.TotalMilliseconds) { Desktop = source };
         _ = snapshot.Blocks;
         double groupingMs = stage.Elapsed.TotalMilliseconds;
         ct.ThrowIfCancellationRequested();
         stage.Restart();
+        attempt.Stage = "lookup-targets";
         _ = snapshot.LookupTargets;
         double targetsMs = stage.Elapsed.TotalMilliseconds;
         ct.ThrowIfCancellationRequested();
         return snapshot with { OcrMs = operation.Elapsed.TotalMilliseconds, TotalMs = total.Elapsed.TotalMilliseconds,
-            Stages = new("PP-OCRv6", "tiny", "tiny", "CPU", loadMs, preparationMs, detectionMs,
+            Stages = new("PP-OCRv6", detectorModel, "tiny", gpu ? "DirectML" : "CPU", loadMs, preparationMs, detectionMs,
                 recognitionMs, geometryMs, groupingMs, targetsMs, regions.Count, recognized)
-                { DetectorTarget = DetectorTarget, RegionThreshold = RegionThreshold,
+                { DetectorTarget = detectorTarget, RegionThreshold = regionThreshold,
                   BitmapThreshold = BitmapThreshold, RecognitionThreshold = RecognitionThreshold } };
     }
 
@@ -189,7 +238,7 @@ internal sealed class PaddleOcr
     }
 
     sealed record DetectedRegion(Point2f[] Quad, float Confidence);
-    static List<DetectedRegion> Regions(Tensor<float> map, int sourceWidth, int sourceHeight, CancellationToken ct)
+    static List<DetectedRegion> Regions(Tensor<float> map, int sourceWidth, int sourceHeight, float regionThreshold, CancellationToken ct)
     {
         int height = map.Dimensions[2], width = map.Dimensions[3];
         var probabilities = map.ToArray();
@@ -206,7 +255,7 @@ internal sealed class PaddleOcr
             if (Math.Min(rectangle.Size.Width, rectangle.Size.Height) < 3) continue;
             var box = Order(rectangle.Points());
             float confidence = (float)Score(box, probabilities, width, height);
-            if (confidence < RegionThreshold) continue;
+            if (confidence < regionThreshold) continue;
             double area = Math.Abs(Cv2.ContourArea(box));
             double perimeter = Cv2.ArcLength(box, true);
             if (perimeter <= 0 || area <= 0) continue;
@@ -387,11 +436,23 @@ internal sealed class PaddleOcr
                 { boundaries[index] = bestLeft; boundaries[index + 1] = bestRight; }
             }
         }
+        double textTop = 0, textBottom = cropHeight;
+        if (ink is not null)
+        {
+            int minY = cropHeight, maxY = -1;
+            // The recognizer can emit a final narrow character beyond its last
+            // ink column. Use reliable neighboring text height for that empty
+            // slice; detector padding (or an adjacent icon) is not glyph height.
+            for (int y = 0; y < cropHeight; y++)
+                for (int x = Math.Max(0, (int)Math.Ceiling(boundaries[0])); x < Math.Min(cropWidth, (int)Math.Ceiling(boundaries[^1])); x++)
+                    if (ink[y * cropWidth + x]) { minY = Math.Min(minY, y); maxY = Math.Max(maxY, y); }
+            if (maxY >= minY) { textTop = minY; textBottom = maxY + 1; }
+        }
         for (int index = 0; index < emissions.Count; index++)
         {
             var emission = emissions[index];
             double left = boundaries[index], right = boundaries[index + 1];
-            double top = 0, bottom = cropHeight;
+            double top = textTop, bottom = textBottom;
             if (ink is not null && !string.IsNullOrWhiteSpace(emission.Text))
             {
                 int minX = cropWidth, minY = cropHeight, maxX = -1, maxY = -1;

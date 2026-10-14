@@ -4,7 +4,7 @@
 
 [Approved spec](spec.md). The user approved publication of these seven tickets on 2026-10-14. Tickets 01 through 05 are resolved; remaining blockers must be resolved before a ticket can be claimed.
 
-The current frontier is [06: GPU and CPU fallback](issues/06-gpu-and-cpu-fallback.md).
+The current frontier is [07: Offline release and game acceptance](issues/07-offline-release-and-game-acceptance.md).
 
 | Ticket | Blocked by |
 | --- | --- |
@@ -19,6 +19,8 @@ The current frontier is [06: GPU and CPU fallback](issues/06-gpu-and-cpu-fallbac
 Dependency order: 01 → 02 → {03, 04} → 05 → 06 → 07.
 
 ## Decisions-so-far
+
+- [06 resolved](issues/06-gpu-and-cpu-fallback.md): actual Radeon DirectML small/tiny OCR is the normal operation-scoped path with one same-frame tiny CPU recovery after safe GPU cleanup. Frozen GPU trials select 2560 / 0.45; CPU retains 1920 / 0.4. All 47 GPU/CPU/forced-init/forced-inference clicks, contexts, exact occurrences and physical bounds pass; full recovery agrees with CPU reference. GPU/cancellation/recovery resources return to zero sampled dedicated/shared bytes during final idle; supported native/Settings/deployment checks pass. Final Explorer replay 1864ms including load/cleanup, controlled live 1443ms. Game-load evidence remains 07; dev registration now points to the retained 06 bundle.
 
 - [05 resolved](issues/05-on-demand-live-activation.md): live activation now uses operation-scoped tiny CPU OCR, with no startup/tray/Settings OCR runtime load. Cancellation and Quit finish capture-gate cleanup before release; snapshots clear on dismissal/replacement. Timings include disposal and activation-to-ready. Supported 142 integrated, 35 activation, 14 OCR, 14 deployment checks and all 47 replay clicks pass; real synthetic live cancellation/replacement/Quit and Settings checks pass. Safe lifetime observations are in tests/ocr-corpus/lifetime; controlled cold live activation was 1407ms, refresh 685ms. Game/GPU evidence remains 06/07.
 
@@ -35,4 +37,4 @@ Dependency order: 01 → 02 → {03, 04} → 05 → 06 → 07.
 ## Fog
 
 - Availability and annotation of the user's reported real-game failure images must be established during fixture/replay work and completed for game acceptance. Synthetic checks do not replace that evidence.
-- Actual cold-start latency, resource release and GPU behavior under game load remain implementation verification work. Do not introduce idle preloading, session pooling or caching to address them without a later scope change.
+- Actual GPU and resource release are observed in 06 fixtures; cold-start latency and GPU behavior under game load remain 07 verification work. Do not introduce idle preloading, session pooling or caching to address them without a later scope change.

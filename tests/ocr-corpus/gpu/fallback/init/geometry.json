@@ -1,0 +1,1216 @@
+{
+  "schemaVersion": 1,
+  "engine": "PP-OCRv6",
+  "preprocessing": "BGR, longest side 1920, dimensions rounded to 32; native perspective crops, height 48",
+  "stages": {
+    "engine": "PP-OCRv6",
+    "detector": "tiny",
+    "recognizer": "tiny",
+    "executionPath": "CPU",
+    "modelLoadMs": 102.2767,
+    "preparationMs": 118.226,
+    "detectionMs": 386.5995,
+    "recognitionMs": 26.7127,
+    "geometryMs": 92.9337,
+    "groupingMs": 7.9284,
+    "lookupTargetsMs": 25.7734,
+    "cleanupMs": 16.04410000000007,
+    "failedAttemptMs": 87.1134,
+    "fallbackCount": 1,
+    "failureCategory": "runtime",
+    "failureStage": "model-load",
+    "detectedRegions": 5,
+    "recognizedRegions": 5,
+    "detectorTarget": 1920,
+    "regionThreshold": 0.4,
+    "bitmapThreshold": 0.2,
+    "recognitionThreshold": 0.65
+  },
+  "nativeWidth": 2560,
+  "nativeHeight": 1440,
+  "monitorLeft": 0,
+  "monitorTop": 0,
+  "imageWidth": 1920,
+  "imageHeight": 1088,
+  "captureMs": 0,
+  "ocrMs": 867.2163,
+  "totalMs": 959.8312,
+  "lines": [
+    {
+      "text": "Will will wait.",
+      "bounds": {
+        "left": 99,
+        "top": 109,
+        "right": 268,
+        "bottom": 134
+      },
+      "detectorConfidence": 0.86505777,
+      "recognitionConfidence": 0.9981766,
+      "words": [
+        {
+          "text": "Will",
+          "bounds": {
+            "left": 99,
+            "top": 109,
+            "right": 147,
+            "bottom": 134
+          }
+        },
+        {
+          "text": "will",
+          "bounds": {
+            "left": 156,
+            "top": 109,
+            "right": 199,
+            "bottom": 134
+          }
+        },
+        {
+          "text": "wait.",
+          "bounds": {
+            "left": 208,
+            "top": 110,
+            "right": 268,
+            "bottom": 134
+          }
+        }
+      ]
+    },
+    {
+      "text": "Don\u0027t re-enter folder/file.txt.",
+      "bounds": {
+        "left": 102,
+        "top": 309,
+        "right": 472,
+        "bottom": 337
+      },
+      "detectorConfidence": 0.80661774,
+      "recognitionConfidence": 0.9876142,
+      "words": [
+        {
+          "text": "Don\u0027t",
+          "bounds": {
+            "left": 102,
+            "top": 311,
+            "right": 174,
+            "bottom": 334
+          }
+        },
+        {
+          "text": "re-enter",
+          "bounds": {
+            "left": 182,
+            "top": 314,
+            "right": 289,
+            "bottom": 334
+          }
+        },
+        {
+          "text": "folder/file.txt.",
+          "bounds": {
+            "left": 296,
+            "top": 309,
+            "right": 472,
+            "bottom": 337
+          }
+        }
+      ]
+    },
+    {
+      "text": "Quiet tilted words remain.",
+      "bounds": {
+        "left": 102,
+        "top": 571,
+        "right": 444,
+        "bottom": 636
+      },
+      "detectorConfidence": 0.83058697,
+      "recognitionConfidence": 0.98041075,
+      "words": [
+        {
+          "text": "Quiet",
+          "bounds": {
+            "left": 102,
+            "top": 604,
+            "right": 177,
+            "bottom": 636
+          }
+        },
+        {
+          "text": "tilted",
+          "bounds": {
+            "left": 181,
+            "top": 591,
+            "right": 251,
+            "bottom": 624
+          }
+        },
+        {
+          "text": "words",
+          "bounds": {
+            "left": 258,
+            "top": 582,
+            "right": 340,
+            "bottom": 614
+          }
+        },
+        {
+          "text": "remain.",
+          "bounds": {
+            "left": 347,
+            "top": 571,
+            "right": 444,
+            "bottom": 603
+          }
+        }
+      ]
+    },
+    {
+      "text": "Soft textured words remain.",
+      "bounds": {
+        "left": 104,
+        "top": 806,
+        "right": 465,
+        "bottom": 838
+      },
+      "detectorConfidence": 0.75862,
+      "recognitionConfidence": 0.98224413,
+      "words": [
+        {
+          "text": "Soft",
+          "bounds": {
+            "left": 104,
+            "top": 806,
+            "right": 155,
+            "bottom": 838
+          }
+        },
+        {
+          "text": "textured",
+          "bounds": {
+            "left": 162,
+            "top": 806,
+            "right": 272,
+            "bottom": 838
+          }
+        },
+        {
+          "text": "words",
+          "bounds": {
+            "left": 287,
+            "top": 806,
+            "right": 363,
+            "bottom": 838
+          }
+        },
+        {
+          "text": "remain.",
+          "bounds": {
+            "left": 372,
+            "top": 806,
+            "right": 465,
+            "bottom": 838
+          }
+        }
+      ]
+    },
+    {
+      "text": "Ornate narrow words remain.",
+      "bounds": {
+        "left": 100,
+        "top": 1104,
+        "right": 510,
+        "bottom": 1128
+      },
+      "detectorConfidence": 0.7453623,
+      "recognitionConfidence": 0.99069935,
+      "words": [
+        {
+          "text": "Ornate",
+          "bounds": {
+            "left": 100,
+            "top": 1106,
+            "right": 195,
+            "bottom": 1128
+          }
+        },
+        {
+          "text": "narrow",
+          "bounds": {
+            "left": 202,
+            "top": 1112,
+            "right": 306,
+            "bottom": 1128
+          }
+        },
+        {
+          "text": "words",
+          "bounds": {
+            "left": 314,
+            "top": 1104,
+            "right": 398,
+            "bottom": 1128
+          }
+        },
+        {
+          "text": "remain.",
+          "bounds": {
+            "left": 406,
+            "top": 1105,
+            "right": 510,
+            "bottom": 1128
+          }
+        }
+      ]
+    }
+  ],
+  "groups": [
+    {
+      "index": 0,
+      "text": "Will will wait.",
+      "lines": [
+        0
+      ]
+    },
+    {
+      "index": 1,
+      "text": "Don\u0027t re-enter folder/file.txt.",
+      "lines": [
+        1
+      ]
+    },
+    {
+      "index": 2,
+      "text": "Quiet tilted words remain.",
+      "lines": [
+        2
+      ]
+    },
+    {
+      "index": 3,
+      "text": "Soft textured words remain.",
+      "lines": [
+        3
+      ]
+    },
+    {
+      "index": 4,
+      "text": "Ornate narrow words remain.",
+      "lines": [
+        4
+      ]
+    }
+  ],
+  "targets": [
+    {
+      "text": "Will",
+      "bounds": {
+        "left": 99,
+        "top": 109,
+        "right": 147,
+        "bottom": 134
+      },
+      "sourceText": "Will",
+      "sourceStart": 0,
+      "context": {
+        "text": "Will will wait.",
+        "targetStart": 0
+      },
+      "group": 0
+    },
+    {
+      "text": "will",
+      "bounds": {
+        "left": 156,
+        "top": 109,
+        "right": 199,
+        "bottom": 134
+      },
+      "sourceText": "will",
+      "sourceStart": 0,
+      "context": {
+        "text": "Will will wait.",
+        "targetStart": 5
+      },
+      "group": 0
+    },
+    {
+      "text": "wait",
+      "bounds": {
+        "left": 208,
+        "top": 110,
+        "right": 263,
+        "bottom": 134
+      },
+      "sourceText": "wait.",
+      "sourceStart": 0,
+      "context": {
+        "text": "Will will wait.",
+        "targetStart": 10
+      },
+      "group": 0
+    },
+    {
+      "text": "Don\u0027t",
+      "bounds": {
+        "left": 102,
+        "top": 311,
+        "right": 174,
+        "bottom": 334
+      },
+      "sourceText": "Don\u0027t",
+      "sourceStart": 0,
+      "context": {
+        "text": "Don\u0027t re-enter folder/file.txt.",
+        "targetStart": 0
+      },
+      "group": 1
+    },
+    {
+      "text": "re-enter",
+      "bounds": {
+        "left": 182,
+        "top": 314,
+        "right": 289,
+        "bottom": 334
+      },
+      "sourceText": "re-enter",
+      "sourceStart": 0,
+      "context": {
+        "text": "Don\u0027t re-enter folder/file.txt.",
+        "targetStart": 6
+      },
+      "group": 1
+    },
+    {
+      "text": "folder",
+      "bounds": {
+        "left": 296,
+        "top": 309,
+        "right": 379,
+        "bottom": 337
+      },
+      "sourceText": "folder/file.txt.",
+      "sourceStart": 0,
+      "context": {
+        "text": "Don\u0027t re-enter folder/file.txt.",
+        "targetStart": 15
+      },
+      "group": 1
+    },
+    {
+      "text": "file",
+      "bounds": {
+        "left": 397,
+        "top": 309,
+        "right": 431,
+        "bottom": 334
+      },
+      "sourceText": "folder/file.txt.",
+      "sourceStart": 7,
+      "context": {
+        "text": "Don\u0027t re-enter folder/file.txt.",
+        "targetStart": 22
+      },
+      "group": 1
+    },
+    {
+      "text": "txt",
+      "bounds": {
+        "left": 435,
+        "top": 313,
+        "right": 467,
+        "bottom": 334
+      },
+      "sourceText": "folder/file.txt.",
+      "sourceStart": 12,
+      "context": {
+        "text": "Don\u0027t re-enter folder/file.txt.",
+        "targetStart": 27
+      },
+      "group": 1
+    },
+    {
+      "text": "Quiet",
+      "bounds": {
+        "left": 102,
+        "top": 604,
+        "right": 177,
+        "bottom": 636
+      },
+      "sourceText": "Quiet",
+      "sourceStart": 0,
+      "context": {
+        "text": "Quiet tilted words remain.",
+        "targetStart": 0
+      },
+      "group": 2
+    },
+    {
+      "text": "tilted",
+      "bounds": {
+        "left": 181,
+        "top": 591,
+        "right": 251,
+        "bottom": 624
+      },
+      "sourceText": "tilted",
+      "sourceStart": 0,
+      "context": {
+        "text": "Quiet tilted words remain.",
+        "targetStart": 6
+      },
+      "group": 2
+    },
+    {
+      "text": "words",
+      "bounds": {
+        "left": 258,
+        "top": 582,
+        "right": 340,
+        "bottom": 614
+      },
+      "sourceText": "words",
+      "sourceStart": 0,
+      "context": {
+        "text": "Quiet tilted words remain.",
+        "targetStart": 13
+      },
+      "group": 2
+    },
+    {
+      "text": "remain",
+      "bounds": {
+        "left": 347,
+        "top": 571,
+        "right": 437,
+        "bottom": 603
+      },
+      "sourceText": "remain.",
+      "sourceStart": 0,
+      "context": {
+        "text": "Quiet tilted words remain.",
+        "targetStart": 19
+      },
+      "group": 2
+    },
+    {
+      "text": "Soft",
+      "bounds": {
+        "left": 104,
+        "top": 806,
+        "right": 155,
+        "bottom": 838
+      },
+      "sourceText": "Soft",
+      "sourceStart": 0,
+      "context": {
+        "text": "Soft textured words remain.",
+        "targetStart": 0
+      },
+      "group": 3
+    },
+    {
+      "text": "textured",
+      "bounds": {
+        "left": 162,
+        "top": 806,
+        "right": 272,
+        "bottom": 838
+      },
+      "sourceText": "textured",
+      "sourceStart": 0,
+      "context": {
+        "text": "Soft textured words remain.",
+        "targetStart": 5
+      },
+      "group": 3
+    },
+    {
+      "text": "words",
+      "bounds": {
+        "left": 287,
+        "top": 806,
+        "right": 363,
+        "bottom": 838
+      },
+      "sourceText": "words",
+      "sourceStart": 0,
+      "context": {
+        "text": "Soft textured words remain.",
+        "targetStart": 14
+      },
+      "group": 3
+    },
+    {
+      "text": "remain",
+      "bounds": {
+        "left": 372,
+        "top": 806,
+        "right": 458,
+        "bottom": 838
+      },
+      "sourceText": "remain.",
+      "sourceStart": 0,
+      "context": {
+        "text": "Soft textured words remain.",
+        "targetStart": 20
+      },
+      "group": 3
+    },
+    {
+      "text": "Ornate",
+      "bounds": {
+        "left": 100,
+        "top": 1106,
+        "right": 195,
+        "bottom": 1128
+      },
+      "sourceText": "Ornate",
+      "sourceStart": 0,
+      "context": {
+        "text": "Ornate narrow words remain.",
+        "targetStart": 0
+      },
+      "group": 4
+    },
+    {
+      "text": "narrow",
+      "bounds": {
+        "left": 202,
+        "top": 1112,
+        "right": 306,
+        "bottom": 1128
+      },
+      "sourceText": "narrow",
+      "sourceStart": 0,
+      "context": {
+        "text": "Ornate narrow words remain.",
+        "targetStart": 7
+      },
+      "group": 4
+    },
+    {
+      "text": "words",
+      "bounds": {
+        "left": 314,
+        "top": 1104,
+        "right": 398,
+        "bottom": 1128
+      },
+      "sourceText": "words",
+      "sourceStart": 0,
+      "context": {
+        "text": "Ornate narrow words remain.",
+        "targetStart": 14
+      },
+      "group": 4
+    },
+    {
+      "text": "remain",
+      "bounds": {
+        "left": 406,
+        "top": 1105,
+        "right": 503,
+        "bottom": 1128
+      },
+      "sourceText": "remain.",
+      "sourceStart": 0,
+      "context": {
+        "text": "Ornate narrow words remain.",
+        "targetStart": 20
+      },
+      "group": 4
+    }
+  ],
+  "clicks": [
+    {
+      "x": 145,
+      "y": 122,
+      "target": {
+        "text": "Will",
+        "bounds": {
+          "left": 99,
+          "top": 109,
+          "right": 147,
+          "bottom": 134
+        },
+        "sourceText": "Will",
+        "sourceStart": 0,
+        "context": {
+          "text": "Will will wait.",
+          "targetStart": 0
+        },
+        "group": 0
+      },
+      "directTarget": {
+        "text": "Will",
+        "bounds": {
+          "left": 99,
+          "top": 109,
+          "right": 147,
+          "bottom": 134
+        },
+        "sourceText": "Will",
+        "sourceStart": 0,
+        "context": {
+          "text": "Will will wait.",
+          "targetStart": 0
+        },
+        "group": 0
+      }
+    },
+    {
+      "x": 159,
+      "y": 122,
+      "target": {
+        "text": "will",
+        "bounds": {
+          "left": 156,
+          "top": 109,
+          "right": 199,
+          "bottom": 134
+        },
+        "sourceText": "will",
+        "sourceStart": 0,
+        "context": {
+          "text": "Will will wait.",
+          "targetStart": 5
+        },
+        "group": 0
+      },
+      "directTarget": {
+        "text": "will",
+        "bounds": {
+          "left": 156,
+          "top": 109,
+          "right": 199,
+          "bottom": 134
+        },
+        "sourceText": "will",
+        "sourceStart": 0,
+        "context": {
+          "text": "Will will wait.",
+          "targetStart": 5
+        },
+        "group": 0
+      }
+    },
+    {
+      "x": 196,
+      "y": 122,
+      "target": {
+        "text": "will",
+        "bounds": {
+          "left": 156,
+          "top": 109,
+          "right": 199,
+          "bottom": 134
+        },
+        "sourceText": "will",
+        "sourceStart": 0,
+        "context": {
+          "text": "Will will wait.",
+          "targetStart": 5
+        },
+        "group": 0
+      },
+      "directTarget": {
+        "text": "will",
+        "bounds": {
+          "left": 156,
+          "top": 109,
+          "right": 199,
+          "bottom": 134
+        },
+        "sourceText": "will",
+        "sourceStart": 0,
+        "context": {
+          "text": "Will will wait.",
+          "targetStart": 5
+        },
+        "group": 0
+      }
+    },
+    {
+      "x": 220,
+      "y": 122,
+      "target": {
+        "text": "wait",
+        "bounds": {
+          "left": 208,
+          "top": 110,
+          "right": 263,
+          "bottom": 134
+        },
+        "sourceText": "wait.",
+        "sourceStart": 0,
+        "context": {
+          "text": "Will will wait.",
+          "targetStart": 10
+        },
+        "group": 0
+      },
+      "directTarget": {
+        "text": "wait",
+        "bounds": {
+          "left": 208,
+          "top": 110,
+          "right": 263,
+          "bottom": 134
+        },
+        "sourceText": "wait.",
+        "sourceStart": 0,
+        "context": {
+          "text": "Will will wait.",
+          "targetStart": 10
+        },
+        "group": 0
+      }
+    },
+    {
+      "x": 271,
+      "y": 128,
+      "target": null,
+      "directTarget": null
+    },
+    {
+      "x": 130,
+      "y": 320,
+      "target": {
+        "text": "Don\u0027t",
+        "bounds": {
+          "left": 102,
+          "top": 311,
+          "right": 174,
+          "bottom": 334
+        },
+        "sourceText": "Don\u0027t",
+        "sourceStart": 0,
+        "context": {
+          "text": "Don\u0027t re-enter folder/file.txt.",
+          "targetStart": 0
+        },
+        "group": 1
+      },
+      "directTarget": {
+        "text": "Don\u0027t",
+        "bounds": {
+          "left": 102,
+          "top": 311,
+          "right": 174,
+          "bottom": 334
+        },
+        "sourceText": "Don\u0027t",
+        "sourceStart": 0,
+        "context": {
+          "text": "Don\u0027t re-enter folder/file.txt.",
+          "targetStart": 0
+        },
+        "group": 1
+      }
+    },
+    {
+      "x": 226,
+      "y": 320,
+      "target": {
+        "text": "re-enter",
+        "bounds": {
+          "left": 182,
+          "top": 314,
+          "right": 289,
+          "bottom": 334
+        },
+        "sourceText": "re-enter",
+        "sourceStart": 0,
+        "context": {
+          "text": "Don\u0027t re-enter folder/file.txt.",
+          "targetStart": 6
+        },
+        "group": 1
+      },
+      "directTarget": {
+        "text": "re-enter",
+        "bounds": {
+          "left": 182,
+          "top": 314,
+          "right": 289,
+          "bottom": 334
+        },
+        "sourceText": "re-enter",
+        "sourceStart": 0,
+        "context": {
+          "text": "Don\u0027t re-enter folder/file.txt.",
+          "targetStart": 6
+        },
+        "group": 1
+      }
+    },
+    {
+      "x": 340,
+      "y": 320,
+      "target": {
+        "text": "folder",
+        "bounds": {
+          "left": 296,
+          "top": 309,
+          "right": 379,
+          "bottom": 337
+        },
+        "sourceText": "folder/file.txt.",
+        "sourceStart": 0,
+        "context": {
+          "text": "Don\u0027t re-enter folder/file.txt.",
+          "targetStart": 15
+        },
+        "group": 1
+      },
+      "directTarget": {
+        "text": "folder",
+        "bounds": {
+          "left": 296,
+          "top": 309,
+          "right": 379,
+          "bottom": 337
+        },
+        "sourceText": "folder/file.txt.",
+        "sourceStart": 0,
+        "context": {
+          "text": "Don\u0027t re-enter folder/file.txt.",
+          "targetStart": 15
+        },
+        "group": 1
+      }
+    },
+    {
+      "x": 411,
+      "y": 320,
+      "target": {
+        "text": "file",
+        "bounds": {
+          "left": 397,
+          "top": 309,
+          "right": 431,
+          "bottom": 334
+        },
+        "sourceText": "folder/file.txt.",
+        "sourceStart": 7,
+        "context": {
+          "text": "Don\u0027t re-enter folder/file.txt.",
+          "targetStart": 22
+        },
+        "group": 1
+      },
+      "directTarget": {
+        "text": "file",
+        "bounds": {
+          "left": 397,
+          "top": 309,
+          "right": 431,
+          "bottom": 334
+        },
+        "sourceText": "folder/file.txt.",
+        "sourceStart": 7,
+        "context": {
+          "text": "Don\u0027t re-enter folder/file.txt.",
+          "targetStart": 22
+        },
+        "group": 1
+      }
+    },
+    {
+      "x": 447,
+      "y": 320,
+      "target": {
+        "text": "txt",
+        "bounds": {
+          "left": 435,
+          "top": 313,
+          "right": 467,
+          "bottom": 334
+        },
+        "sourceText": "folder/file.txt.",
+        "sourceStart": 12,
+        "context": {
+          "text": "Don\u0027t re-enter folder/file.txt.",
+          "targetStart": 27
+        },
+        "group": 1
+      },
+      "directTarget": {
+        "text": "txt",
+        "bounds": {
+          "left": 435,
+          "top": 313,
+          "right": 467,
+          "bottom": 334
+        },
+        "sourceText": "folder/file.txt.",
+        "sourceStart": 12,
+        "context": {
+          "text": "Don\u0027t re-enter folder/file.txt.",
+          "targetStart": 27
+        },
+        "group": 1
+      }
+    },
+    {
+      "x": 137,
+      "y": 615,
+      "target": {
+        "text": "Quiet",
+        "bounds": {
+          "left": 102,
+          "top": 604,
+          "right": 177,
+          "bottom": 636
+        },
+        "sourceText": "Quiet",
+        "sourceStart": 0,
+        "context": {
+          "text": "Quiet tilted words remain.",
+          "targetStart": 0
+        },
+        "group": 2
+      },
+      "directTarget": {
+        "text": "Quiet",
+        "bounds": {
+          "left": 102,
+          "top": 604,
+          "right": 177,
+          "bottom": 636
+        },
+        "sourceText": "Quiet",
+        "sourceStart": 0,
+        "context": {
+          "text": "Quiet tilted words remain.",
+          "targetStart": 0
+        },
+        "group": 2
+      }
+    },
+    {
+      "x": 210,
+      "y": 605,
+      "target": {
+        "text": "tilted",
+        "bounds": {
+          "left": 181,
+          "top": 591,
+          "right": 251,
+          "bottom": 624
+        },
+        "sourceText": "tilted",
+        "sourceStart": 0,
+        "context": {
+          "text": "Quiet tilted words remain.",
+          "targetStart": 6
+        },
+        "group": 2
+      },
+      "directTarget": {
+        "text": "tilted",
+        "bounds": {
+          "left": 181,
+          "top": 591,
+          "right": 251,
+          "bottom": 624
+        },
+        "sourceText": "tilted",
+        "sourceStart": 0,
+        "context": {
+          "text": "Quiet tilted words remain.",
+          "targetStart": 6
+        },
+        "group": 2
+      }
+    },
+    {
+      "x": 290,
+      "y": 595,
+      "target": {
+        "text": "words",
+        "bounds": {
+          "left": 258,
+          "top": 582,
+          "right": 340,
+          "bottom": 614
+        },
+        "sourceText": "words",
+        "sourceStart": 0,
+        "context": {
+          "text": "Quiet tilted words remain.",
+          "targetStart": 13
+        },
+        "group": 2
+      },
+      "directTarget": {
+        "text": "words",
+        "bounds": {
+          "left": 258,
+          "top": 582,
+          "right": 340,
+          "bottom": 614
+        },
+        "sourceText": "words",
+        "sourceStart": 0,
+        "context": {
+          "text": "Quiet tilted words remain.",
+          "targetStart": 13
+        },
+        "group": 2
+      }
+    },
+    {
+      "x": 132,
+      "y": 820,
+      "target": {
+        "text": "Soft",
+        "bounds": {
+          "left": 104,
+          "top": 806,
+          "right": 155,
+          "bottom": 838
+        },
+        "sourceText": "Soft",
+        "sourceStart": 0,
+        "context": {
+          "text": "Soft textured words remain.",
+          "targetStart": 0
+        },
+        "group": 3
+      },
+      "directTarget": {
+        "text": "Soft",
+        "bounds": {
+          "left": 104,
+          "top": 806,
+          "right": 155,
+          "bottom": 838
+        },
+        "sourceText": "Soft",
+        "sourceStart": 0,
+        "context": {
+          "text": "Soft textured words remain.",
+          "targetStart": 0
+        },
+        "group": 3
+      }
+    },
+    {
+      "x": 206,
+      "y": 820,
+      "target": {
+        "text": "textured",
+        "bounds": {
+          "left": 162,
+          "top": 806,
+          "right": 272,
+          "bottom": 838
+        },
+        "sourceText": "textured",
+        "sourceStart": 0,
+        "context": {
+          "text": "Soft textured words remain.",
+          "targetStart": 5
+        },
+        "group": 3
+      },
+      "directTarget": {
+        "text": "textured",
+        "bounds": {
+          "left": 162,
+          "top": 806,
+          "right": 272,
+          "bottom": 838
+        },
+        "sourceText": "textured",
+        "sourceStart": 0,
+        "context": {
+          "text": "Soft textured words remain.",
+          "targetStart": 5
+        },
+        "group": 3
+      }
+    },
+    {
+      "x": 133,
+      "y": 1120,
+      "target": {
+        "text": "Ornate",
+        "bounds": {
+          "left": 100,
+          "top": 1106,
+          "right": 195,
+          "bottom": 1128
+        },
+        "sourceText": "Ornate",
+        "sourceStart": 0,
+        "context": {
+          "text": "Ornate narrow words remain.",
+          "targetStart": 0
+        },
+        "group": 4
+      },
+      "directTarget": {
+        "text": "Ornate",
+        "bounds": {
+          "left": 100,
+          "top": 1106,
+          "right": 195,
+          "bottom": 1128
+        },
+        "sourceText": "Ornate",
+        "sourceStart": 0,
+        "context": {
+          "text": "Ornate narrow words remain.",
+          "targetStart": 0
+        },
+        "group": 4
+      }
+    },
+    {
+      "x": 240,
+      "y": 1120,
+      "target": {
+        "text": "narrow",
+        "bounds": {
+          "left": 202,
+          "top": 1112,
+          "right": 306,
+          "bottom": 1128
+        },
+        "sourceText": "narrow",
+        "sourceStart": 0,
+        "context": {
+          "text": "Ornate narrow words remain.",
+          "targetStart": 7
+        },
+        "group": 4
+      },
+      "directTarget": {
+        "text": "narrow",
+        "bounds": {
+          "left": 202,
+          "top": 1112,
+          "right": 306,
+          "bottom": 1128
+        },
+        "sourceText": "narrow",
+        "sourceStart": 0,
+        "context": {
+          "text": "Ornate narrow words remain.",
+          "targetStart": 7
+        },
+        "group": 4
+      }
+    },
+    {
+      "x": 20,
+      "y": 20,
+      "target": null,
+      "directTarget": null
+    }
+  ]
+}

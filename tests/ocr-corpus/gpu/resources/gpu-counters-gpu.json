@@ -1,0 +1,482 @@
+[
+  {
+    "utc": "2026-10-14T18:07:58.0059502Z",
+    "dedicatedBytes": null,
+    "sharedBytes": null,
+    "engines": []
+  },
+  {
+    "utc": "2026-10-14T18:07:59.1791195Z",
+    "dedicatedBytes": 1459245056.0,
+    "sharedBytes": 71127040.0,
+    "engines": [
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_0_engtype_3d",
+        "CookedValue": 3.173490892179726
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_1_engtype_copy",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_2_engtype_compute 0",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_3_engtype_copy",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_4_engtype_timer 0",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_5_engtype_security 1",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_6_engtype_video jpeg 0",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_7_engtype_video codec engine",
+        "CookedValue": 0.0
+      }
+    ]
+  },
+  {
+    "utc": "2026-10-14T18:08:00.4870467Z",
+    "dedicatedBytes": 42143744.0,
+    "sharedBytes": 5918720.0,
+    "engines": [
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_0_engtype_3d",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_1_engtype_copy",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_2_engtype_compute 0",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_3_engtype_copy",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_4_engtype_timer 0",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_5_engtype_security 1",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_6_engtype_video jpeg 0",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_7_engtype_video codec engine",
+        "CookedValue": 0.0
+      }
+    ]
+  },
+  {
+    "utc": "2026-10-14T18:08:02.4807019Z",
+    "dedicatedBytes": 29179904.0,
+    "sharedBytes": 5001216.0,
+    "engines": [
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_0_engtype_3d",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_1_engtype_copy",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_2_engtype_compute 0",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_3_engtype_copy",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_4_engtype_timer 0",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_5_engtype_security 1",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_6_engtype_video jpeg 0",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_7_engtype_video codec engine",
+        "CookedValue": 0.0
+      }
+    ]
+  },
+  {
+    "utc": "2026-10-14T18:08:04.2069363Z",
+    "dedicatedBytes": 46510080.0,
+    "sharedBytes": 4870144.0,
+    "engines": [
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_0_engtype_3d",
+        "CookedValue": 0.11477369959284318
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_1_engtype_copy",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_2_engtype_compute 0",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_3_engtype_copy",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_4_engtype_timer 0",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_5_engtype_security 1",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_6_engtype_video jpeg 0",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_7_engtype_video codec engine",
+        "CookedValue": 0.0
+      }
+    ]
+  },
+  {
+    "utc": "2026-10-14T18:08:05.6795846Z",
+    "dedicatedBytes": 39624704.0,
+    "sharedBytes": 2772992.0,
+    "engines": [
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_0_engtype_3d",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_1_engtype_copy",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_2_engtype_compute 0",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_3_engtype_copy",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_4_engtype_timer 0",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_5_engtype_security 1",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_6_engtype_video jpeg 0",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_7_engtype_video codec engine",
+        "CookedValue": 0.0
+      }
+    ]
+  },
+  {
+    "utc": "2026-10-14T18:08:07.351707Z",
+    "dedicatedBytes": 24272896.0,
+    "sharedBytes": 3821568.0,
+    "engines": [
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_0_engtype_3d",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_1_engtype_copy",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_2_engtype_compute 0",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_3_engtype_copy",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_4_engtype_timer 0",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_5_engtype_security 1",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_6_engtype_video jpeg 0",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_7_engtype_video codec engine",
+        "CookedValue": 0.0
+      }
+    ]
+  },
+  {
+    "utc": "2026-10-14T18:08:08.8473036Z",
+    "dedicatedBytes": 45203456.0,
+    "sharedBytes": 8130560.0,
+    "engines": [
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_0_engtype_3d",
+        "CookedValue": 0.144451951575045
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_1_engtype_copy",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_2_engtype_compute 0",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_3_engtype_copy",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_4_engtype_timer 0",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_5_engtype_security 1",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_6_engtype_video jpeg 0",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_7_engtype_video codec engine",
+        "CookedValue": 0.0
+      }
+    ]
+  },
+  {
+    "utc": "2026-10-14T18:08:10.5190257Z",
+    "dedicatedBytes": 29102080.0,
+    "sharedBytes": 5001216.0,
+    "engines": [
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_0_engtype_3d",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_1_engtype_copy",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_2_engtype_compute 0",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_3_engtype_copy",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_4_engtype_timer 0",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_5_engtype_security 1",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_6_engtype_video jpeg 0",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_7_engtype_video codec engine",
+        "CookedValue": 0.0
+      }
+    ]
+  },
+  {
+    "utc": "2026-10-14T18:08:12.105905Z",
+    "dedicatedBytes": 46510080.0,
+    "sharedBytes": 4870144.0,
+    "engines": [
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_0_engtype_3d",
+        "CookedValue": 0.11068552506415076
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_1_engtype_copy",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_2_engtype_compute 0",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_3_engtype_copy",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_4_engtype_timer 0",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_5_engtype_security 1",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_6_engtype_video jpeg 0",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_7_engtype_video codec engine",
+        "CookedValue": 0.0
+      }
+    ]
+  },
+  {
+    "utc": "2026-10-14T18:08:13.4605056Z",
+    "dedicatedBytes": 31776768.0,
+    "sharedBytes": 5001216.0,
+    "engines": [
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_0_engtype_3d",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_1_engtype_copy",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_2_engtype_compute 0",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_3_engtype_copy",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_4_engtype_timer 0",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_5_engtype_security 1",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_6_engtype_video jpeg 0",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_7_engtype_video codec engine",
+        "CookedValue": 0.0
+      }
+    ]
+  },
+  {
+    "utc": "2026-10-14T18:08:15.0207933Z",
+    "dedicatedBytes": 1435914240.0,
+    "sharedBytes": 65884160.0,
+    "engines": [
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_0_engtype_3d",
+        "CookedValue": 0.49615272032288804
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_1_engtype_copy",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_2_engtype_compute 0",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_3_engtype_copy",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_4_engtype_timer 0",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_5_engtype_security 1",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_6_engtype_video jpeg 0",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_7_engtype_video codec engine",
+        "CookedValue": 0.0
+      }
+    ]
+  },
+  {
+    "utc": "2026-10-14T18:08:16.2683601Z",
+    "dedicatedBytes": 0.0,
+    "sharedBytes": 0.0,
+    "engines": [
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_0_engtype_3d",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_1_engtype_copy",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_2_engtype_compute 0",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_3_engtype_copy",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_4_engtype_timer 0",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_5_engtype_security 1",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_6_engtype_video jpeg 0",
+        "CookedValue": 0.0
+      },
+      {
+        "InstanceName": "pid_14656_luid_0x00000000_0x2c9c84ad_phys_0_eng_7_engtype_video codec engine",
+        "CookedValue": 0.0
+      }
+    ]
+  },
+  {
+    "utc": "2026-10-14T18:08:17.5132482Z",
+    "dedicatedBytes": 0.0,
+    "sharedBytes": 0.0,
+    "engines": []
+  }
+]

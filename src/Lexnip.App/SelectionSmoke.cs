@@ -22,8 +22,8 @@ internal static partial class AgentChecks
             SendMessage(overlay.Hwnd,DefinitionOverlay.ActivateMessage,blank.X,blank.Y);
             await WaitFor(() => !controller.State.IsLoading);
             var snapshot = controller.State.Snapshot ?? throw new InvalidOperationException("No real OCR snapshot.");
-            if (snapshot.Stages is not { Engine: "PP-OCRv6", ExecutionPath: "CPU" })
-                throw new InvalidOperationException("Live activation did not use the replacement CPU OCR operation.");
+            if (snapshot.Stages is not { Engine: "PP-OCRv6", ExecutionPath: "CPU" or "DirectML" })
+                throw new InvalidOperationException("Live activation did not use the replacement OCR operation.");
             var word = snapshot.Words.First(w => OcrSnapshot.CleanWord(w.Text) == "detective");
             var target = new Point((word.Bounds.Left+word.Bounds.Right)/2,(word.Bounds.Top+word.Bounds.Bottom)/2);
             if (controller.State.Mode != LookupMode.Selection || capture.Count != 1) throw new InvalidOperationException("Away routing failed.");
@@ -73,16 +73,16 @@ internal static partial class AgentChecks
             await canceled; await capture.WaitForIdleAsync();
             if (controller.State.IsOpen || controller.State.Snapshot is not null)
                 throw new InvalidOperationException("Canceled live OCR published after dismissal.");
-            report.Add("PASS dismissal during real CPU OCR completed gate cleanup without publishing a snapshot.");
+            report.Add("PASS dismissal during real on-demand OCR completed gate cleanup without publishing a snapshot.");
             var obsolete = controller.ActivateAsync(blank);
             await WaitFor(() => capture.Count == 4);
             var replacement = controller.ActivateAsync(blank);
             if (controller.State.Snapshot is not null)
                 throw new InvalidOperationException("Replacement retained a prior activation snapshot.");
             await Task.WhenAll(obsolete, replacement);
-            if (capture.Count != 5 || controller.State.Snapshot?.Stages?.ExecutionPath != "CPU" ||
+            if (capture.Count != 5 || controller.State.Snapshot?.Stages?.ExecutionPath is not ("CPU" or "DirectML") ||
                 controller.State.Snapshot.Words.Any(w => OcrSnapshot.CleanWord(w.Text) == "detective"))
-                throw new InvalidOperationException("Rapid replacement did not capture one fresh CPU result after cleanup.");
+                throw new InvalidOperationException("Rapid replacement did not capture one fresh OCR result after cleanup.");
             report.Add("PASS rapid replacement cancels obsolete live OCR and publishes one fresh screenshot after serialized cleanup.");
             var quitting = controller.ActivateAsync(blank);
             await WaitFor(() => capture.Count == 6);
@@ -92,7 +92,7 @@ internal static partial class AgentChecks
             if (!overlay.HooksRemoved || IsWindow(overlay.Hwnd) || controller.State.Snapshot is not null || overlay.ViewState.Snapshot is not null)
                 throw new InvalidOperationException("Native selection cleanup retained a screenshot or window.");
             report.Add("PASS native blank click retains selection; dismiss message closes selection/definition; Quit removes both hooks/window.");
-            report.Add("PASS Quit during real CPU OCR waits for cleanup and retains no controller/overlay snapshot.");
+            report.Add("PASS Quit during real on-demand OCR waits for cleanup and retains no controller/overlay snapshot.");
             File.WriteAllLines(Path.Combine(AppContext.BaseDirectory,"selection-smoke.txt"), report);
             return 0;
         }
