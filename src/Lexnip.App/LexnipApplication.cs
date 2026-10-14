@@ -65,8 +65,8 @@ public sealed partial class LexnipApplication : Application
             settingsPresenter.PreferredMinimumWidth = Math.Min((int)(520 * scale), work.Width - 32);
         try
         {
-            startupStage = "connection and OCR";
-            Connection = new(); Capture = new(new MonitorOcr());
+            startupStage = "connection and capture";
+            Connection = new(); Capture = new();
             startupStage = "controller and overlay";
             providerChoice = providerSettings.Load();
             languageProvider = new(Connection); languageProvider.Configure(providerChoice);
@@ -93,7 +93,17 @@ public sealed partial class LexnipApplication : Application
         if (uiPreview || showSettings) ShowSettings();
     }
     internal void ShowSettings() { if (quitting) return; Shell!.Activate(); _ = RefreshStartupAsync(); if (!uiPreview) _ = RefreshConnectionAsync(); }
-    internal void Quit() { if (quitting) return; quitting = true; Cleanup(); Shell?.Close(); Exit(); }
+    internal void Quit()
+    {
+        if (quitting) return;
+        quitting = true;
+        CloseSettings(); Controller?.Dispose();
+        var idle = Capture?.WaitForIdleAsync() ?? Task.CompletedTask;
+        if (idle.IsCompletedSuccessfully) CompleteQuit();
+        else _ = FinishQuitAsync(idle);
+    }
+    async Task FinishQuitAsync(Task idle) { await idle; CompleteQuit(); }
+    void CompleteQuit() { Cleanup(); Shell?.Close(); Exit(); }
     bool cleaned;
     void Cleanup()
     {

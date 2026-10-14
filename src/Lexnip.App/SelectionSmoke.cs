@@ -14,7 +14,7 @@ internal static partial class AgentChecks
             if (!IsWindowVisible(fixture.Hwnd))
                 throw new InvalidOperationException("Selection fixture was not presented before capture.");
             await WaitFor(() => LiveFixture.ScreenPixel(new(monitor.Left + 20, monitor.Top + 300)) == 0x00FFFFFF);
-            var capture = new DesktopCapture(new MonitorOcr());
+            var capture = new DesktopCapture();
             using var controller = new LookupController(capture,new TestProvider());
             using var overlay = new DefinitionOverlay(controller); capture.Overlay = overlay;
             overlay.Start();
@@ -22,6 +22,8 @@ internal static partial class AgentChecks
             SendMessage(overlay.Hwnd,DefinitionOverlay.ActivateMessage,blank.X,blank.Y);
             await WaitFor(() => !controller.State.IsLoading);
             var snapshot = controller.State.Snapshot ?? throw new InvalidOperationException("No real OCR snapshot.");
+            if (snapshot.Stages is not { Engine: "PP-OCRv6", ExecutionPath: "CPU" })
+                throw new InvalidOperationException("Live activation did not use the replacement CPU OCR operation.");
             var word = snapshot.Words.First(w => OcrSnapshot.CleanWord(w.Text) == "detective");
             var target = new Point((word.Bounds.Left+word.Bounds.Right)/2,(word.Bounds.Top+word.Bounds.Bottom)/2);
             if (controller.State.Mode != LookupMode.Selection || capture.Count != 1) throw new InvalidOperationException("Away routing failed.");
@@ -63,9 +65,34 @@ internal static partial class AgentChecks
             report.Add($"PASS explicit activation refresh captures navigator with own overlay excluded; capture count=2; firstOcrMs={snapshot.TotalMs:F1}; refreshedOcrMs={refreshed.TotalMs:F1}.");
             SendMessage(overlay.Hwnd,DefinitionOverlay.DismissMessage,0,0);
             await WaitFor(() => !controller.State.IsOpen && !IsWindowVisible(overlay.Hwnd));
+            if (controller.State.Snapshot is not null || overlay.ViewState.Snapshot is not null)
+                throw new InvalidOperationException("Dismissal retained the completed screenshot/snapshot.");
+            var canceled = controller.ActivateAsync(blank);
+            await WaitFor(() => capture.Count == 3);
+            controller.Dismiss();
+            await canceled; await capture.WaitForIdleAsync();
+            if (controller.State.IsOpen || controller.State.Snapshot is not null)
+                throw new InvalidOperationException("Canceled live OCR published after dismissal.");
+            report.Add("PASS dismissal during real CPU OCR completed gate cleanup without publishing a snapshot.");
+            var obsolete = controller.ActivateAsync(blank);
+            await WaitFor(() => capture.Count == 4);
+            var replacement = controller.ActivateAsync(blank);
+            if (controller.State.Snapshot is not null)
+                throw new InvalidOperationException("Replacement retained a prior activation snapshot.");
+            await Task.WhenAll(obsolete, replacement);
+            if (capture.Count != 5 || controller.State.Snapshot?.Stages?.ExecutionPath != "CPU" ||
+                controller.State.Snapshot.Words.Any(w => OcrSnapshot.CleanWord(w.Text) == "detective"))
+                throw new InvalidOperationException("Rapid replacement did not capture one fresh CPU result after cleanup.");
+            report.Add("PASS rapid replacement cancels obsolete live OCR and publishes one fresh screenshot after serialized cleanup.");
+            var quitting = controller.ActivateAsync(blank);
+            await WaitFor(() => capture.Count == 6);
+            controller.Dispose();
+            await quitting; await capture.WaitForIdleAsync();
             overlay.Dispose();
-            if (!overlay.HooksRemoved || IsWindow(overlay.Hwnd)) throw new InvalidOperationException("Native selection cleanup failed.");
+            if (!overlay.HooksRemoved || IsWindow(overlay.Hwnd) || controller.State.Snapshot is not null || overlay.ViewState.Snapshot is not null)
+                throw new InvalidOperationException("Native selection cleanup retained a screenshot or window.");
             report.Add("PASS native blank click retains selection; dismiss message closes selection/definition; Quit removes both hooks/window.");
+            report.Add("PASS Quit during real CPU OCR waits for cleanup and retains no controller/overlay snapshot.");
             File.WriteAllLines(Path.Combine(AppContext.BaseDirectory,"selection-smoke.txt"), report);
             return 0;
         }

@@ -101,6 +101,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
             HooksRemoved = mouseRemoved && keyRemoved;
             if (IsWindow(Hwnd)) DestroyWindow(Hwnd);
             ResetSelectionBackdrop(); ReleaseBackBuffer(); textRenderer?.Dispose();
+            updates.Clear(); ViewState = new(0, LookupMode.Closed);
             AppEvidence.Write("overlay-cleanup", $"hooksRemoved={HooksRemoved}; windowExists={IsWindow(Hwnd)}");
         }
     }

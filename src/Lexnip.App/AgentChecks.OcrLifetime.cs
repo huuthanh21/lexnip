@@ -1,0 +1,108 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices.WindowsRuntime;
+using System.Text.Json;
+using Windows.Graphics.Imaging;
+using Windows.Storage;
+using Lexnip.App.Platform;
+
+namespace Lexnip.App;
+
+internal static partial class AgentChecks
+{
+    // Opt-in process/resource observations through the complete native screenshot boundary.
+    // No production sampling, test hooks, screenshots, source text or providers are involved.
+    internal static async Task<int> RunOcrLifetimeAsync(string imagePath, string reportPath)
+    {
+        var observations = new List<object>();
+        var assertions = new List<string>();
+        var json = new JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(reportPath))!);
+            object Resources()
+            {
+                using var process = Process.GetCurrentProcess();
+                process.Refresh();
+                return new { process.PrivateMemorySize64, process.WorkingSet64, process.HandleCount,
+                    Threads = process.Threads.Count, CpuMs = process.TotalProcessorTime.TotalMilliseconds };
+            }
+            object StageInfo(OcrStages stages) => new { stages.Engine, stages.Detector, stages.Recognizer,
+                stages.ExecutionPath, stages.ModelLoadMs, stages.PreparationMs, stages.DetectionMs,
+                stages.RecognitionMs, stages.GeometryMs, stages.GroupingMs, stages.LookupTargetsMs, stages.CleanupMs,
+                stages.DetectedRegions, stages.RecognizedRegions };
+            var ocr = new PaddleOcr();
+            using (var process = Process.GetCurrentProcess())
+                if (process.Modules.Cast<ProcessModule>().Any(module => module.ModuleName.Equals("onnxruntime.dll", StringComparison.OrdinalIgnoreCase)))
+                    throw new InvalidOperationException("Constructing the OCR operation loaded the native inference runtime.");
+            assertions.Add("Constructing an idle OCR operation did not load ONNX Runtime.");
+            observations.Add(new { Phase = "idle-before", Resources = Resources() });
+            var file = await StorageFile.GetFileFromPathAsync(Path.GetFullPath(imagePath));
+            using var stream = await file.OpenReadAsync();
+            var decoder = await BitmapDecoder.CreateAsync(stream);
+            using var bitmap = await decoder.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore);
+            var pixels = new byte[checked(bitmap.PixelWidth * bitmap.PixelHeight * 4)];
+            bitmap.CopyToBuffer(pixels.AsBuffer());
+            var source = new CapturedDesktop(pixels, bitmap.PixelWidth, bitmap.PixelHeight);
+            var monitor = new Native.Rect(0, 0, source.Width, source.Height);
+            var total = Stopwatch.StartNew();
+            var first = await ocr.RecognizeAsync(source, monitor, 0, total);
+            if (first.LookupTargets.Length == 0 || first.Stages?.ExecutionPath != "CPU")
+                throw new InvalidOperationException("The supplied fixture did not produce selectable CPU OCR.");
+            observations.Add(new { Phase = "first-complete", first.OcrMs, first.TotalMs, Stages = StageInfo(first.Stages), Resources = Resources() });
+            assertions.Add("Complete screenshot operation returned selectable CPU output after scoped cleanup.");
+
+            // Measure another fresh-session operation after one-time CLR/OpenCV initialization.
+            total.Restart();
+            var profile = await ocr.RecognizeAsync(source, monitor, 0, total);
+            observations.Add(new { Phase = "fresh-profile", profile.OcrMs, profile.TotalMs, Stages = StageInfo(profile.Stages!), Resources = Resources() });
+            // Aim midway into measured native detection. Timer scheduling is observed rather than assumed.
+            double cancelAfterMs = profile.Stages!.ModelLoadMs + profile.Stages.PreparationMs + profile.Stages.DetectionMs / 2;
+            foreach (var delay in new[] { 0d, 50d, cancelAfterMs })
+            {
+                using var cancellation = new CancellationTokenSource();
+                if (delay == 0) cancellation.Cancel(); else cancellation.CancelAfter(TimeSpan.FromMilliseconds(delay));
+                total.Restart();
+                try
+                {
+                    await ocr.RecognizeAsync(source, monitor, 0, total, cancellation.Token);
+                    throw new InvalidOperationException("Canceled operation returned a publishable snapshot.");
+                }
+                catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+                observations.Add(new { Phase = "canceled-and-cleaned", CancelAfterMs = delay,
+                    ElapsedMs = total.Elapsed.TotalMilliseconds, Resources = Resources() });
+            }
+            assertions.Add("Pre-canceled, model-load and timed native-operation cancellations returned no snapshot.");
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                total.Restart();
+                var snapshot = await ocr.RecognizeAsync(source, monitor, 0, total);
+                if (snapshot.LookupTargets.Length != first.LookupTargets.Length || snapshot.Stages?.ExecutionPath != "CPU")
+                    throw new InvalidOperationException("Fresh OCR after cancellation did not reproduce the fixture.");
+                observations.Add(new { Phase = "fresh-complete", Attempt = attempt + 1,
+                    snapshot.OcrMs, snapshot.TotalMs, Stages = StageInfo(snapshot.Stages), Resources = Resources() });
+            }
+            assertions.Add("Three fresh operations after cancellation reproduced the complete target count.");
+            var blank = new CapturedDesktop(new byte[pixels.Length], source.Width, source.Height);
+            total.Restart();
+            var empty = await ocr.RecognizeAsync(blank, monitor, 0, total);
+            if (empty.LookupTargets.Length != 0 || empty.Groups.Length != 0 || empty.Desktop != blank)
+                throw new InvalidOperationException("Empty screenshot did not retain its pixels and empty selectable result.");
+            assertions.Add("An empty screenshot completed with zero groups/targets and retained native pixels.");
+            observations.Add(new { Phase = "empty-complete", empty.OcrMs, empty.TotalMs, Stages = StageInfo(empty.Stages!), Resources = Resources() });
+            observations.Add(new { Phase = "idle-after", Resources = Resources() });
+            await Task.Delay(500);
+            observations.Add(new { Phase = "idle-after-500ms", Resources = Resources() });
+            GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+            observations.Add(new { Phase = "idle-after-explicit-diagnostic-gc", Resources = Resources() });
+            File.WriteAllText(reportPath, JsonSerializer.Serialize(new { Passed = true, Assertions = assertions,
+                Observations = observations, Note = "Process memory includes CLR/native allocator caches and the diagnostic's retained fixture; memory is observed, never required to be zero. Timed cancellation does not prove a particular native stage was active." }, json));
+            return 0;
+        }
+        catch (Exception error)
+        {
+            File.WriteAllText(reportPath, JsonSerializer.Serialize(new { Passed = false, Failure = error.Message,
+                Assertions = assertions, Observations = observations }, json));
+            return 1;
+        }
+    }
+}
