@@ -17,6 +17,7 @@ internal sealed record OcrStages(string Engine, string Detector, string Recogniz
     internal float RegionThreshold { get; init; }
     internal float BitmapThreshold { get; init; }
     internal float RecognitionThreshold { get; init; }
+    internal double CleanupMs { get; init; }
 }
 // Kept only for the lifetime of the active lookup; never written to diagnostics or disk.
 internal sealed record CapturedDesktop(byte[] Pixels, int Width, int Height);

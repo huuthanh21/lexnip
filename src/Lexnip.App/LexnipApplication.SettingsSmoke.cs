@@ -70,6 +70,13 @@ public sealed partial class LexnipApplication
             ShowSettings(); await Task.Delay(100);
             if (!IsWindowVisible(Capture.ShellHwnd)) throw new InvalidOperationException("Settings did not reopen after close.");
             report += "PASS Settings closes to tray and reopens.\n";
+            using (var process = System.Diagnostics.Process.GetCurrentProcess())
+                if (Capture.Count != 0 || process.Modules.Cast<System.Diagnostics.ProcessModule>().Any(module =>
+                    module.ModuleName.Equals("onnxruntime.dll", StringComparison.OrdinalIgnoreCase) ||
+                    module.ModuleName.Equals("DirectML.dll", StringComparison.OrdinalIgnoreCase) ||
+                    module.ModuleName.Equals("OpenCvSharpExtern.dll", StringComparison.OrdinalIgnoreCase)))
+                    throw new InvalidOperationException("Startup or tray/Settings loaded the OCR runtime or captured the desktop.");
+            report += "PASS startup and repeated tray/Settings use made no capture and loaded no ONNX Runtime, DirectML or OpenCV native OCR module.\n";
             Quit();
             if (Tray.Added || IsWindow(Tray.Hwnd) || !Overlay.HooksRemoved || IsWindow(Overlay.Hwnd)) throw new InvalidOperationException("Quit cleanup incomplete.");
             report += "PASS explicit Quit removes tray, overlay and hooks. Saved user grant unchanged; no browser or inference.\n";

@@ -68,7 +68,7 @@ internal static partial class AgentChecks
                 Preprocessing = engine == "cpu" ? $"BGR, longest side {PaddleOcr.DetectorTarget}, dimensions rounded to 32; native perspective crops, height 48" : "GDI HALFTONE, uniform 2x capped at engine maximum",
                 Stages = snapshot.Stages is { } stages ? new { stages.Engine, stages.Detector, stages.Recognizer,
                     stages.ExecutionPath, stages.ModelLoadMs, stages.PreparationMs, stages.DetectionMs,
-                    stages.RecognitionMs, stages.GeometryMs, stages.GroupingMs, stages.LookupTargetsMs,
+                    stages.RecognitionMs, stages.GeometryMs, stages.GroupingMs, stages.LookupTargetsMs, stages.CleanupMs,
                     stages.DetectedRegions, stages.RecognizedRegions, stages.DetectorTarget,
                     stages.RegionThreshold, stages.BitmapThreshold, stages.RecognitionThreshold } : null,
                 NativeWidth = source.Width, NativeHeight = source.Height, MonitorLeft = monitor.Left, MonitorTop = monitor.Top,

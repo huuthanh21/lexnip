@@ -3,12 +3,18 @@ using Lexnip.App.Platform;
 using static Lexnip.App.Platform.Native;
 namespace Lexnip.App;
 
-internal sealed class DesktopCapture(MonitorOcr ocr) : IMonitorCapture
+internal sealed class DesktopCapture : IMonitorCapture
 {
+    readonly PaddleOcr ocr = new(); // A stateless operation; models are opened only by RecognizeAsync.
     readonly SemaphoreSlim gate = new(1);
     internal DefinitionOverlay? Overlay;
     internal nint ShellHwnd;
     internal int Count;
+    internal async Task WaitForIdleAsync()
+    {
+        await gate.WaitAsync();
+        gate.Release();
+    }
     public async Task<OcrSnapshot> CaptureAsync(Point cursor, CancellationToken ct)
     {
         await gate.WaitAsync(ct);
@@ -43,7 +49,8 @@ internal sealed class DesktopCapture(MonitorOcr ocr) : IMonitorCapture
                 ct.ThrowIfCancellationRequested();
                 var result = await ocr.RecognizeAsync(desktop!, monitor, capture.Elapsed.TotalMilliseconds, total, ct);
                 ct.ThrowIfCancellationRequested();
-                AppEvidence.Write("capture-complete", $"count={Count}; captureMs={result.CaptureMs:F1}; ocrMs={result.OcrMs:F1}; totalMs={result.TotalMs:F1}; words={result.Words.Length}; ownUiExcluded=true");
+                var stages = result.Stages!;
+                AppEvidence.Write("capture-complete", $"count={Count}; engine={stages.Engine}; detector={stages.Detector}; recognizer={stages.Recognizer}; path={stages.ExecutionPath}; captureMs={result.CaptureMs:F1}; modelLoadMs={stages.ModelLoadMs:F1}; preparationMs={stages.PreparationMs:F1}; detectionMs={stages.DetectionMs:F1}; recognitionMs={stages.RecognitionMs:F1}; geometryMs={stages.GeometryMs:F1}; groupingMs={stages.GroupingMs:F1}; targetsMs={stages.LookupTargetsMs:F1}; cleanupMs={stages.CleanupMs:F1}; ocrMs={result.OcrMs:F1}; totalMs={result.TotalMs:F1}; words={result.Words.Length}; ownUiExcluded=true");
                 return result;
             }, ct);
         }

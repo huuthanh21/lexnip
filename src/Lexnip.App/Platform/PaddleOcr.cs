@@ -24,6 +24,17 @@ internal sealed class PaddleOcr
 
     static OcrSnapshot Recognize(CapturedDesktop source, Rect monitor, double captureMs, Stopwatch total, CancellationToken ct)
     {
+        var operation = Stopwatch.StartNew();
+        var snapshot = RecognizeScoped(source, monitor, captureMs, total, ct);
+        // Every using in the scoped operation has finished, including both native sessions.
+        double ocrMs = operation.Elapsed.TotalMilliseconds;
+        ct.ThrowIfCancellationRequested();
+        return snapshot with { OcrMs = ocrMs, TotalMs = total.Elapsed.TotalMilliseconds,
+            Stages = snapshot.Stages! with { CleanupMs = Math.Max(0, ocrMs - snapshot.OcrMs) } };
+    }
+
+    static OcrSnapshot RecognizeScoped(CapturedDesktop source, Rect monitor, double captureMs, Stopwatch total, CancellationToken ct)
+    {
         if (source.Width != monitor.Width || source.Height != monitor.Height || source.Width <= 0 || source.Height <= 0 ||
             source.Pixels.Length != checked(source.Width * source.Height * 4))
             throw new ArgumentException("Native screenshot dimensions do not match the monitor.");
@@ -38,8 +49,10 @@ internal sealed class PaddleOcr
         Verify(root, "ppocrv6_tiny_dict.txt", "c5cbe34ef40c29c4df07ed012bf96569cb69a2d2a01a07027e9f13cb832bd9cd", ct);
         string[] classes = ["", ..File.ReadAllLines(Path.Combine(root, "ppocrv6_tiny_dict.txt")), " "];
         if (classes.Length != 6906) throw new InvalidDataException("OCR character table does not match the tiny recognizer.");
+        ct.ThrowIfCancellationRequested();
         using var options = new SessionOptions { EnableMemoryPattern = false, ExecutionMode = ExecutionMode.ORT_SEQUENTIAL };
         // Session construction is synchronous: cancellation prevents the next stage, never concurrent disposal.
+        ct.ThrowIfCancellationRequested();
         using var detector = new InferenceSession(Path.Combine(root, "tiny-det.onnx"), options);
         ct.ThrowIfCancellationRequested();
         using var recognizer = new InferenceSession(Path.Combine(root, "tiny-rec.onnx"), options);
@@ -68,6 +81,7 @@ internal sealed class PaddleOcr
         if (map.Dimensions.Length != 4 || map.Dimensions[0] != 1 || map.Dimensions[1] != 1)
             throw new InvalidDataException("Unexpected detector probability map.");
         double detectionMs = stage.Elapsed.TotalMilliseconds;
+        ct.ThrowIfCancellationRequested();
         stage.Restart();
         var regions = Regions(map, source.Width, source.Height, ct);
         double geometryMs = stage.Elapsed.TotalMilliseconds;
@@ -89,6 +103,7 @@ internal sealed class PaddleOcr
             stage.Restart();
             using var output = Run(recognizer, input, ct);
             var probabilities = output.Single().AsTensor<float>();
+            ct.ThrowIfCancellationRequested();
             var emissions = Decode(probabilities, classes);
             recognitionMs += stage.Elapsed.TotalMilliseconds;
             ct.ThrowIfCancellationRequested();
@@ -113,6 +128,7 @@ internal sealed class PaddleOcr
             captureMs, operation.Elapsed.TotalMilliseconds, total.Elapsed.TotalMilliseconds) { Desktop = source };
         _ = snapshot.Blocks;
         double groupingMs = stage.Elapsed.TotalMilliseconds;
+        ct.ThrowIfCancellationRequested();
         stage.Restart();
         _ = snapshot.LookupTargets;
         double targetsMs = stage.Elapsed.TotalMilliseconds;

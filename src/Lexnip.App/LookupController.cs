@@ -53,6 +53,7 @@ internal sealed partial class LookupController(IMonitorCapture capture, IDefinit
             lock (sync)
             {
                 if (!Current(request)) return;
+                AppEvidence.Write("activation-ready", $"generation={request}; activationTotalMs={clock.Elapsed.TotalMilliseconds:F1}; engine={snapshot.Stages?.Engine ?? "fixture"}; targets={snapshot.LookupTargets.Length}");
                 if (target is null) { Publish(state with { Mode = LookupMode.Selection, IsLoading = false, Snapshot = snapshot }); return; }
                 Publish(state with { Snapshot = snapshot, Context = snapshot.Context(target), SelectedTarget = target });
             }
