@@ -1,0 +1,664 @@
+{
+  "schemaVersion": 1,
+  "engine": "PP-OCRv6",
+  "preprocessing": "BGR, longest side 2560, dimensions rounded to 32; native perspective crops, height 48",
+  "stages": {
+    "engine": "PP-OCRv6",
+    "detector": "small",
+    "recognizer": "tiny",
+    "executionPath": "DirectML",
+    "modelLoadMs": 776.3496,
+    "preparationMs": 107.4402,
+    "detectionMs": 177.2035,
+    "recognitionMs": 45.56870000000001,
+    "geometryMs": 62.759899999999995,
+    "groupingMs": 7.225,
+    "lookupTargetsMs": 19.3486,
+    "cleanupMs": 118.33910000000014,
+    "failedAttemptMs": 0,
+    "fallbackCount": 0,
+    "failureCategory": null,
+    "failureStage": null,
+    "detectedRegions": 6,
+    "recognizedRegions": 6,
+    "detectorTarget": 2560,
+    "regionThreshold": 0.45,
+    "bitmapThreshold": 0.2,
+    "recognitionThreshold": 0.65
+  },
+  "nativeWidth": 2560,
+  "nativeHeight": 1440,
+  "monitorLeft": 0,
+  "monitorTop": 0,
+  "imageWidth": 2560,
+  "imageHeight": 1440,
+  "captureMs": 0,
+  "ocrMs": 1315.8194,
+  "totalMs": 1387.668,
+  "lines": [
+    {
+      "text": "Read this.",
+      "bounds": {
+        "left": 106,
+        "top": 109,
+        "right": 225,
+        "bottom": 132
+      },
+      "detectorConfidence": 0.8314601,
+      "recognitionConfidence": 0.99605,
+      "words": [
+        {
+          "text": "Read",
+          "bounds": {
+            "left": 106,
+            "top": 109,
+            "right": 167,
+            "bottom": 132
+          }
+        },
+        {
+          "text": "this.",
+          "bounds": {
+            "left": 174,
+            "top": 109,
+            "right": 225,
+            "bottom": 132
+          }
+        }
+      ]
+    },
+    {
+      "text": "Read this.",
+      "bounds": {
+        "left": 706,
+        "top": 109,
+        "right": 825,
+        "bottom": 132
+      },
+      "detectorConfidence": 0.85025877,
+      "recognitionConfidence": 0.9986119,
+      "words": [
+        {
+          "text": "Read",
+          "bounds": {
+            "left": 706,
+            "top": 109,
+            "right": 766,
+            "bottom": 132
+          }
+        },
+        {
+          "text": "this.",
+          "bounds": {
+            "left": 775,
+            "top": 109,
+            "right": 825,
+            "bottom": 132
+          }
+        }
+      ]
+    },
+    {
+      "text": "Read this.",
+      "bounds": {
+        "left": 1306,
+        "top": 109,
+        "right": 1425,
+        "bottom": 132
+      },
+      "detectorConfidence": 0.8365091,
+      "recognitionConfidence": 0.9958745,
+      "words": [
+        {
+          "text": "Read",
+          "bounds": {
+            "left": 1306,
+            "top": 109,
+            "right": 1367,
+            "bottom": 132
+          }
+        },
+        {
+          "text": "this.",
+          "bounds": {
+            "left": 1375,
+            "top": 109,
+            "right": 1425,
+            "bottom": 132
+          }
+        }
+      ]
+    },
+    {
+      "text": "Then leave.",
+      "bounds": {
+        "left": 104,
+        "top": 147,
+        "right": 245,
+        "bottom": 171
+      },
+      "detectorConfidence": 0.82679677,
+      "recognitionConfidence": 0.99941754,
+      "words": [
+        {
+          "text": "Then",
+          "bounds": {
+            "left": 104,
+            "top": 147,
+            "right": 166,
+            "bottom": 171
+          }
+        },
+        {
+          "text": "leave.",
+          "bounds": {
+            "left": 176,
+            "top": 148,
+            "right": 245,
+            "bottom": 170
+          }
+        }
+      ]
+    },
+    {
+      "text": "Then leave.",
+      "bounds": {
+        "left": 704,
+        "top": 147,
+        "right": 845,
+        "bottom": 170
+      },
+      "detectorConfidence": 0.8475496,
+      "recognitionConfidence": 0.99957097,
+      "words": [
+        {
+          "text": "Then",
+          "bounds": {
+            "left": 704,
+            "top": 147,
+            "right": 766,
+            "bottom": 170
+          }
+        },
+        {
+          "text": "leave.",
+          "bounds": {
+            "left": 776,
+            "top": 148,
+            "right": 845,
+            "bottom": 170
+          }
+        }
+      ]
+    },
+    {
+      "text": "Then leave.",
+      "bounds": {
+        "left": 1304,
+        "top": 147,
+        "right": 1445,
+        "bottom": 170
+      },
+      "detectorConfidence": 0.8449059,
+      "recognitionConfidence": 0.99815667,
+      "words": [
+        {
+          "text": "Then",
+          "bounds": {
+            "left": 1304,
+            "top": 147,
+            "right": 1366,
+            "bottom": 170
+          }
+        },
+        {
+          "text": "leave.",
+          "bounds": {
+            "left": 1376,
+            "top": 148,
+            "right": 1445,
+            "bottom": 170
+          }
+        }
+      ]
+    }
+  ],
+  "groups": [
+    {
+      "index": 0,
+      "text": "Read this. Then leave.",
+      "lines": [
+        0,
+        3
+      ]
+    },
+    {
+      "index": 1,
+      "text": "Read this. Then leave.",
+      "lines": [
+        1,
+        4
+      ]
+    },
+    {
+      "index": 2,
+      "text": "Read this. Then leave.",
+      "lines": [
+        2,
+        5
+      ]
+    }
+  ],
+  "targets": [
+    {
+      "text": "Read",
+      "bounds": {
+        "left": 106,
+        "top": 109,
+        "right": 167,
+        "bottom": 132
+      },
+      "sourceText": "Read",
+      "sourceStart": 0,
+      "context": {
+        "text": "Read this. Then leave.",
+        "targetStart": 0
+      },
+      "group": 0
+    },
+    {
+      "text": "this",
+      "bounds": {
+        "left": 174,
+        "top": 109,
+        "right": 219,
+        "bottom": 132
+      },
+      "sourceText": "this.",
+      "sourceStart": 0,
+      "context": {
+        "text": "Read this. Then leave.",
+        "targetStart": 5
+      },
+      "group": 0
+    },
+    {
+      "text": "Read",
+      "bounds": {
+        "left": 706,
+        "top": 109,
+        "right": 766,
+        "bottom": 132
+      },
+      "sourceText": "Read",
+      "sourceStart": 0,
+      "context": {
+        "text": "Read this. Then leave.",
+        "targetStart": 0
+      },
+      "group": 1
+    },
+    {
+      "text": "this",
+      "bounds": {
+        "left": 775,
+        "top": 109,
+        "right": 819,
+        "bottom": 132
+      },
+      "sourceText": "this.",
+      "sourceStart": 0,
+      "context": {
+        "text": "Read this. Then leave.",
+        "targetStart": 5
+      },
+      "group": 1
+    },
+    {
+      "text": "Read",
+      "bounds": {
+        "left": 1306,
+        "top": 109,
+        "right": 1367,
+        "bottom": 132
+      },
+      "sourceText": "Read",
+      "sourceStart": 0,
+      "context": {
+        "text": "Read this. Then leave.",
+        "targetStart": 0
+      },
+      "group": 2
+    },
+    {
+      "text": "this",
+      "bounds": {
+        "left": 1375,
+        "top": 109,
+        "right": 1419,
+        "bottom": 132
+      },
+      "sourceText": "this.",
+      "sourceStart": 0,
+      "context": {
+        "text": "Read this. Then leave.",
+        "targetStart": 5
+      },
+      "group": 2
+    },
+    {
+      "text": "Then",
+      "bounds": {
+        "left": 104,
+        "top": 147,
+        "right": 166,
+        "bottom": 171
+      },
+      "sourceText": "Then",
+      "sourceStart": 0,
+      "context": {
+        "text": "Read this. Then leave.",
+        "targetStart": 11
+      },
+      "group": 0
+    },
+    {
+      "text": "leave",
+      "bounds": {
+        "left": 176,
+        "top": 148,
+        "right": 239,
+        "bottom": 170
+      },
+      "sourceText": "leave.",
+      "sourceStart": 0,
+      "context": {
+        "text": "Read this. Then leave.",
+        "targetStart": 16
+      },
+      "group": 0
+    },
+    {
+      "text": "Then",
+      "bounds": {
+        "left": 704,
+        "top": 147,
+        "right": 766,
+        "bottom": 170
+      },
+      "sourceText": "Then",
+      "sourceStart": 0,
+      "context": {
+        "text": "Read this. Then leave.",
+        "targetStart": 11
+      },
+      "group": 1
+    },
+    {
+      "text": "leave",
+      "bounds": {
+        "left": 776,
+        "top": 148,
+        "right": 839,
+        "bottom": 170
+      },
+      "sourceText": "leave.",
+      "sourceStart": 0,
+      "context": {
+        "text": "Read this. Then leave.",
+        "targetStart": 16
+      },
+      "group": 1
+    },
+    {
+      "text": "Then",
+      "bounds": {
+        "left": 1304,
+        "top": 147,
+        "right": 1366,
+        "bottom": 170
+      },
+      "sourceText": "Then",
+      "sourceStart": 0,
+      "context": {
+        "text": "Read this. Then leave.",
+        "targetStart": 11
+      },
+      "group": 2
+    },
+    {
+      "text": "leave",
+      "bounds": {
+        "left": 1376,
+        "top": 148,
+        "right": 1438,
+        "bottom": 170
+      },
+      "sourceText": "leave.",
+      "sourceStart": 0,
+      "context": {
+        "text": "Read this. Then leave.",
+        "targetStart": 16
+      },
+      "group": 2
+    }
+  ],
+  "clicks": [
+    {
+      "x": 120,
+      "y": 117,
+      "target": {
+        "text": "Read",
+        "bounds": {
+          "left": 106,
+          "top": 109,
+          "right": 167,
+          "bottom": 132
+        },
+        "sourceText": "Read",
+        "sourceStart": 0,
+        "context": {
+          "text": "Read this. Then leave.",
+          "targetStart": 0
+        },
+        "group": 0
+      },
+      "directTarget": {
+        "text": "Read",
+        "bounds": {
+          "left": 106,
+          "top": 109,
+          "right": 167,
+          "bottom": 132
+        },
+        "sourceText": "Read",
+        "sourceStart": 0,
+        "context": {
+          "text": "Read this. Then leave.",
+          "targetStart": 0
+        },
+        "group": 0
+      }
+    },
+    {
+      "x": 200,
+      "y": 157,
+      "target": {
+        "text": "leave",
+        "bounds": {
+          "left": 176,
+          "top": 148,
+          "right": 239,
+          "bottom": 170
+        },
+        "sourceText": "leave.",
+        "sourceStart": 0,
+        "context": {
+          "text": "Read this. Then leave.",
+          "targetStart": 16
+        },
+        "group": 0
+      },
+      "directTarget": {
+        "text": "leave",
+        "bounds": {
+          "left": 176,
+          "top": 148,
+          "right": 239,
+          "bottom": 170
+        },
+        "sourceText": "leave.",
+        "sourceStart": 0,
+        "context": {
+          "text": "Read this. Then leave.",
+          "targetStart": 16
+        },
+        "group": 0
+      }
+    },
+    {
+      "x": 720,
+      "y": 117,
+      "target": {
+        "text": "Read",
+        "bounds": {
+          "left": 706,
+          "top": 109,
+          "right": 766,
+          "bottom": 132
+        },
+        "sourceText": "Read",
+        "sourceStart": 0,
+        "context": {
+          "text": "Read this. Then leave.",
+          "targetStart": 0
+        },
+        "group": 1
+      },
+      "directTarget": {
+        "text": "Read",
+        "bounds": {
+          "left": 706,
+          "top": 109,
+          "right": 766,
+          "bottom": 132
+        },
+        "sourceText": "Read",
+        "sourceStart": 0,
+        "context": {
+          "text": "Read this. Then leave.",
+          "targetStart": 0
+        },
+        "group": 1
+      }
+    },
+    {
+      "x": 800,
+      "y": 157,
+      "target": {
+        "text": "leave",
+        "bounds": {
+          "left": 776,
+          "top": 148,
+          "right": 839,
+          "bottom": 170
+        },
+        "sourceText": "leave.",
+        "sourceStart": 0,
+        "context": {
+          "text": "Read this. Then leave.",
+          "targetStart": 16
+        },
+        "group": 1
+      },
+      "directTarget": {
+        "text": "leave",
+        "bounds": {
+          "left": 776,
+          "top": 148,
+          "right": 839,
+          "bottom": 170
+        },
+        "sourceText": "leave.",
+        "sourceStart": 0,
+        "context": {
+          "text": "Read this. Then leave.",
+          "targetStart": 16
+        },
+        "group": 1
+      }
+    },
+    {
+      "x": 1320,
+      "y": 117,
+      "target": {
+        "text": "Read",
+        "bounds": {
+          "left": 1306,
+          "top": 109,
+          "right": 1367,
+          "bottom": 132
+        },
+        "sourceText": "Read",
+        "sourceStart": 0,
+        "context": {
+          "text": "Read this. Then leave.",
+          "targetStart": 0
+        },
+        "group": 2
+      },
+      "directTarget": {
+        "text": "Read",
+        "bounds": {
+          "left": 1306,
+          "top": 109,
+          "right": 1367,
+          "bottom": 132
+        },
+        "sourceText": "Read",
+        "sourceStart": 0,
+        "context": {
+          "text": "Read this. Then leave.",
+          "targetStart": 0
+        },
+        "group": 2
+      }
+    },
+    {
+      "x": 1400,
+      "y": 157,
+      "target": {
+        "text": "leave",
+        "bounds": {
+          "left": 1376,
+          "top": 148,
+          "right": 1438,
+          "bottom": 170
+        },
+        "sourceText": "leave.",
+        "sourceStart": 0,
+        "context": {
+          "text": "Read this. Then leave.",
+          "targetStart": 16
+        },
+        "group": 2
+      },
+      "directTarget": {
+        "text": "leave",
+        "bounds": {
+          "left": 1376,
+          "top": 148,
+          "right": 1438,
+          "bottom": 170
+        },
+        "sourceText": "leave.",
+        "sourceStart": 0,
+        "context": {
+          "text": "Read this. Then leave.",
+          "targetStart": 16
+        },
+        "group": 2
+      }
+    }
+  ]
+}

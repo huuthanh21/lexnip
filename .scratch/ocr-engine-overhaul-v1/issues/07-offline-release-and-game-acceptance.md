@@ -24,6 +24,7 @@ Parent: [V1 OCR engine overhaul](../spec.md)
 
 - 2026-10-14: Published after the user approved the seven-ticket breakdown and its blocking edges. Implementation has not started.
 - 2026-10-15: Claimed from integration `f59bea2`; used implement-spec/TDD at the approved complete saved-image replay seam. Zero-capability AppContainer replay was red at StorageFile broker access; switching only explicit image/lifetime diagnostics to File.OpenRead adapted to the same decoder made restricted CPU/DirectML replay green. Production capture/inference remained unchanged.
+- 2026-10-15 final review: Standards 0; Spec 1 P2 paragraph-context defect fixed with frozen two-/three-line, three-column screenshot regressions. All 62 annotated clicks pass on CPU and actual DirectML, preserving the supplied Explorer label contexts and existing geometry/choice cases. Supported dev build, 142 integrated and 14 OCR checks pass; one isolated native activation rerun passes 35 after the historical intermittent busy-cursor failure, with both reports preserved. Normal dev registration now points to the retained review-fix bundle; final stable dev/release builds are root-coordinated after integration. [Evidence](../../../tests/ocr-corpus/review-fix/README.md). Physical game/load, full native offline startup and absent-pack-machine evidence remain unavailable; 07 and the parent spec remain `needs-info`.
 
 ## Answer
 

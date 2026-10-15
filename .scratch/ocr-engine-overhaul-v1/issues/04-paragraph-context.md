@@ -23,6 +23,7 @@ Dependency note: basic word/source spans exist in 02, so grouping does not requi
 ## Comments
 
 - 2026-10-14: Published after the user approved the seven-ticket breakdown and its blocking edges. Implementation has not started.
+- 2026-10-15 final review: Standards 0; Spec 1 P2 fixed. Three short wrapped prose columns were mistaken for table cells, truncating complete Context. Frozen two-line and three-line native images/independent annotations first failed with six/nine groups; the same pixels now form three complete paragraphs on CPU and actual DirectML. Table classification additionally requires vertically separated aligned rows using typical row glyph height, retaining supplied Explorer labels independently. All original 47 plus 15 new clicks pass per route, including direct/selection contexts and exact occurrences. Supported dev build, 142 integrated and 14 OCR checks pass; initial historical busy-cursor activation failure and the one passing 35-assertion rerun are both retained. [Evidence](../../../tests/ocr-corpus/review-fix/README.md).
 
 ## Answer
 

@@ -1,0 +1,19 @@
+{
+  "id": "three-columns",
+  "image": "three-columns.png",
+  "width": 2560,
+  "height": 1440,
+  "groups": [
+    "Read this. Then leave.",
+    "Read this. Then leave.",
+    "Read this. Then leave."
+  ],
+  "clicks": [
+    { "x": 120, "y": 117, "target": "Read", "group": 0, "targetStart": 0 },
+    { "x": 200, "y": 157, "target": "leave", "group": 0, "targetStart": 16 },
+    { "x": 720, "y": 117, "target": "Read", "group": 1, "targetStart": 0 },
+    { "x": 800, "y": 157, "target": "leave", "group": 1, "targetStart": 16 },
+    { "x": 1320, "y": 117, "target": "Read", "group": 2, "targetStart": 0 },
+    { "x": 1400, "y": 157, "target": "leave", "group": 2, "targetStart": 16 }
+  ]
+}
