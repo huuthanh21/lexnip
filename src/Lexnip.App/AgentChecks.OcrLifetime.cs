@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Text.Json;
 using Windows.Graphics.Imaging;
-using Windows.Storage;
 using Lexnip.App.Platform;
 
 namespace Lexnip.App;
@@ -41,8 +40,8 @@ internal static partial class AgentChecks
                     throw new InvalidOperationException("Constructing the OCR operation loaded the native inference runtime.");
             assertions.Add("Constructing an idle OCR operation did not load ONNX Runtime.");
             observations.Add(new { Phase = "idle-before", Resources = Resources() });
-            var file = await StorageFile.GetFileFromPathAsync(Path.GetFullPath(imagePath));
-            using var stream = await file.OpenReadAsync();
+            using var file = File.OpenRead(Path.GetFullPath(imagePath));
+            using var stream = file.AsRandomAccessStream();
             var decoder = await BitmapDecoder.CreateAsync(stream);
             using var bitmap = await decoder.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore);
             var pixels = new byte[checked(bitmap.PixelWidth * bitmap.PixelHeight * 4)];

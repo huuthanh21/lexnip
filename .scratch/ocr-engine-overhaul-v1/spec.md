@@ -1,6 +1,6 @@
 # V1 OCR engine overhaul
 
-Status: ready-for-agent
+Status: needs-info
 Created: 2026-10-14
 
 ## Problem Statement
@@ -111,4 +111,5 @@ Evidence: [OCR rebuild assessment](../../docs/research/ocr-engine-rebuild-assess
 
 - 2026-10-14: User reports substantially worse Lexnip recognition after testing against Lookupper, accepts a V1 overhaul starting with Lookupper's model choices, and requires OCR resources to be used only on explicit activation.
 - 2026-10-14: User accepts cold-start model loading for now and explicitly defers addressing the tradeoff until it becomes a problem.
-- 2026-10-14: User approves screenshot-to-result testing plus existing app checks for activation, cancellation, and no OCR work while idle. Spec published to the local tracker with Status: ready-for-agent.
+- 2026-10-14: User approves screenshot-to-result testing plus existing app checks for activation, cancellation, and no OCR work while idle. Spec published to the local tracker with Status: needs-info.
+- 2026-10-15: Tickets 01–06 and ticket07 code/tooling delivery are implemented. Both bundles and actual restricted-network CPU/DirectML replay are verified; the sole supplied Explorer failure corpus passes. Ticket07 remains needs-info for physical game/load acceptance and unverified full-app offline/absent-English-pack environment evidence. See ticket07 and tests/ocr-corpus/release for exact limits; no overall game success is claimed.

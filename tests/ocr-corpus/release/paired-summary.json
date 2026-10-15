@@ -1,0 +1,33 @@
+{
+  "baseline": "tests/ocr-corpus/baseline/results.json",
+  "replacement": "release native app replay; .artifacts/release-verification/replay-release/results.json",
+  "ordinary": {
+    "windowsClickChecks": 7,
+    "replacementClickChecks": 7,
+    "allPass": true
+  },
+  "reportedFolders": {
+    "expectedLabels": 8,
+    "windowsRecognizedSelected": 5,
+    "replacementRecognizedSelected": 8,
+    "windowsExactContexts": 4,
+    "replacementExactContexts": 8,
+    "windowsMissed": [
+      "dist",
+      "docs",
+      "src"
+    ],
+    "windowsContextError": "scratch loses the leading . from source context; exact occurrence also differs",
+    "replacementMissed": 0,
+    "replacementWrongSelections": 0,
+    "replacementGeometryFailures": 0,
+    "replacementWrongContexts": 0,
+    "replacementWrongOccurrences": 0
+  },
+  "fullControlledCorpus": {
+    "clicks": 47,
+    "replacementPass": true,
+    "includes": "ordinary, Explorer folders, geometry, paragraph/column/choice fixtures",
+    "actualGameAcceptance": false
+  }
+}

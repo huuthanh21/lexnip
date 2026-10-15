@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Text.Json;
 using Windows.Graphics.Imaging;
-using Windows.Storage;
 using Lexnip.App.Platform;
 using Microsoft.ML.OnnxRuntime;
 
@@ -62,8 +61,8 @@ internal static partial class AgentChecks
                 return new Native.Point(int.Parse(pair[0]), int.Parse(pair[1]));
             }).ToArray();
             var total = Stopwatch.StartNew();
-            var file = await StorageFile.GetFileFromPathAsync(Path.GetFullPath(imagePath));
-            using var stream = await file.OpenReadAsync();
+            using var file = File.OpenRead(Path.GetFullPath(imagePath));
+            using var stream = file.AsRandomAccessStream();
             var decoder = await BitmapDecoder.CreateAsync(stream);
             using var bitmap = await decoder.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore,
                 new BitmapTransform(), ExifOrientationMode.IgnoreExifOrientation, ColorManagementMode.DoNotColorManage);

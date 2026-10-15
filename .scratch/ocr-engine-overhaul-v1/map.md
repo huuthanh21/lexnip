@@ -2,9 +2,9 @@
 
 ## Notes
 
-[Approved spec](spec.md). The user approved publication of these seven tickets on 2026-10-14. Tickets 01 through 05 are resolved; remaining blockers must be resolved before a ticket can be claimed.
+[Approved spec](spec.md). The user approved publication of these seven tickets on 2026-10-14. Tickets 01 through 06 are resolved. Ticket 07 implementation and available fixture delivery are complete; remaining acceptance is needs-info.
 
-The current frontier is [07: Offline release and game acceptance](issues/07-offline-release-and-game-acceptance.md).
+[07: Offline release and game acceptance](issues/07-offline-release-and-game-acceptance.md) is `needs-info` for physical game/load and unverified full-app offline/absent-pack environment evidence; no implementation ticket is unclaimed.
 
 | Ticket | Blocked by |
 | --- | --- |
@@ -19,6 +19,8 @@ The current frontier is [07: Offline release and game acceptance](issues/07-offl
 Dependency order: 01 → 02 → {03, 04} → 05 → 06 → 07.
 
 ## Decisions-so-far
+
+- [07 delivery complete; acceptance needs-info](issues/07-offline-release-and-game-acceptance.md): both supported bundles include exact Git checkout model/config/dictionary/attribution bytes and native runtimes. Copied dev/release CPU/DirectML replay succeeds under actual zero-capability network denial; missing/corrupt weights fail safely. Explorer improves Windows 5/8 labels (4/8 exact contexts) to 8/8; all 47 controlled checks pass. Cold Explorer GPU p50/p95 1805/1900ms, CPU 1491/1588ms; real process/GPU samples corroborate scoped release. Physical game/load, full native startup under denied network and absent-pack machine remain unverified. Dev registration remains at the retained 07 bundle until root relocation.
 
 - [06 resolved](issues/06-gpu-and-cpu-fallback.md): actual Radeon DirectML small/tiny OCR is the normal operation-scoped path with one same-frame tiny CPU recovery after safe GPU cleanup. Frozen GPU trials select 2560 / 0.45; CPU retains 1920 / 0.4. All 47 GPU/CPU/forced-init/forced-inference clicks, contexts, exact occurrences and physical bounds pass; full recovery agrees with CPU reference. GPU/cancellation/recovery resources return to zero sampled dedicated/shared bytes during final idle; supported native/Settings/deployment checks pass. Final Explorer replay 1864ms including load/cleanup, controlled live 1443ms. Game-load evidence remains 07; dev registration now points to the retained 06 bundle.
 
