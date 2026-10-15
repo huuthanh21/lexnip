@@ -1,0 +1,964 @@
+{
+  "schemaVersion": 1,
+  "engine": "PP-OCRv6",
+  "preprocessing": "BGR, longest side 1920, dimensions rounded to 32; native perspective crops, height 48",
+  "stages": {
+    "engine": "PP-OCRv6",
+    "detector": "tiny",
+    "recognizer": "tiny",
+    "executionPath": "CPU",
+    "modelLoadMs": 136.0481,
+    "preparationMs": 120.6567,
+    "detectionMs": 341.9017,
+    "recognitionMs": 92.17519999999999,
+    "geometryMs": 87.15080000000003,
+    "groupingMs": 10.6473,
+    "lookupTargetsMs": 44.275,
+    "cleanupMs": 21.025100000000066,
+    "failedAttemptMs": 0,
+    "fallbackCount": 0,
+    "failureCategory": null,
+    "failureStage": null,
+    "detectedRegions": 9,
+    "recognizedRegions": 9,
+    "detectorTarget": 1920,
+    "regionThreshold": 0.4,
+    "bitmapThreshold": 0.2,
+    "recognitionThreshold": 0.65
+  },
+  "nativeWidth": 2560,
+  "nativeHeight": 1440,
+  "monitorLeft": 0,
+  "monitorTop": 0,
+  "imageWidth": 1920,
+  "imageHeight": 1088,
+  "captureMs": 0,
+  "ocrMs": 856.5687,
+  "totalMs": 936.2878,
+  "lines": [
+    {
+      "text": "Read this.",
+      "bounds": {
+        "left": 106,
+        "top": 109,
+        "right": 225,
+        "bottom": 132
+      },
+      "detectorConfidence": 0.8870281,
+      "recognitionConfidence": 0.9712595,
+      "words": [
+        {
+          "text": "Read",
+          "bounds": {
+            "left": 106,
+            "top": 109,
+            "right": 167,
+            "bottom": 132
+          }
+        },
+        {
+          "text": "this.",
+          "bounds": {
+            "left": 174,
+            "top": 109,
+            "right": 225,
+            "bottom": 132
+          }
+        }
+      ]
+    },
+    {
+      "text": "Read this.",
+      "bounds": {
+        "left": 706,
+        "top": 109,
+        "right": 825,
+        "bottom": 131
+      },
+      "detectorConfidence": 0.84219736,
+      "recognitionConfidence": 0.97777504,
+      "words": [
+        {
+          "text": "Read",
+          "bounds": {
+            "left": 706,
+            "top": 109,
+            "right": 766,
+            "bottom": 131
+          }
+        },
+        {
+          "text": "this.",
+          "bounds": {
+            "left": 774,
+            "top": 109,
+            "right": 825,
+            "bottom": 131
+          }
+        }
+      ]
+    },
+    {
+      "text": "Read this.",
+      "bounds": {
+        "left": 1306,
+        "top": 109,
+        "right": 1425,
+        "bottom": 132
+      },
+      "detectorConfidence": 0.86177486,
+      "recognitionConfidence": 0.9700473,
+      "words": [
+        {
+          "text": "Read",
+          "bounds": {
+            "left": 1306,
+            "top": 109,
+            "right": 1367,
+            "bottom": 132
+          }
+        },
+        {
+          "text": "this.",
+          "bounds": {
+            "left": 1374,
+            "top": 109,
+            "right": 1425,
+            "bottom": 132
+          }
+        }
+      ]
+    },
+    {
+      "text": "Then leave.",
+      "bounds": {
+        "left": 104,
+        "top": 147,
+        "right": 244,
+        "bottom": 171
+      },
+      "detectorConfidence": 0.80027294,
+      "recognitionConfidence": 0.99777573,
+      "words": [
+        {
+          "text": "Then",
+          "bounds": {
+            "left": 104,
+            "top": 147,
+            "right": 166,
+            "bottom": 171
+          }
+        },
+        {
+          "text": "leave.",
+          "bounds": {
+            "left": 176,
+            "top": 147,
+            "right": 244,
+            "bottom": 170
+          }
+        }
+      ]
+    },
+    {
+      "text": "Then leave.",
+      "bounds": {
+        "left": 704,
+        "top": 147,
+        "right": 844,
+        "bottom": 170
+      },
+      "detectorConfidence": 0.8445659,
+      "recognitionConfidence": 0.9950991,
+      "words": [
+        {
+          "text": "Then",
+          "bounds": {
+            "left": 704,
+            "top": 147,
+            "right": 766,
+            "bottom": 170
+          }
+        },
+        {
+          "text": "leave.",
+          "bounds": {
+            "left": 777,
+            "top": 147,
+            "right": 844,
+            "bottom": 170
+          }
+        }
+      ]
+    },
+    {
+      "text": "Then leave.",
+      "bounds": {
+        "left": 1304,
+        "top": 147,
+        "right": 1444,
+        "bottom": 170
+      },
+      "detectorConfidence": 0.83510244,
+      "recognitionConfidence": 0.9950991,
+      "words": [
+        {
+          "text": "Then",
+          "bounds": {
+            "left": 1304,
+            "top": 147,
+            "right": 1366,
+            "bottom": 170
+          }
+        },
+        {
+          "text": "leave.",
+          "bounds": {
+            "left": 1377,
+            "top": 147,
+            "right": 1444,
+            "bottom": 170
+          }
+        }
+      ]
+    },
+    {
+      "text": "Stay nearby.",
+      "bounds": {
+        "left": 105,
+        "top": 185,
+        "right": 255,
+        "bottom": 214
+      },
+      "detectorConfidence": 0.78626126,
+      "recognitionConfidence": 0.99949497,
+      "words": [
+        {
+          "text": "Stay",
+          "bounds": {
+            "left": 105,
+            "top": 186,
+            "right": 158,
+            "bottom": 214
+          }
+        },
+        {
+          "text": "nearby.",
+          "bounds": {
+            "left": 166,
+            "top": 185,
+            "right": 255,
+            "bottom": 214
+          }
+        }
+      ]
+    },
+    {
+      "text": "Stay nearby.",
+      "bounds": {
+        "left": 705,
+        "top": 185,
+        "right": 855,
+        "bottom": 214
+      },
+      "detectorConfidence": 0.7869924,
+      "recognitionConfidence": 0.9994724,
+      "words": [
+        {
+          "text": "Stay",
+          "bounds": {
+            "left": 705,
+            "top": 186,
+            "right": 758,
+            "bottom": 214
+          }
+        },
+        {
+          "text": "nearby.",
+          "bounds": {
+            "left": 766,
+            "top": 185,
+            "right": 855,
+            "bottom": 214
+          }
+        }
+      ]
+    },
+    {
+      "text": "Stay nearby.",
+      "bounds": {
+        "left": 1306,
+        "top": 185,
+        "right": 1456,
+        "bottom": 214
+      },
+      "detectorConfidence": 0.7660714,
+      "recognitionConfidence": 0.9917963,
+      "words": [
+        {
+          "text": "Stay",
+          "bounds": {
+            "left": 1306,
+            "top": 187,
+            "right": 1357,
+            "bottom": 214
+          }
+        },
+        {
+          "text": "nearby.",
+          "bounds": {
+            "left": 1366,
+            "top": 185,
+            "right": 1456,
+            "bottom": 214
+          }
+        }
+      ]
+    }
+  ],
+  "groups": [
+    {
+      "index": 0,
+      "text": "Read this. Then leave. Stay nearby.",
+      "lines": [
+        0,
+        3,
+        6
+      ]
+    },
+    {
+      "index": 1,
+      "text": "Read this. Then leave. Stay nearby.",
+      "lines": [
+        1,
+        4,
+        7
+      ]
+    },
+    {
+      "index": 2,
+      "text": "Read this. Then leave. Stay nearby.",
+      "lines": [
+        2,
+        5,
+        8
+      ]
+    }
+  ],
+  "targets": [
+    {
+      "text": "Read",
+      "bounds": {
+        "left": 106,
+        "top": 109,
+        "right": 167,
+        "bottom": 132
+      },
+      "sourceText": "Read",
+      "sourceStart": 0,
+      "context": {
+        "text": "Read this. Then leave. Stay nearby.",
+        "targetStart": 0
+      },
+      "group": 0
+    },
+    {
+      "text": "this",
+      "bounds": {
+        "left": 174,
+        "top": 109,
+        "right": 219,
+        "bottom": 132
+      },
+      "sourceText": "this.",
+      "sourceStart": 0,
+      "context": {
+        "text": "Read this. Then leave. Stay nearby.",
+        "targetStart": 5
+      },
+      "group": 0
+    },
+    {
+      "text": "Read",
+      "bounds": {
+        "left": 706,
+        "top": 109,
+        "right": 766,
+        "bottom": 131
+      },
+      "sourceText": "Read",
+      "sourceStart": 0,
+      "context": {
+        "text": "Read this. Then leave. Stay nearby.",
+        "targetStart": 0
+      },
+      "group": 1
+    },
+    {
+      "text": "this",
+      "bounds": {
+        "left": 774,
+        "top": 109,
+        "right": 818,
+        "bottom": 131
+      },
+      "sourceText": "this.",
+      "sourceStart": 0,
+      "context": {
+        "text": "Read this. Then leave. Stay nearby.",
+        "targetStart": 5
+      },
+      "group": 1
+    },
+    {
+      "text": "Read",
+      "bounds": {
+        "left": 1306,
+        "top": 109,
+        "right": 1367,
+        "bottom": 132
+      },
+      "sourceText": "Read",
+      "sourceStart": 0,
+      "context": {
+        "text": "Read this. Then leave. Stay nearby.",
+        "targetStart": 0
+      },
+      "group": 2
+    },
+    {
+      "text": "this",
+      "bounds": {
+        "left": 1374,
+        "top": 109,
+        "right": 1419,
+        "bottom": 132
+      },
+      "sourceText": "this.",
+      "sourceStart": 0,
+      "context": {
+        "text": "Read this. Then leave. Stay nearby.",
+        "targetStart": 5
+      },
+      "group": 2
+    },
+    {
+      "text": "Then",
+      "bounds": {
+        "left": 104,
+        "top": 147,
+        "right": 166,
+        "bottom": 171
+      },
+      "sourceText": "Then",
+      "sourceStart": 0,
+      "context": {
+        "text": "Read this. Then leave. Stay nearby.",
+        "targetStart": 11
+      },
+      "group": 0
+    },
+    {
+      "text": "leave",
+      "bounds": {
+        "left": 176,
+        "top": 147,
+        "right": 238,
+        "bottom": 170
+      },
+      "sourceText": "leave.",
+      "sourceStart": 0,
+      "context": {
+        "text": "Read this. Then leave. Stay nearby.",
+        "targetStart": 16
+      },
+      "group": 0
+    },
+    {
+      "text": "Then",
+      "bounds": {
+        "left": 704,
+        "top": 147,
+        "right": 766,
+        "bottom": 170
+      },
+      "sourceText": "Then",
+      "sourceStart": 0,
+      "context": {
+        "text": "Read this. Then leave. Stay nearby.",
+        "targetStart": 11
+      },
+      "group": 1
+    },
+    {
+      "text": "leave",
+      "bounds": {
+        "left": 777,
+        "top": 147,
+        "right": 839,
+        "bottom": 170
+      },
+      "sourceText": "leave.",
+      "sourceStart": 0,
+      "context": {
+        "text": "Read this. Then leave. Stay nearby.",
+        "targetStart": 16
+      },
+      "group": 1
+    },
+    {
+      "text": "Then",
+      "bounds": {
+        "left": 1304,
+        "top": 147,
+        "right": 1366,
+        "bottom": 170
+      },
+      "sourceText": "Then",
+      "sourceStart": 0,
+      "context": {
+        "text": "Read this. Then leave. Stay nearby.",
+        "targetStart": 11
+      },
+      "group": 2
+    },
+    {
+      "text": "leave",
+      "bounds": {
+        "left": 1377,
+        "top": 147,
+        "right": 1439,
+        "bottom": 170
+      },
+      "sourceText": "leave.",
+      "sourceStart": 0,
+      "context": {
+        "text": "Read this. Then leave. Stay nearby.",
+        "targetStart": 16
+      },
+      "group": 2
+    },
+    {
+      "text": "Stay",
+      "bounds": {
+        "left": 105,
+        "top": 186,
+        "right": 158,
+        "bottom": 214
+      },
+      "sourceText": "Stay",
+      "sourceStart": 0,
+      "context": {
+        "text": "Read this. Then leave. Stay nearby.",
+        "targetStart": 23
+      },
+      "group": 0
+    },
+    {
+      "text": "nearby",
+      "bounds": {
+        "left": 166,
+        "top": 185,
+        "right": 251,
+        "bottom": 214
+      },
+      "sourceText": "nearby.",
+      "sourceStart": 0,
+      "context": {
+        "text": "Read this. Then leave. Stay nearby.",
+        "targetStart": 28
+      },
+      "group": 0
+    },
+    {
+      "text": "Stay",
+      "bounds": {
+        "left": 705,
+        "top": 186,
+        "right": 758,
+        "bottom": 214
+      },
+      "sourceText": "Stay",
+      "sourceStart": 0,
+      "context": {
+        "text": "Read this. Then leave. Stay nearby.",
+        "targetStart": 23
+      },
+      "group": 1
+    },
+    {
+      "text": "nearby",
+      "bounds": {
+        "left": 766,
+        "top": 185,
+        "right": 850,
+        "bottom": 214
+      },
+      "sourceText": "nearby.",
+      "sourceStart": 0,
+      "context": {
+        "text": "Read this. Then leave. Stay nearby.",
+        "targetStart": 28
+      },
+      "group": 1
+    },
+    {
+      "text": "Stay",
+      "bounds": {
+        "left": 1306,
+        "top": 187,
+        "right": 1357,
+        "bottom": 214
+      },
+      "sourceText": "Stay",
+      "sourceStart": 0,
+      "context": {
+        "text": "Read this. Then leave. Stay nearby.",
+        "targetStart": 23
+      },
+      "group": 2
+    },
+    {
+      "text": "nearby",
+      "bounds": {
+        "left": 1366,
+        "top": 185,
+        "right": 1450,
+        "bottom": 214
+      },
+      "sourceText": "nearby.",
+      "sourceStart": 0,
+      "context": {
+        "text": "Read this. Then leave. Stay nearby.",
+        "targetStart": 28
+      },
+      "group": 2
+    }
+  ],
+  "clicks": [
+    {
+      "x": 120,
+      "y": 117,
+      "target": {
+        "text": "Read",
+        "bounds": {
+          "left": 106,
+          "top": 109,
+          "right": 167,
+          "bottom": 132
+        },
+        "sourceText": "Read",
+        "sourceStart": 0,
+        "context": {
+          "text": "Read this. Then leave. Stay nearby.",
+          "targetStart": 0
+        },
+        "group": 0
+      },
+      "directTarget": {
+        "text": "Read",
+        "bounds": {
+          "left": 106,
+          "top": 109,
+          "right": 167,
+          "bottom": 132
+        },
+        "sourceText": "Read",
+        "sourceStart": 0,
+        "context": {
+          "text": "Read this. Then leave. Stay nearby.",
+          "targetStart": 0
+        },
+        "group": 0
+      }
+    },
+    {
+      "x": 200,
+      "y": 157,
+      "target": {
+        "text": "leave",
+        "bounds": {
+          "left": 176,
+          "top": 147,
+          "right": 238,
+          "bottom": 170
+        },
+        "sourceText": "leave.",
+        "sourceStart": 0,
+        "context": {
+          "text": "Read this. Then leave. Stay nearby.",
+          "targetStart": 16
+        },
+        "group": 0
+      },
+      "directTarget": {
+        "text": "leave",
+        "bounds": {
+          "left": 176,
+          "top": 147,
+          "right": 238,
+          "bottom": 170
+        },
+        "sourceText": "leave.",
+        "sourceStart": 0,
+        "context": {
+          "text": "Read this. Then leave. Stay nearby.",
+          "targetStart": 16
+        },
+        "group": 0
+      }
+    },
+    {
+      "x": 190,
+      "y": 195,
+      "target": {
+        "text": "nearby",
+        "bounds": {
+          "left": 166,
+          "top": 185,
+          "right": 251,
+          "bottom": 214
+        },
+        "sourceText": "nearby.",
+        "sourceStart": 0,
+        "context": {
+          "text": "Read this. Then leave. Stay nearby.",
+          "targetStart": 28
+        },
+        "group": 0
+      },
+      "directTarget": {
+        "text": "nearby",
+        "bounds": {
+          "left": 166,
+          "top": 185,
+          "right": 251,
+          "bottom": 214
+        },
+        "sourceText": "nearby.",
+        "sourceStart": 0,
+        "context": {
+          "text": "Read this. Then leave. Stay nearby.",
+          "targetStart": 28
+        },
+        "group": 0
+      }
+    },
+    {
+      "x": 720,
+      "y": 117,
+      "target": {
+        "text": "Read",
+        "bounds": {
+          "left": 706,
+          "top": 109,
+          "right": 766,
+          "bottom": 131
+        },
+        "sourceText": "Read",
+        "sourceStart": 0,
+        "context": {
+          "text": "Read this. Then leave. Stay nearby.",
+          "targetStart": 0
+        },
+        "group": 1
+      },
+      "directTarget": {
+        "text": "Read",
+        "bounds": {
+          "left": 706,
+          "top": 109,
+          "right": 766,
+          "bottom": 131
+        },
+        "sourceText": "Read",
+        "sourceStart": 0,
+        "context": {
+          "text": "Read this. Then leave. Stay nearby.",
+          "targetStart": 0
+        },
+        "group": 1
+      }
+    },
+    {
+      "x": 800,
+      "y": 157,
+      "target": {
+        "text": "leave",
+        "bounds": {
+          "left": 777,
+          "top": 147,
+          "right": 839,
+          "bottom": 170
+        },
+        "sourceText": "leave.",
+        "sourceStart": 0,
+        "context": {
+          "text": "Read this. Then leave. Stay nearby.",
+          "targetStart": 16
+        },
+        "group": 1
+      },
+      "directTarget": {
+        "text": "leave",
+        "bounds": {
+          "left": 777,
+          "top": 147,
+          "right": 839,
+          "bottom": 170
+        },
+        "sourceText": "leave.",
+        "sourceStart": 0,
+        "context": {
+          "text": "Read this. Then leave. Stay nearby.",
+          "targetStart": 16
+        },
+        "group": 1
+      }
+    },
+    {
+      "x": 790,
+      "y": 195,
+      "target": {
+        "text": "nearby",
+        "bounds": {
+          "left": 766,
+          "top": 185,
+          "right": 850,
+          "bottom": 214
+        },
+        "sourceText": "nearby.",
+        "sourceStart": 0,
+        "context": {
+          "text": "Read this. Then leave. Stay nearby.",
+          "targetStart": 28
+        },
+        "group": 1
+      },
+      "directTarget": {
+        "text": "nearby",
+        "bounds": {
+          "left": 766,
+          "top": 185,
+          "right": 850,
+          "bottom": 214
+        },
+        "sourceText": "nearby.",
+        "sourceStart": 0,
+        "context": {
+          "text": "Read this. Then leave. Stay nearby.",
+          "targetStart": 28
+        },
+        "group": 1
+      }
+    },
+    {
+      "x": 1320,
+      "y": 117,
+      "target": {
+        "text": "Read",
+        "bounds": {
+          "left": 1306,
+          "top": 109,
+          "right": 1367,
+          "bottom": 132
+        },
+        "sourceText": "Read",
+        "sourceStart": 0,
+        "context": {
+          "text": "Read this. Then leave. Stay nearby.",
+          "targetStart": 0
+        },
+        "group": 2
+      },
+      "directTarget": {
+        "text": "Read",
+        "bounds": {
+          "left": 1306,
+          "top": 109,
+          "right": 1367,
+          "bottom": 132
+        },
+        "sourceText": "Read",
+        "sourceStart": 0,
+        "context": {
+          "text": "Read this. Then leave. Stay nearby.",
+          "targetStart": 0
+        },
+        "group": 2
+      }
+    },
+    {
+      "x": 1400,
+      "y": 157,
+      "target": {
+        "text": "leave",
+        "bounds": {
+          "left": 1377,
+          "top": 147,
+          "right": 1439,
+          "bottom": 170
+        },
+        "sourceText": "leave.",
+        "sourceStart": 0,
+        "context": {
+          "text": "Read this. Then leave. Stay nearby.",
+          "targetStart": 16
+        },
+        "group": 2
+      },
+      "directTarget": {
+        "text": "leave",
+        "bounds": {
+          "left": 1377,
+          "top": 147,
+          "right": 1439,
+          "bottom": 170
+        },
+        "sourceText": "leave.",
+        "sourceStart": 0,
+        "context": {
+          "text": "Read this. Then leave. Stay nearby.",
+          "targetStart": 16
+        },
+        "group": 2
+      }
+    },
+    {
+      "x": 1390,
+      "y": 195,
+      "target": {
+        "text": "nearby",
+        "bounds": {
+          "left": 1366,
+          "top": 185,
+          "right": 1450,
+          "bottom": 214
+        },
+        "sourceText": "nearby.",
+        "sourceStart": 0,
+        "context": {
+          "text": "Read this. Then leave. Stay nearby.",
+          "targetStart": 28
+        },
+        "group": 2
+      },
+      "directTarget": {
+        "text": "nearby",
+        "bounds": {
+          "left": 1366,
+          "top": 185,
+          "right": 1450,
+          "bottom": 214
+        },
+        "sourceText": "nearby.",
+        "sourceStart": 0,
+        "context": {
+          "text": "Read this. Then leave. Stay nearby.",
+          "targetStart": 28
+        },
+        "group": 2
+      }
+    }
+  ]
+}

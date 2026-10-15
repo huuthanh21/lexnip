@@ -37,16 +37,37 @@ internal static class OcrParagraphs
     {
         var lines = source.Where(l => l.Words.Length > 0)
             .OrderBy(l => l.Bounds.Top).ThenBy(l => l.Bounds.Left).ToArray();
-        // Repeated short cells across a row describe a table/list, not prose columns.
-        // Keep each cell's context independent (for example Explorer name/date/type).
-        var cells = lines.Select(line => lines.Count(peer =>
+        var rows = lines.Select(line => lines.Where(peer =>
         {
+            if (ReferenceEquals(line, peer)) return true;
             var a = line.Bounds; var b = peer.Bounds;
             double height = Math.Max(a.Height, b.Height);
-            return !ReferenceEquals(line, peer) && a.Width <= height * 12 && b.Width <= height * 12 &&
+            return a.Width <= height * 12 && b.Width <= height * 12 &&
                 Math.Abs((a.Top + a.Bottom) / 2d - (b.Top + b.Bottom) / 2d) <= height * .4 &&
                 (b.Left - a.Right > height || a.Left - b.Right > height);
-        }) >= 2).ToArray();
+        }).ToArray()).ToArray();
+        var cells = lines.Select((line, index) =>
+        {
+            if (rows[index].Length < 3) return false;
+            var a = line.Bounds;
+            int adjacent = -1;
+            double nearest = double.MaxValue;
+            for (int candidate = 0; candidate < lines.Length; candidate++)
+            {
+                if (candidate == index || rows[candidate].Length < 3) continue;
+                var b = lines[candidate].Bounds;
+                double height = Math.Max(a.Height, b.Height);
+                double pitch = Math.Abs((a.Top + a.Bottom) / 2d - (b.Top + b.Bottom) / 2d);
+                if (Math.Abs(a.Left - b.Left) > height || pitch <= height * .8) continue;
+                if (pitch < nearest) { nearest = pitch; adjacent = candidate; }
+            }
+            if (adjacent < 0) return false;
+            // Aligned short prose columns also form rows. Require whitespace beyond
+            // normal wrapping, using typical row glyph height so a tall cell/icon
+            // cannot join independent Explorer name/date/type rows into paragraphs.
+            var heights = rows[index].Concat(rows[adjacent]).Select(l => l.Bounds.Height).Order().ToArray();
+            return nearest > heights[heights.Length / 2] * 1.85;
+        }).ToArray();
         var membership = new int[lines.Length];
         var groups = new List<List<CapturedLine>>();
         for (int next = 0; next < lines.Length; next++)
