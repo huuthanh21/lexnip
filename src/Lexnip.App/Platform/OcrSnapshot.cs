@@ -13,6 +13,20 @@ internal sealed record OcrStages(string Engine, string Detector, string Recogniz
     double ModelLoadMs, double PreparationMs, double DetectionMs, double RecognitionMs,
     double GeometryMs, double GroupingMs, double LookupTargetsMs, int DetectedRegions, int RecognizedRegions)
 {
+    internal double IntegrityMs { get; init; }
+    internal double MetadataMs { get; init; }
+    internal double RuntimeSetupMs { get; init; }
+    internal double DetectorLoadMs { get; init; }
+    internal double RecognizerLoadMs { get; init; }
+    internal double RecognitionInferenceMs { get; init; }
+    internal double DecodeMs { get; init; }
+    internal int RecognitionBatches { get; init; }
+    internal long RecognitionInputFloats { get; init; }
+    internal long RecognitionOutputBytes { get; init; }
+    internal int RecognitionRegions { get; init; }
+    internal bool CursorFiltered { get; init; }
+    internal bool CursorFallback { get; init; }
+    internal string RecognitionExecutionPath { get; init; } = "CPU";
     internal int DetectorTarget { get; init; }
     internal float RegionThreshold { get; init; }
     internal float BitmapThreshold { get; init; }

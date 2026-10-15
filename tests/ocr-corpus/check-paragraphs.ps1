@@ -1,5 +1,5 @@
 param([Parameter(Mandatory)][string]$Executable, [Parameter(Mandatory)][string]$ReportDirectory,
-    [ValidateSet('windows','cpu','gpu','auto')][string]$Engine = 'cpu',
+    [ValidateSet('windows','cpu','gpu','hybrid','auto')][string]$Engine = 'cpu',
     [ValidateSet('init','inference')][string]$GpuFailure,
     [string]$Annotations = (Join-Path $PSScriptRoot 'paragraphs.annotations.json'))
 $ErrorActionPreference = 'Stop'
@@ -14,7 +14,8 @@ $null = $process.Handle
 $process.WaitForExit()
 if ($process.ExitCode -ne 0) { throw "Replay failed: $reportPath" }
 $report = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json
-if ($Engine -eq 'gpu' -and ($report.stages.executionPath -ne 'DirectML' -or $report.stages.detector -ne 'small')) { throw 'GPU replay did not use small detection through DirectML.' }
+if ($Engine -in @('gpu','hybrid') -and ($report.stages.executionPath -ne 'DirectML' -or $report.stages.detector -ne 'small')) { throw 'GPU replay did not use small detection through DirectML.' }
+if ($Engine -eq 'hybrid' -and $report.stages.recognitionExecutionPath -ne 'CPU') { throw 'Hybrid recognition did not use CPU.' }
 if ($GpuFailure -and ($report.stages.executionPath -ne 'CPU' -or $report.stages.detector -ne 'tiny' -or $report.stages.fallbackCount -ne 1)) { throw 'GPU failure did not recover once on CPU.' }
 if ($report.nativeWidth -ne $fixture.width -or $report.nativeHeight -ne $fixture.height) { throw 'Native image dimensions changed.' }
 if ($report.groups.Count -ne $fixture.groups.Count) { throw 'Unexpected paragraph count.' }

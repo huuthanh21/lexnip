@@ -1,5 +1,5 @@
 param([Parameter(Mandatory)][string]$Executable, [Parameter(Mandatory)][string]$ReportDirectory,
-    [ValidateSet('windows','cpu','gpu','auto')][string]$Engine = 'windows', [switch]$RequireReportedSuccess,
+    [ValidateSet('windows','cpu','gpu','hybrid','auto')][string]$Engine = 'windows', [switch]$RequireReportedSuccess,
     [string]$Annotations = (Join-Path $PSScriptRoot 'annotations.json'),
     [ValidateSet('init','inference')][string]$GpuFailure)
 $ErrorActionPreference = 'Stop'
@@ -19,7 +19,8 @@ foreach ($fixture in (Get-Content -LiteralPath $Annotations -Raw | ConvertFrom-J
     if ($process.ExitCode -ne 0) { throw "Replay failed: $reportPath" }
     $report = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json
     if ($Engine -eq 'cpu' -and $report.stages.executionPath -ne 'CPU') { throw 'CPU replay did not use the requested execution path.' }
-    if ($Engine -eq 'gpu' -and ($report.stages.executionPath -ne 'DirectML' -or $report.stages.detector -ne 'small')) { throw 'GPU replay did not use small detection through DirectML.' }
+    if ($Engine -in @('gpu','hybrid') -and ($report.stages.executionPath -ne 'DirectML' -or $report.stages.detector -ne 'small')) { throw 'GPU replay did not use small detection through DirectML.' }
+    if ($Engine -eq 'hybrid' -and $report.stages.recognitionExecutionPath -ne 'CPU') { throw 'Hybrid recognition did not use CPU.' }
     if ($GpuFailure) {
         $expectedStage = if ($GpuFailure -eq 'init') { 'model-load' } else { 'detection' }
         if ($report.stages.executionPath -ne 'CPU' -or $report.stages.detector -ne 'tiny' -or

@@ -21,11 +21,11 @@ internal static partial class AgentChecks
             int engineIndex = arguments.IndexOf("--engine");
             if (engineIndex >= 0)
             {
-                if (engineIndex + 1 >= arguments.Count) throw new ArgumentException("Replay engine must be windows, cpu, gpu or auto.");
+                if (engineIndex + 1 >= arguments.Count) throw new ArgumentException("Replay engine must be windows, cpu, gpu, hybrid or auto.");
                 engine = arguments[engineIndex + 1];
                 arguments.RemoveRange(engineIndex, 2);
             }
-            if (engine is not ("windows" or "cpu" or "gpu" or "auto")) throw new ArgumentException("Replay engine must be windows, cpu, gpu or auto.");
+            if (engine is not ("windows" or "cpu" or "gpu" or "hybrid" or "auto")) throw new ArgumentException("Replay engine must be windows, cpu, gpu, hybrid or auto.");
             string? gpuFailure = null;
             int failureIndex = arguments.IndexOf("--gpu-failure");
             if (failureIndex >= 0)
@@ -45,6 +45,16 @@ internal static partial class AgentChecks
                 arguments.RemoveRange(cancelIndex, 2);
             }
             var origin = new Native.Point(0, 0);
+            Native.Point? cursor = null;
+            int cursorIndex = arguments.IndexOf("--cursor");
+            if (cursorIndex >= 0)
+            {
+                if (cursorIndex + 1 >= arguments.Count) throw new ArgumentException("Replay cursor must be x,y.");
+                var pair = arguments[cursorIndex + 1].Split(',');
+                if (pair.Length != 2) throw new ArgumentException("Replay cursor must be x,y.");
+                cursor = new(int.Parse(pair[0]), int.Parse(pair[1]));
+                arguments.RemoveRange(cursorIndex, 2);
+            }
             int originIndex = arguments.IndexOf("--origin");
             if (originIndex >= 0)
             {
@@ -73,8 +83,8 @@ internal static partial class AgentChecks
             if (cancelAfterMs == 0) cancellation.Cancel();
             else if (cancelAfterMs is int delay) cancellation.CancelAfter(delay);
             var snapshot = engine != "windows"
-                ? await new PaddleOcr(engine switch { "cpu" => OcrExecution.Cpu, "gpu" => OcrExecution.Gpu, _ => OcrExecution.Auto },
-                    gpuFailure is null ? null : () => DiagnosticGpuOptions(gpuFailure)).RecognizeAsync(source, monitor, 0, total, cancellation.Token)
+                ? await new PaddleOcr(engine switch { "cpu" => OcrExecution.Cpu, "gpu" => OcrExecution.Gpu, "hybrid" => OcrExecution.Hybrid, _ => OcrExecution.Auto },
+                    gpuFailure is null ? null : () => DiagnosticGpuOptions(gpuFailure)).RecognizeAsync(source, monitor, 0, total, cancellation.Token, cursor)
                 : await new MonitorOcr().RecognizeAsync(source, monitor, 0, total, cancellation.Token);
             if (!ReferenceEquals(snapshot.Desktop, source)) throw new InvalidOperationException("Replay replaced its frozen native frame.");
             object Bounds(Native.Rect bounds) => new { bounds.Left, bounds.Top, bounds.Right, bounds.Bottom };
@@ -90,8 +100,11 @@ internal static partial class AgentChecks
                 SchemaVersion = 1, Engine = snapshot.Stages?.Engine ?? "Windows.Media.Ocr",
                 Preprocessing = engine != "windows" ? $"BGR, longest side {snapshot.Stages!.DetectorTarget}, dimensions rounded to 32; native perspective crops, height 48" : "GDI HALFTONE, uniform 2x capped at engine maximum",
                 Stages = snapshot.Stages is { } stages ? new { stages.Engine, stages.Detector, stages.Recognizer,
-                    stages.ExecutionPath, stages.ModelLoadMs, stages.PreparationMs, stages.DetectionMs,
+                    stages.ExecutionPath, stages.ModelLoadMs, stages.IntegrityMs, stages.MetadataMs, stages.RuntimeSetupMs,
+                    stages.DetectorLoadMs, stages.RecognizerLoadMs, stages.PreparationMs, stages.DetectionMs,
                     stages.RecognitionMs, stages.GeometryMs, stages.GroupingMs, stages.LookupTargetsMs, stages.CleanupMs,
+                    stages.RecognitionInferenceMs, stages.DecodeMs, stages.RecognitionBatches, stages.RecognitionInputFloats, stages.RecognitionOutputBytes,
+                    stages.RecognitionRegions, stages.CursorFiltered, stages.CursorFallback, stages.RecognitionExecutionPath,
                     stages.FailedAttemptMs, stages.FallbackCount, stages.FailureCategory, stages.FailureStage,
                     stages.DetectedRegions, stages.RecognizedRegions, stages.DetectorTarget,
                     stages.RegionThreshold, stages.BitmapThreshold, stages.RecognitionThreshold } : null,

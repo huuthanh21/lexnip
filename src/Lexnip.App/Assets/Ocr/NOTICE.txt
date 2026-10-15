@@ -1,10 +1,14 @@
 PP-OCRv6 small/tiny detectors and tiny recognizer
 Copyright PaddlePaddle Authors. Apache License 2.0; LICENSE-PaddleOCR.txt.
-Public upstream ONNX exports, matching configuration and character table are
-unmodified. Exact repositories, revisions and SHA-256 hashes: models.json.
+Detector exports, matching configuration and character table are unmodified.
+The tiny recognizer is derived with scripts/prepare-ocr-recognizer.py: ArgMax
+and ReduceMax are appended to its unchanged Softmax to return compact CTC
+indices/probabilities. All weights are unchanged. Source and derived hashes,
+exact repositories and revisions: models.json.
 
 Recognition classes are the supplied dictionary in order, prefixed with CTC
-blank and suffixed with ASCII space. Model output contains 6906 Softmax classes.
+blank and suffixed with ASCII space. The internal Softmax has 6906 classes;
+the derived graph returns the winning index and probability per timestep.
 All models use their matching BGR channel order. Detector normalization is
 pixel/255, mean [0.485,0.456,0.406], std [0.229,0.224,0.225]. Recognition uses
 height 48, pixel/127.5-1 and neutral zero right padding, minimum width 320.

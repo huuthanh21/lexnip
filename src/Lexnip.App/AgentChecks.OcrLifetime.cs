@@ -26,11 +26,12 @@ internal static partial class AgentChecks
                     Threads = process.Threads.Count, CpuMs = process.TotalProcessorTime.TotalMilliseconds };
             }
             object StageInfo(OcrStages stages) => new { stages.Engine, stages.Detector, stages.Recognizer,
-                stages.ExecutionPath, stages.ModelLoadMs, stages.PreparationMs, stages.DetectionMs,
+                stages.ExecutionPath, stages.ModelLoadMs, stages.IntegrityMs, stages.MetadataMs, stages.RuntimeSetupMs,
+                stages.DetectorLoadMs, stages.RecognizerLoadMs, stages.RecognitionExecutionPath, stages.PreparationMs, stages.DetectionMs,
                 stages.RecognitionMs, stages.GeometryMs, stages.GroupingMs, stages.LookupTargetsMs, stages.CleanupMs,
                 stages.FailedAttemptMs, stages.FallbackCount, stages.FailureCategory, stages.FailureStage,
                 stages.DetectedRegions, stages.RecognizedRegions };
-            var execution = engine switch { "cpu" => OcrExecution.Cpu, "gpu" => OcrExecution.Gpu, "auto" => OcrExecution.Auto,
+            var execution = engine switch { "cpu" => OcrExecution.Cpu, "gpu" => OcrExecution.Gpu, "hybrid" => OcrExecution.Hybrid, "auto" => OcrExecution.Auto,
                 _ => throw new ArgumentException("Lifetime engine must be cpu, gpu or auto.") };
             if (gpuFailure is not null && (engine != "auto" || gpuFailure is not ("init" or "inference")))
                 throw new ArgumentException("Forced lifetime GPU failure requires auto and init or inference.");
@@ -62,7 +63,7 @@ internal static partial class AgentChecks
             var profile = await ocr.RecognizeAsync(source, monitor, 0, total);
             observations.Add(new { Phase = "fresh-profile", profile.OcrMs, profile.TotalMs, Stages = StageInfo(profile.Stages!), Resources = Resources() });
             // Aim midway into measured native detection. Timer scheduling is observed rather than assumed.
-            double cancelAfterMs = profile.Stages!.ModelLoadMs + profile.Stages.PreparationMs + profile.Stages.DetectionMs / 2;
+            double cancelAfterMs = profile.Stages!.ModelLoadMs - profile.Stages.RecognizerLoadMs + profile.Stages.PreparationMs + profile.Stages.DetectionMs / 2;
             foreach (var delay in new[] { 0d, 50d, cancelAfterMs })
             {
                 using var cancellation = new CancellationTokenSource();
