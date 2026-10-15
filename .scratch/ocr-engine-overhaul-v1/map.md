@@ -38,7 +38,9 @@ Dependency order: 01 → 02 → {03, 04} → 05 → 06 → 07.
 - Target the user's actual 2K capture dimensions. Models and inference resources are strictly on demand; cold-start optimization is deferred.
 - The user approved the seven slices and their direct blocking edges. Preserve the parent spec and unrelated workspace work.
 
+- Final stable workspace verification (2026-10-15, code revision `2f56b2e`): supported development build with integrated/native activation checks and release build pass, including the original preserved local UI edits. Settings smoke passes and dev registration is now `C:\Repos\lexnip\dist\Lexnip.Dev\app`. All 40 pinned model/attribution/native-runtime files across both outputs match delivery evidence; both generated resource indexes match their current compiler outputs. Stable CPU/GPU replay again passes the supplied folder/ordinary cases and both new three-column regressions. The review found 0 standards issues and 1 P2 spec issue, now fixed and rechecked. Remaining acceptance stays needs-info.
+
 ## Fog
 
-- Availability and annotation of the user's reported real-game failure images must be established during fixture/replay work and completed for game acceptance. Synthetic checks do not replace that evidence.
+- The user limited the reported-failure corpus to the supplied Explorer image. Physical game workflow and game-load evidence remain unavailable; no additional screenshots are requested or claimed.
 - Actual GPU and resource release are observed in 06 fixtures; cold-start latency and GPU behavior under game load remain 07 verification work. Do not introduce idle preloading, session pooling or caching to address them without a later scope change.
