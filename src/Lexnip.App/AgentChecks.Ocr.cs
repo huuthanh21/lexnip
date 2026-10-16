@@ -65,6 +65,7 @@ internal static partial class AgentChecks
 
     internal static void RunOcrChecks()
     {
+        RunExecutionPolicyChecks();
         Check(MonitorOcr.ImageSize(new(0, 0, 2560, 1440), 10000) == (5120, 2880) &&
             MonitorOcr.ImageSize(new(0, 0, 1440, 2560), 10000) == (2880, 5120),
             "OCR enlarges landscape and portrait captures to twice their native dimensions");

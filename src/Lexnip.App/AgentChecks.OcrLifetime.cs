@@ -49,8 +49,42 @@ internal static partial class AgentChecks
             bitmap.CopyToBuffer(pixels.AsBuffer());
             var source = new CapturedDesktop(pixels, bitmap.PixelWidth, bitmap.PixelHeight);
             var monitor = new Native.Rect(0, 0, source.Width, source.Height);
+            Native.PowerThrottlingState ReadPowerPolicy()
+            {
+                var state = new Native.PowerThrottlingState { Version = 1 };
+                Native.Require(Native.GetProcessInformation(Native.GetCurrentProcess(), Native.ProcessPowerThrottling,
+                    ref state, 12), "read OCR execution policy");
+                return state;
+            }
+            var originalPolicy = ReadPowerPolicy();
+            void CheckRestoredPolicy()
+            {
+                var current = ReadPowerPolicy();
+                if (current.ControlMask != originalPolicy.ControlMask || current.StateMask != originalPolicy.StateMask)
+                    throw new InvalidOperationException("OCR did not restore the original process power policy.");
+            }
+            async Task<OcrSnapshot> RecognizeObservedAsync(CapturedDesktop frame, Native.Rect bounds,
+                double captureMs, Stopwatch clock, CancellationToken ct = default)
+            {
+                var operation = ocr.RecognizeAsync(frame, bounds, captureMs, clock, ct);
+                bool interactiveObserved = false;
+                while (!operation.IsCompleted)
+                {
+                    var policy = ReadPowerPolicy();
+                    interactiveObserved |= (policy.ControlMask & Native.ExecutionSpeedThrottling) != 0 &&
+                        (policy.StateMask & Native.ExecutionSpeedThrottling) == 0;
+                    await Task.Delay(5);
+                }
+                try
+                {
+                    var result = await operation;
+                    if (!interactiveObserved) throw new InvalidOperationException("OCR ran without an interactive execution policy.");
+                    return result;
+                }
+                finally { CheckRestoredPolicy(); }
+            }
             var total = Stopwatch.StartNew();
-            var first = await ocr.RecognizeAsync(source, monitor, 0, total);
+            var first = await RecognizeObservedAsync(source, monitor, 0, total);
             if (first.LookupTargets.Length == 0 || first.Stages?.ExecutionPath is not ("CPU" or "DirectML"))
                 throw new InvalidOperationException("The supplied fixture did not produce selectable OCR.");
             observations.Add(new { Phase = "first-complete", first.OcrMs, first.TotalMs, Stages = StageInfo(first.Stages), Resources = Resources() });
@@ -60,7 +94,7 @@ internal static partial class AgentChecks
 
             // Measure another fresh-session operation after one-time CLR/OpenCV initialization.
             total.Restart();
-            var profile = await ocr.RecognizeAsync(source, monitor, 0, total);
+            var profile = await RecognizeObservedAsync(source, monitor, 0, total);
             observations.Add(new { Phase = "fresh-profile", profile.OcrMs, profile.TotalMs, Stages = StageInfo(profile.Stages!), Resources = Resources() });
             // Aim midway into measured native detection. Timer scheduling is observed rather than assumed.
             double cancelAfterMs = profile.Stages!.ModelLoadMs - profile.Stages.RecognizerLoadMs + profile.Stages.PreparationMs + profile.Stages.DetectionMs / 2;
@@ -71,7 +105,7 @@ internal static partial class AgentChecks
                 total.Restart();
                 try
                 {
-                    await ocr.RecognizeAsync(source, monitor, 0, total, cancellation.Token);
+                    await RecognizeObservedAsync(source, monitor, 0, total, cancellation.Token);
                     throw new InvalidOperationException("Canceled operation returned a publishable snapshot.");
                 }
                 catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
@@ -82,7 +116,7 @@ internal static partial class AgentChecks
             for (int attempt = 0; attempt < 3; attempt++)
             {
                 total.Restart();
-                var snapshot = await ocr.RecognizeAsync(source, monitor, 0, total);
+                var snapshot = await RecognizeObservedAsync(source, monitor, 0, total);
                 if (snapshot.LookupTargets.Length != first.LookupTargets.Length || snapshot.Stages?.ExecutionPath != first.Stages.ExecutionPath)
                     throw new InvalidOperationException("Fresh OCR after cancellation did not reproduce the fixture.");
                 observations.Add(new { Phase = "fresh-complete", Attempt = attempt + 1,
@@ -91,10 +125,18 @@ internal static partial class AgentChecks
             assertions.Add("Three fresh operations after cancellation reproduced the complete target count.");
             var blank = new CapturedDesktop(new byte[pixels.Length], source.Width, source.Height);
             total.Restart();
-            var empty = await ocr.RecognizeAsync(blank, monitor, 0, total);
+            var empty = await RecognizeObservedAsync(blank, monitor, 0, total);
             if (empty.LookupTargets.Length != 0 || empty.Groups.Length != 0 || empty.Desktop != blank)
                 throw new InvalidOperationException("Empty screenshot did not retain its pixels and empty selectable result.");
             assertions.Add("An empty screenshot completed with zero groups/targets and retained native pixels.");
+            try
+            {
+                await RecognizeObservedAsync(source, new(0, 0, source.Width - 1, source.Height), 0, total);
+                throw new InvalidOperationException("Invalid screenshot dimensions were accepted.");
+            }
+            catch (ArgumentException) { }
+            CheckRestoredPolicy();
+            assertions.Add("Native OCR ran with interactive execution and restored the original power policy after completion, cancellation, empty output and failure.");
             observations.Add(new { Phase = "empty-complete", empty.OcrMs, empty.TotalMs, Stages = StageInfo(empty.Stages!), Resources = Resources() });
             observations.Add(new { Phase = "idle-after", Resources = Resources() });
             await Task.Delay(2000);

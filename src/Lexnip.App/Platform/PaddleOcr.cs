@@ -28,6 +28,7 @@ internal sealed class PaddleOcr(OcrExecution execution = OcrExecution.Auto, Func
 
     OcrSnapshot Recognize(CapturedDesktop source, Rect monitor, double captureMs, Stopwatch total, CancellationToken ct, Native.Point? cursor)
     {
+        using var interactive = new InteractiveExecutionScope();
         if (source.Width != monitor.Width || source.Height != monitor.Height || source.Width <= 0 || source.Height <= 0 ||
             source.Pixels.Length != checked(source.Width * source.Height * 4))
             throw new ArgumentException("Native screenshot dimensions do not match the monitor.");

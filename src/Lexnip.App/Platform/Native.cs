@@ -4,6 +4,18 @@ namespace Lexnip.App.Platform;
 
 internal static class Native
 {
+    internal const int ProcessPowerThrottling = 4;
+    internal const uint ExecutionSpeedThrottling = 1;
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct PowerThrottlingState
+    {
+        internal uint Version, ControlMask, StateMask;
+    }
+    [DllImport("kernel32.dll")] internal static extern nint GetCurrentProcess();
+    [DllImport("kernel32.dll", SetLastError = true)] internal static extern bool GetProcessInformation(
+        nint process, int informationClass, ref PowerThrottlingState state, uint size);
+    [DllImport("kernel32.dll", SetLastError = true)] internal static extern bool SetProcessInformation(
+        nint process, int informationClass, ref PowerThrottlingState state, uint size);
     internal delegate nint WindowProc(nint hwnd, uint msg, nint wp, nint lp);
     internal delegate nint HookProc(int code, nint wp, nint lp);
     [StructLayout(LayoutKind.Sequential)] internal struct Point { internal int X, Y; internal Point(int x, int y) { X = x; Y = y; } }
