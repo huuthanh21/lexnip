@@ -1,6 +1,6 @@
 # OCR latency follow-up
 
-Status: claimed
+Status: resolved
 
 The user approved the recommendation on 2026-10-15 after supplying
 `C:/Repos/rea/analysis/lookupper/Lookupper-OCR-Latency-Research.md`.
@@ -25,4 +25,20 @@ The user approved the recommendation on 2026-10-15 after supplying
 
 ## Results
 
-Pending implementation verification.
+Implemented in `92818a8`. Production now uses the measured small DirectML
+detector / tiny CPU recognizer split; full GPU remains an explicit diagnostic.
+Batched compact outputs, delayed recognizer construction, conservative cursor
+coverage, bounded same-frame recovery and detailed stage metrics are complete.
+
+Paired fresh-process measurements: supplied Explorer p50 1724 → 1065 ms; ordinary
+direct lookup with complete paragraph 1173 → 779 ms. Sessions are still disposed
+after each operation. All 62 full-frame expectations pass on CPU/GPU/auto and both
+forced GPU recovery paths; 63 cursor activations pass per route. Dev/release
+builds, native lifecycle/Settings/selection, real resource release, isolated
+deployment and release network-denied replay pass. Standards and behavior reviews
+each report zero actionable findings. Unrelated user UI edits remain uncommitted.
+
+[Evidence and reproduction](../../tests/ocr-corpus/latency/README.md). Game-load
+performance remains unmeasured; the earlier overhaul's separate acceptance gaps
+are not closed by these fixture results. No warm retention or background work
+was added, and main/daily installation were not updated.
