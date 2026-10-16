@@ -134,11 +134,6 @@ internal sealed partial class LookupController(IMonitorCapture capture, IDefinit
     }
 }
 
-internal sealed class ChatGptDefinitionProvider(ChatGptConnection connection) : IDefinitionProvider
-{
-    public Task<InferenceResult> DefineAsync(LookupSample sample, Action<string> delta, CancellationToken ct) =>
-        connection.DefineAsync(sample, delta, ct, model: "gpt-6-luna", reasoningEffort: "none");
-}
 internal static class AppEvidence
 {
     internal static string Path => AppProfile.LogPath;
