@@ -188,6 +188,8 @@ internal sealed partial class DefinitionOverlay : IDisposable
                     contextReveal = 1 - Math.Pow(1 - progress, 3);
                     if (progress >= 1) KillTimer(hwnd, ContextTimer);
                     LayoutPanel(); InvalidateRect(hwnd, 0, false); return 0;
+                case 0x0113 when (nuint)wp == LoadingTimer:
+                    InvalidateRect(hwnd, 0, false); return 0;
                 case 0x0020: // WM_SETCURSOR, client area
                     if (((long)lp & 0xffff) == 1 && GetCursorPos(out var cursor))
                     {
@@ -223,6 +225,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
         // Capture completion is earlier than OCR completion. Neither the initial
         // loading state nor capture restoration has a frame worth presenting.
         bool hasFrame = ViewState.Context is not null || ViewState.Snapshot is not null || ViewState.Error is not null;
+        UpdateLoadingAnimation(hwnd, !captureHidden && ViewState.IsOpen && hasFrame);
         if (!ViewState.IsOpen || captureHidden || !hasFrame) { ShowWindow(hwnd, 0); return; }
         if (!IsWindowVisible(hwnd))
         {
@@ -263,15 +266,21 @@ internal sealed partial class DefinitionOverlay : IDisposable
         int width = Math.Min(Px(520), Monitor.Width - 32);
         // Header measurement needs the final width, but not the panel's screen position.
         Panel = new(0, 0, width, 0);
-        int baseHeight = ViewState.Context is null ? 144 :
+        int baseHeight = IsDefinitionLoading ? 196 : ViewState.Context is null ? 144 :
             (int)Math.Ceiling(DefinitionHeader() / Scale) + 40 + Math.Min(260, MeasureDefinitionHeight(width));
         if (HasRetryFooter) baseHeight += 56;
-        int height = Math.Min(Px(baseHeight + TranslationExtraHeight(width)), Monitor.Height - 32);
+        int height = Math.Min(Px(baseHeight + (IsDefinitionLoading ? 0 : TranslationExtraHeight(width))), Monitor.Height - 32);
         int left = Math.Clamp(Cursor.X - Monitor.Left + 24, 16, Monitor.Width - width - 16);
         int top = Math.Clamp(Cursor.Y - Monitor.Top + 24, 16, Monitor.Height - height - 16);
         Panel = new(left, top, left + width, top + height);
         if (ViewState.Mode == LookupMode.Selection && ViewState.Snapshot is not null) PlaceSelectionPanel();
         LayoutActions();
+        if (IsDefinitionLoading)
+        {
+            ContextBounds = TranslationBounds = TranslationRetryBounds = default;
+            ContentUpBounds = ContentDownBounds = TranslationUpBounds = TranslationDownBounds = default;
+            ContentOffset = TranslationOffset = ContentOverflow = TranslationOverflow = 0;
+        }
     }
     int Px(double value) => Math.Max(1, (int)Math.Round(value * Scale));
     bool HasRetryFooter => ViewState.Error is not null || ViewState.TranslationError is not null;
@@ -287,6 +296,11 @@ internal sealed partial class DefinitionOverlay : IDisposable
         if (CloseBounds.Contains(local)) { controller.Dismiss(); return; }
         bool handled = false;
         SelectionClick(screen, ref handled); if (handled) return;
+        if (IsDefinitionLoading)
+        {
+            if (!Panel.Contains(local)) controller.Dismiss();
+            return;
+        }
         if (ContextBounds.Contains(local))
         {
             ContextExpanded = !ContextExpanded;
@@ -340,6 +354,12 @@ internal sealed partial class DefinitionOverlay : IDisposable
         if (Panel.Width <= 0) return;
         LayoutActions();
         Rounded(dc, Panel, palette.Surface, palette.Stroke, Px(8));
+        if (IsDefinitionLoading)
+        {
+            PaintDefinitionSkeleton(dc);
+            ButtonBox(dc, CloseBounds, "\uE8BB", false, true);
+            return;
+        }
         var title = new Rect(Panel.Left + Px(18), Panel.Top + Px(10), CloseBounds.Left - Px(8), Panel.Top + Px(42));
         Text(dc, title, DefinitionTitle(ViewState), 24, 600, palette.Text, 0x20 | 0x8000);
         ButtonBox(dc, CloseBounds, "\uE8BB", false, true);
@@ -386,10 +406,10 @@ internal sealed partial class DefinitionOverlay : IDisposable
             runs.Add(new(ViewState.IsLoading ? "Recognizing text…" : "No word found. Point at an English word and try again.", 16, 400, palette.Text));
         else
         {
-            runs.Add(new(ViewState.Definition?.Definition ?? (ViewState.Meaning.Length > 0 ? ViewState.Meaning : "Finding contextual meaning…"), 16, 400, palette.Text));
+            if (ViewState.Definition is { } definition)
+                runs.Add(new(definition.Definition, 16, 400, palette.Text));
             if (ViewState.Definition?.Synonyms is { Length: > 0 } synonyms)
                 runs.Add(new("Synonyms: " + string.Join(", ", synonyms), 14, 400, palette.Secondary, ItalicStart: 10));
-            if (ViewState.IsLoading) runs.Add(new("Loading definition…", 12, 400, palette.Secondary));
             runs.Add(new("Context", 13, 600, palette.Secondary, 0, Expander: true));
             if (ContextExpanded) runs.Add(new(ViewState.Context.Text, 14, 400, palette.Secondary, 0, ContextText: true));
         }

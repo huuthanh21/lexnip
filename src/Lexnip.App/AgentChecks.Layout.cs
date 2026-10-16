@@ -37,6 +37,22 @@ internal static partial class AgentChecks
         RunRenderingChecks(overlay);
         overlay.InvokeOnThread(() =>
         {
+            var completed = overlay.ViewState;
+            overlay.ViewState = completed with { IsLoading = true, Definition = null, Meaning = "Partial streamed definition" };
+            overlay.LayoutPanel();
+            InvalidateRect(overlay.Hwnd, 0, false); UpdateWindow(overlay.Hwnd);
+            var loadingPanel = overlay.Panel;
+            Check(overlay.IsDefinitionLoading && overlay.ContextBounds.Width == 0 && overlay.TranslationBounds.Width == 0 &&
+                overlay.ContentOverflow == 0 && overlay.TranslationOverflow == 0 && overlay.CloseBounds.Width > 0,
+                "definition loading shows a skeleton with close available and no Context, translation or scroll targets");
+            overlay.ViewState = overlay.ViewState with { Meaning = new string('x', 4000) };
+            overlay.LayoutPanel();
+            Check(overlay.Panel.Height == loadingPanel.Height,
+                "partial streamed definition text does not change the skeleton layout");
+            overlay.ViewState = completed;
+        });
+        overlay.InvokeOnThread(() =>
+        {
             SendMessage(overlay.Hwnd, DefinitionOverlay.StateMessage, 0, 0);
             // Retire the oversized rendering fixture before comparing real popper heights.
             overlay.LayoutPanel();
