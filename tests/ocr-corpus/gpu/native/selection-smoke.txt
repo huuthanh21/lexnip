@@ -1,7 +1,0 @@
-PASS native-resolution captured text containers, dimmed desktop and hovered word rendered; own-fixture selection-preview.png saved.
-PASS changing live desktop text retains original detective positions/context and capture count=1 on selection click.
-PASS explicit activation refresh captures navigator with own overlay excluded; capture count=2; firstOcrMs=1443.2; refreshedOcrMs=1358.4.
-PASS dismissal during real on-demand OCR completed gate cleanup without publishing a snapshot.
-PASS rapid replacement cancels obsolete live OCR and publishes one fresh screenshot after serialized cleanup.
-PASS native blank click retains selection; dismiss message closes selection/definition; Quit removes both hooks/window.
-PASS Quit during real on-demand OCR waits for cleanup and retains no controller/overlay snapshot.

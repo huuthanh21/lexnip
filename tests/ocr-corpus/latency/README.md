@@ -17,8 +17,7 @@ pinned recognizer, with matching unchanged runtime dependencies. After uses the
 production `auto` route; direct lookup also supplies cursor `250,115` on the
 ordinary fixture. Both routes return the exact annotated paragraph and occurrence.
 These are fixture measurements, not game-load or first-definition acceptance.
-`paired-summary.json` retains all 40 individual stage records and nearest-rank
-p95 (the maximum of ten); `verification.json` records assembly/model hashes.
+p95 uses nearest rank, the maximum of ten trials. Historical stage records and build/model hashes remain in Git history.
 
 Full Explorer recognition is about 38% faster at the median. Its 116 recognized
 line strings are identical before/after, including all eight folder labels.
@@ -63,7 +62,7 @@ Verification:
   to complete selection. CPU textured alignment bounds remain exact.
 - Integrated/native activation checks, Settings startup with no native OCR runtime
   loaded, and live selection/refresh/cancellation/replacement/Quit pass. Reports
-  are in `native/`; 14 isolated deployment assertions pass.
+  remain in Git history; 14 isolated deployment assertions pass.
 - Real operation/cancellation/fresh-session/blank-image lifetime checks pass for
   CPU, GPU, auto and forced recovery. Final sampled dedicated/shared GPU memory
   is zero on GPU-backed runs. Sampling can miss peaks; CLR/native caches and the
@@ -83,5 +82,5 @@ $exe = "$PWD/dist/Lexnip.Dev/app/Lexnip.Dev.exe"
 & tests/ocr-corpus/measure-latency.ps1 -Executable $exe -Engine auto -Runs 10 -Image "$PWD/tests/ocr-corpus/ordinary.png" -Cursor '250,115' -ReportDirectory "$PWD/.artifacts/latency-direct"
 ```
 
-Raw opt-in replay, paired comparison, forced recovery, lifetime and offline reports
-remain under `.artifacts/ocr-latency/`. Daily installation was not updated.
+Write new replay, comparison, recovery, lifetime and offline reports under ignored
+`.artifacts/`. Historical raw reports remain in Git history.

@@ -155,4 +155,4 @@ $dotnetExe = & ./scripts/dotnet.ps1
 node .artifacts/antigravity-latency/translation-report.mjs
 ```
 
-Related evidence: [definition latency](antigravity-cli-latency.md) and [definition quality](antigravity-definition-quality.md). These translation requests are separate from both earlier definition samples.
+Related evidence: [definition quality](antigravity-definition-quality.md). The earlier CLI definition latency comparison remains in Git history. These translation requests are separate from both earlier definition samples.

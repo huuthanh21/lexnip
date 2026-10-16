@@ -1,1 +1,0 @@
-FAIL Selection/0: revealing an activation replaces an inherited busy cursor without mouse movement
