@@ -57,11 +57,13 @@ internal sealed partial class DefinitionOverlay
         {
             int bottom = HasRetryFooter ? retry.Top - Px(20) : panel.Bottom - Px(16);
             int available = Math.Max(0, bottom - panel.Top);
-            int height = Math.Min(Px(expandedTranslation ? TranslationPreferredHeight(panel.Width) : 40), available / 2);
+            int height = Math.Min(Px(expandedTranslation ? TranslationPreferredHeight(panel.Width) : 36), available / 2);
             translation = new(panel.Left + Px(24), bottom - height, panel.Right - Px(24), bottom);
+            if (!expandedTranslation)
+                translation.Right = Math.Min(translation.Right, translation.Left + textRenderer.Width("Translation", (float)(14 * Scale), 400) + Px(40));
             translationRetry = new(Math.Max(panel.Left + panel.Width / 2 + Px(8), panel.Right - Px(180)), retry.Top, panel.Right - Px(20), retry.Bottom);
         }
-        int contentBottom = ViewState.Context is not null ? translation.Top - (int)(12 * Scale) :
+        int contentBottom = ViewState.Context is not null ? translation.Top + (expandedTranslation ? Px(12) : 0) :
             HasRetryFooter ? retry.Top - Px(12) : panel.Bottom - Px(16);
         var content = LayoutScroll(new(panel.Left + Px(6), panel.Top + header.Height, panel.Right - Px(6), contentBottom), DefinitionRuns(), ContentOffset);
         var translated = ViewState.Context is not null && expandedTranslation ? LayoutScroll(translation, TranslationRuns(), TranslationOffset) : null;

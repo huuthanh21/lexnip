@@ -43,6 +43,23 @@ internal static partial class AgentChecks
         overlay.InvokeOnThread(() =>
         {
             var completed = overlay.ViewState;
+            foreach (double scale in new[] { 1d, 2d })
+            {
+                overlay.Scale = scale;
+                overlay.ViewState = completed with { Translation = null, TranslationError = null, IsTranslationLoading = false };
+                overlay.LayoutPanel();
+                Check(overlay.TranslationBounds.Height == (int)(36 * scale) &&
+                    overlay.TranslationBounds.Width < overlay.Panel.Width / 2 &&
+                    overlay.TranslationBounds.Left == overlay.Panel.Left + (int)(24 * scale) &&
+                    overlay.TranslationBounds.Top - overlay.Layout.Content!.Viewport.Bottom == (int)(12 * scale),
+                    $"translation action stays compact and left aligned with reduced top spacing at {scale * 100} percent scaling");
+                overlay.ViewState = completed;
+                overlay.LayoutPanel();
+                Check(overlay.ContentOverflow == 0 && overlay.TranslationOverflow == 0 &&
+                    Math.Abs(overlay.Layout.Translated!.Viewport.Top - overlay.Layout.Content!.Runs[^1].Card.Bottom - (int)(12 * scale)) <= 1,
+                    $"translation follows Context with a 12-DIP gap and no clipping at {scale * 100} percent scaling (gap={overlay.Layout.Translated!.Viewport.Top - overlay.Layout.Content!.Runs[^1].Card.Bottom}, definitionOverflow={overlay.ContentOverflow}, translationOverflow={overlay.TranslationOverflow})");
+            }
+            overlay.Scale = 1;
             overlay.ViewState = completed with { IsLoading = true, Definition = null, Meaning = "Partial streamed definition" };
             overlay.LayoutPanel();
             InvalidateRect(overlay.Hwnd, 0, false); UpdateWindow(overlay.Hwnd);

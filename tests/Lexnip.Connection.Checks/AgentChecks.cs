@@ -123,11 +123,8 @@ internal static partial class AgentChecks
             Reject(() => ModelPolicy.ValidateEffort("gpt-6.1-sol", "none"), "reject unsupported no-reasoning setting for Sol");
             Check(ModelPolicy.ValidateEffort("gpt-6-luna", "none") == "none", "verified Luna no-reasoning setting available");
             var result = await connection.DefineAsync(sample);
-            using var definitionSource = JsonDocument.Parse(handler.Input[DefinitionFormat.Prompt.Length..]);
-            Check(definitionSource.RootElement.EnumerateObject().Count() == 2 &&
-                definitionSource.RootElement.GetProperty("Word").GetString() == sample.Word &&
-                definitionSource.RootElement.GetProperty("Context").GetString() == sample.Context,
-                "ChatGPT definition sends the lookup target and complete context once");
+            Check(handler.Input == DefinitionFormat.Prompt + "\nWord:\n" + sample.Word + "\n\nContext:\n" + sample.Context,
+                "ChatGPT definition sends the lookup target and complete context as plain text");
             Check(result.Definition is not null && result.CompletedMs >= result.FirstTextMs, "stream through completed structured definition with missing MIME header");
             Check(DefinitionFormat.Parse(result.Text, "volition").PartOfSpeech == "noun", "validate definition fields and target");
             foreach (var (word, headword) in new[] { ("running", "run"), ("children", "child"), ("went", "go"),
@@ -148,13 +145,20 @@ internal static partial class AgentChecks
                 "reject null headword");
             Check(handler.Inferences == 1, "definition never triggers translation");
             var translated = await connection.TranslateAsync(sample);
-            using var translationSource = JsonDocument.Parse(handler.Input[TranslationPrompt.Instruction.Length..]);
-            Check(translationSource.RootElement.EnumerateObject().Count() == 1 &&
-                translationSource.RootElement.GetProperty("Source").GetString() == sample.Context,
-                "ChatGPT translation sends only the complete captured context as source");
+            Check(handler.Input == TranslationPrompt.Instruction + "\nSource:\n" + sample.Context,
+                "ChatGPT translation sends the complete captured context as plain text");
             Check(translated.Text.Contains("ý chí") && handler.Inferences == 2, "separate clicked translation and UTF-8 output");
             Check(handler.SafeBody, "store false, stream true, only public Responses route");
-            Check(handler.SafeDefinitionSchema, "strict schema with every field and no extra properties; translation remains plain text");
+            Check(handler.SafeDefinitionSchema && handler.SafeTranslationSchema, "definitions and translations use strict schemas with every field required and no extra properties");
+            handler.TranslationOutput = "{\"translation\":\"  Bằng ý chí của mình.  \"}";
+            Check((await connection.TranslateAsync(sample)).Text == "Bằng ý chí của mình.",
+                "ChatGPT translation displays trimmed text without a lowercase JSON wrapper");
+            handler.TranslationOutput = "{\"translation\":\"[Thở dài]\"}";
+            Check((await connection.TranslateAsync(sample with { Context = "[Sighs]" })).Text == "[Thở dài]",
+                "ChatGPT preserves brackets inside the required translation string");
+            handler.TranslationOutput = "[Thở dài]";
+            await RejectAsync(() => connection.TranslateAsync(sample), "invalid_translation_format", "ChatGPT rejects unstructured translation text");
+            handler.TranslationOutput = null;
             Check(result.Definition!.Synonyms.Length == 2 && result.Definition.CefrLevel == "C1" &&
                 result.Definition.DisplayText().Contains("Estimated CEFR: C1"),
                 "typed richer fields and explicit estimated CEFR label in shared text formatter");
@@ -236,7 +240,9 @@ internal static partial class AgentChecks
         internal int ModelCalls;
         internal bool SafeBody = true;
         internal bool SafeDefinitionSchema = true;
+        internal bool SafeTranslationSchema = true;
         internal string Input = "";
+        internal string? TranslationOutput;
         internal string? RefreshError;
         internal bool TemporaryFailure;
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -265,7 +271,16 @@ internal static partial class AgentChecks
             Input = doc.RootElement.GetProperty("input")[0].GetProperty("content").GetString()!;
             SafeBody &= !doc.RootElement.GetProperty("store").GetBoolean() && doc.RootElement.GetProperty("stream").GetBoolean();
             var translating = body.Contains("Translate only");
-            if (translating) SafeDefinitionSchema &= !doc.RootElement.TryGetProperty("text", out _);
+            if (translating)
+            {
+                var format = doc.RootElement.GetProperty("text").GetProperty("format");
+                var schema = format.GetProperty("schema");
+                SafeTranslationSchema &= format.GetProperty("type").GetString() == "json_schema" &&
+                    format.GetProperty("strict").GetBoolean() && !schema.GetProperty("additionalProperties").GetBoolean() &&
+                    schema.GetProperty("required").EnumerateArray().Single().GetString() == "translation" &&
+                    schema.GetProperty("properties").EnumerateObject().Single().Name == "translation" &&
+                    schema.GetProperty("properties").GetProperty("translation").GetProperty("type").GetString() == "string";
+            }
             else
             {
                 var format = doc.RootElement.GetProperty("text").GetProperty("format");
@@ -275,9 +290,12 @@ internal static partial class AgentChecks
                     schema.GetProperty("required").GetArrayLength() == 8 &&
                     schema.GetProperty("required").EnumerateArray().Any(field => field.GetString() == "headword") &&
                     schema.GetProperty("properties").GetProperty("headword").GetProperty("type").GetString() == "string" &&
-                    schema.GetProperty("properties").EnumerateObject().First().Name == "definition";
+                    schema.GetProperty("properties").EnumerateObject().First().Name == "definition" &&
+                    schema.GetProperty("properties").GetProperty("ipa").GetProperty("type").EnumerateArray().Select(type => type.GetString()).SequenceEqual(new[] { "string", "null" }) &&
+                    schema.GetProperty("properties").GetProperty("cefrLevel").GetProperty("type").EnumerateArray().Select(type => type.GetString()).SequenceEqual(new[] { "string", "null" }) &&
+                    !schema.TryGetProperty("propertyOrdering", out _);
             }
-            var text = translating ? "Bằng ý chí của mình, người thám tử cưỡng lại thôi thúc thú nhận." : DefinitionJson;
+            var text = translating ? TranslationOutput ?? JsonSerializer.Serialize(new { translation = "Bằng ý chí của mình, người thám tử cưỡng lại thôi thúc thú nhận." }) : DefinitionJson;
             var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Delta(text) + Event("response.completed", ",\"response\":{\"status\":\"completed\"}"), Encoding.UTF8, "text/event-stream") };
             response.Content.Headers.ContentType = null;
             return response;

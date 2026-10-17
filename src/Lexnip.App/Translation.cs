@@ -118,24 +118,28 @@ internal sealed partial class DefinitionOverlay
         if (ViewState.Context is null) return;
         if (!ViewState.IsTranslationLoading && ViewState.Translation is null && ViewState.TranslationError is null)
         {
-            ButtonBox(dc, TranslationBounds, "Translate context to Vietnamese", false);
+            var area = TranslationBounds;
+            if (area.Contains(hover)) textRenderer.Rounded(dc, area, palette.Card, null, (float)(4 * Scale));
+            var label = new Rect(area.Left + Px(4), area.Top, area.Right - Px(36), area.Bottom);
+            Text(dc, label, "Translation", 14, 400, palette.Text, 0x4 | 0x20);
+            var icon = new Rect(area.Right - Px(28), area.Top, area.Right - Px(12), area.Bottom);
+            textRenderer.Draw(dc, icon, "\uE794", (float)(16 * Scale), 400, palette.Text, 0x1 | 0x4 | 0x20, symbol: true);
             return;
         }
-        Rounded(dc, TranslationBounds, palette.Card, palette.Stroke, Px(6));
         ScrollRuns(dc, Layout.Translated!);
         if (ViewState.TranslationError is not null) ButtonBox(dc, TranslationRetryBounds, "Retry translation", true);
     }
 
-    List<TextRun> TranslationRuns() => [new("Vietnamese", 12, 600, palette.Secondary, 8),
+    List<TextRun> TranslationRuns() => [new("Vietnamese", 12, 400, palette.Secondary, 6),
         new(ViewState.IsTranslationLoading ? "Translating…" : ViewState.TranslationError ?? ViewState.Translation!, 14, 400, ViewState.TranslationError is null ? palette.Text : palette.Error)];
 
     int TranslationPreferredHeight(int width)
     {
         palette ??= OverlayPalette.SystemTheme();
-        return Math.Clamp((int)Math.Ceiling(MeasureRuns(TranslationRuns(), Math.Max(1, width - Px(112))).Sum() / Scale) + 32, 84, 200);
+        return Math.Clamp((int)Math.Ceiling(MeasureRuns(TranslationRuns(), Math.Max(1, width - Px(112))).Sum() / Scale) + 30, 64, 200);
     }
     private partial int TranslationExtraHeight(int width) => ViewState.Context is null ? 0 :
-        (ViewState.IsTranslationLoading || ViewState.Translation is not null || ViewState.TranslationError is not null) ? TranslationPreferredHeight(width) + 20 : 60;
+        (ViewState.IsTranslationLoading || ViewState.Translation is not null || ViewState.TranslationError is not null) ? TranslationPreferredHeight(width) - 12 : 44;
 }
 
 public sealed partial class LexnipApplication

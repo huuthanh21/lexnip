@@ -47,22 +47,23 @@ public sealed partial class AntigravityConnection : IDisposable
 
     public async Task<InferenceResult> DefineAsync(LookupSample sample, Action<string>? delta = null, CancellationToken ct = default)
     {
-        var schema = JsonSerializer.SerializeToElement(DefinitionFormat.TextConfig).GetProperty("format").GetProperty("schema").GetRawText();
-        var instruction = DefinitionFormat.Prompt + "Return only a JSON object matching this schema, with definition first. No markdown or extra fields.\n" + schema;
-        var result = await InferAsync(instruction, JsonSerializer.Serialize(sample), delta, ct).ConfigureAwait(false);
+        var result = await InferAsync(DefinitionFormat.Prompt, DefinitionFormat.Source(sample), delta, ct, DefinitionFormat.Schema(gemini: true)).ConfigureAwait(false);
         return result with { Definition = DefinitionFormat.Parse(result.Text, sample.Word) };
     }
-    public Task<InferenceResult> TranslateAsync(LookupSample sample, CancellationToken ct = default) =>
-        InferAsync(TranslationPrompt.Instruction, TranslationPrompt.Source(sample), null, ct);
+    public async Task<InferenceResult> TranslateAsync(LookupSample sample, CancellationToken ct = default)
+    {
+        var result = await InferAsync(TranslationPrompt.Instruction, sample.Context, null, ct, TranslationPrompt.Schema).ConfigureAwait(false);
+        return result with { Text = TranslationPrompt.Parse(result.Text) };
+    }
 
-    async Task<InferenceResult> InferAsync(string instruction, string source, Action<string>? delta, CancellationToken ct)
+    async Task<InferenceResult> InferAsync(string instruction, string source, Action<string>? delta, CancellationToken ct, object responseSchema)
     {
         var timer = Stopwatch.StartNew();
         using var operation = Operation(ct);
         try
         {
             var account = await CredentialsAsync(operation.Token).ConfigureAwait(false);
-            using var request = ApiRequest(account.Endpoint, "streamGenerateContent?alt=sse", account.AccessToken, BuildRequest(account.Project, instruction, source));
+            using var request = ApiRequest(account.Endpoint, "streamGenerateContent?alt=sse", account.AccessToken, BuildRequest(account.Project, instruction, source, responseSchema));
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, operation.Token).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode) throw HttpFailure(response.StatusCode);
             using var stream = await response.Content.ReadAsStreamAsync(operation.Token).ConfigureAwait(false);
@@ -76,7 +77,7 @@ public sealed partial class AntigravityConnection : IDisposable
         { throw Failure("antigravity_invalid_response", "Antigravity returned an unexpected response. Retry the request."); }
     }
 
-    internal static object BuildRequest(string project, string instruction, string source)
+    internal static object BuildRequest(string project, string instruction, string source, object responseSchema)
     {
         var trajectory = Guid.NewGuid().ToString();
         return new
@@ -87,7 +88,11 @@ public sealed partial class AntigravityConnection : IDisposable
             {
                 systemInstruction = new { role = "user", parts = new[] { new { text = instruction } } },
                 contents = new[] { new { role = "user", parts = new[] { new { text = source } } } },
-                generationConfig = new { maxOutputTokens = 4096, thinkingConfig = new { includeThoughts = false, thinkingBudget = 0 } },
+                generationConfig = new
+                {
+                    maxOutputTokens = 4096, thinkingConfig = new { includeThoughts = false, thinkingBudget = 0 },
+                    responseMimeType = "application/json", responseSchema
+                },
                 sessionId = System.Security.Cryptography.RandomNumberGenerator.GetInt32(1, int.MaxValue).ToString(System.Globalization.CultureInfo.InvariantCulture),
                 labels = new { last_step_index = "0", request_id = trajectory + "-0", trajectory_id = trajectory,
                     used_claude = "false", used_claude_conservative = "false", used_non_gemini_model = "false" }

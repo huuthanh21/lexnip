@@ -53,24 +53,68 @@ internal static partial class AgentChecks
                 request.GetProperty("contents").GetArrayLength() == 1 && !request.TryGetProperty("tools", out _),
                 "Google requests contain only Lexnip system instruction and current source with no tools");
             var session = request.GetProperty("sessionId").GetString();
-            using var definitionSource = JsonDocument.Parse(request.GetProperty("contents")[0].GetProperty("parts")[0].GetProperty("text").GetString()!);
-            Check(definitionSource.RootElement.EnumerateObject().Count() == 2 &&
-                definitionSource.RootElement.GetProperty("Word").GetString() == sample.Word &&
-                definitionSource.RootElement.GetProperty("Context").GetString() == sample.Context,
-                "Google definition sends the lookup target and complete context once");
-            const string translationContext = "Only this source. Keep this sentence, too.";
+            Check(request.GetProperty("contents")[0].GetProperty("parts")[0].GetProperty("text").GetString() ==
+                "Word:\n" + sample.Word + "\n\nContext:\n" + sample.Context,
+                "Google definition sends the lookup target and complete context as plain text");
+            var definitionGeneration = request.GetProperty("generationConfig");
+            var definitionSchema = definitionGeneration.GetProperty("responseSchema");
+            Check(definitionGeneration.GetProperty("responseMimeType").GetString() == "application/json" &&
+                definitionSchema.GetProperty("required").EnumerateArray().Select(field => field.GetString()).SequenceEqual(
+                    definitionSchema.GetProperty("properties").EnumerateObject().Select(field => field.Name)) &&
+                definitionSchema.GetProperty("required").GetArrayLength() == 8 &&
+                definitionSchema.GetProperty("properties").EnumerateObject().First().Name == "definition" &&
+                !definitionSchema.GetProperty("additionalProperties").GetBoolean() &&
+                !request.GetProperty("systemInstruction").GetProperty("parts")[0].GetProperty("text").GetString()!.Contains("\"properties\""),
+                "Google definitions use a native response schema instead of schema instructions in the prompt");
+            var definitionProperties = definitionSchema.GetProperty("properties");
+            Check(definitionSchema.GetProperty("propertyOrdering").EnumerateArray().Select(field => field.GetString()).SequenceEqual(
+                    definitionSchema.GetProperty("required").EnumerateArray().Select(field => field.GetString())) &&
+                definitionProperties.GetProperty("ipa").GetProperty("type").GetString() == "string" &&
+                definitionProperties.GetProperty("ipa").GetProperty("nullable").GetBoolean() &&
+                definitionProperties.GetProperty("cefrLevel").GetProperty("type").GetString() == "string" &&
+                definitionProperties.GetProperty("cefrLevel").GetProperty("nullable").GetBoolean() &&
+                definitionProperties.GetProperty("cefrLevel").GetProperty("enum").EnumerateArray().Select(level => level.GetString()).SequenceEqual(
+                    new[] { "A1", "A2", "B1", "B2", "C1", "C2" }) &&
+                definitionProperties.GetProperty("usageLabels").GetProperty("maxItems").GetInt32() == 2 &&
+                definitionProperties.GetProperty("synonyms").GetProperty("maxItems").GetInt32() == 3,
+                "Google definition schema preserves nullable estimates, field order and list limits");
+            const string translationContext = "Only this source.\nKeep \"this\" sentence, too. [Sighs] {literal}";
             var translated = await connection.TranslateAsync(sample with { Context = translationContext });
             Check(translated.Text == "Tiếng Việt: " + translationContext && translated.Model == AntigravityConnection.Model,
                 "Google translation uses selected Gemini and exact source");
             using var translationRequest = JsonDocument.Parse(fixture.Bodies[^1]);
             var translationBody = translationRequest.RootElement.GetProperty("request");
-            using var translationSource = JsonDocument.Parse(translationBody.GetProperty("contents")[0].GetProperty("parts")[0].GetProperty("text").GetString()!);
-            Check(translationSource.RootElement.EnumerateObject().Count() == 1 &&
-                translationSource.RootElement.GetProperty("Source").GetString() == translationContext,
-                "Google translation sends only the complete captured context as source");
+            Check(translationBody.GetProperty("contents")[0].GetProperty("parts")[0].GetProperty("text").GetString() == translationContext,
+                "Google translation sends the complete captured context as plain text");
+            var generation = translationBody.GetProperty("generationConfig");
+            var translationSchema = generation.GetProperty("responseSchema");
+            Check(generation.GetProperty("responseMimeType").GetString() == "application/json" &&
+                translationSchema.GetProperty("type").GetString() == "object" &&
+                translationSchema.GetProperty("properties").EnumerateObject().Single().Name == "translation" &&
+                translationSchema.GetProperty("properties").GetProperty("translation").GetProperty("type").GetString() == "string" &&
+                translationSchema.GetProperty("required").EnumerateArray().Single().GetString() == "translation" &&
+                !translationSchema.GetProperty("additionalProperties").GetBoolean(),
+                "Google translation requests a schema with one required translation string and no extra fields");
             Check(translationBody.GetProperty("contents").GetArrayLength() == 1 && translationBody.GetProperty("sessionId").GetString() != session &&
                 !fixture.Bodies[^1].Contains("volition"), "Google consecutive requests retain no previous lookup conversation");
             Check(fixture.AllGoogleHosts && fixture.BearerOnly, "Google tokens stay on allowlisted Google hosts without API keys");
+            fixture.TranslationOutput = "{\"translation\":\"Khoảng cách thu hẹp vẫn được giữ nguyên.\"}";
+            Check((await connection.TranslateAsync(sample)).Text == "Khoảng cách thu hẹp vẫn được giữ nguyên.",
+                "Google displays only the validated translation field");
+            foreach (var text in new[] { "[Thở dài]", "{giữ nguyên dấu ngoặc}", "\"Lời thoại\"", "Dòng một.\nDòng hai." })
+            {
+                fixture.TranslationOutput = JsonSerializer.Serialize(new { translation = text });
+                Check((await connection.TranslateAsync(sample)).Text == text,
+                    "Google preserves punctuation and line breaks inside the translation string");
+            }
+            foreach (var invalid in new[] { "Tiếng Việt", "[Thở dài]", "{", "null", "{}", "{\"translation\":null}", "{\"translation\":1}",
+                "{\"translation\":\" \"}", "{\"Translation\":\"text\"}", "{\"translation\":\"text\",\"extra\":true}",
+                "{\"translation\":\"first\",\"translation\":\"second\"}", "[]", "[\"Thở dài\"]", "```json\n{}\n```" })
+            {
+                fixture.TranslationOutput = invalid;
+                await RejectAsync(() => connection.TranslateAsync(sample), "invalid_translation_format", "Google rejects invalid translation " + invalid);
+            }
+            fixture.TranslationOutput = null;
 
             var saved = store.Load()!;
             store.Save(saved with { ExpiresAt = DateTimeOffset.UtcNow.AddSeconds(-1) });
@@ -112,6 +156,7 @@ internal static partial class AgentChecks
         internal int TokenCalls, Inferences;
         internal bool BadTokens, Revoked, AllGoogleHosts = true, BearerOnly = true;
         internal Dictionary<string, string>? TokenFields;
+        internal string? TranslationOutput;
         internal readonly List<string> Bodies = [];
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
@@ -131,9 +176,8 @@ internal static partial class AgentChecks
             var body = await request.Content!.ReadAsStringAsync(ct); Bodies.Add(body);
             using var document = JsonDocument.Parse(body);
             var source = document.RootElement.GetProperty("request").GetProperty("contents")[0].GetProperty("parts")[0].GetProperty("text").GetString()!;
-            using var data = JsonDocument.Parse(source);
-            var definition = data.RootElement.TryGetProperty("Word", out var word);
-            var trigger = definition ? word.GetString()! : data.RootElement.GetProperty("Source").GetString()!;
+            var definition = document.RootElement.GetProperty("request").GetProperty("systemInstruction").GetProperty("parts")[0].GetProperty("text").GetString()!.Contains("dictionary entry");
+            var trigger = definition ? source["Word:\n".Length..source.IndexOf("\n\nContext:\n", StringComparison.Ordinal)] : source;
             if (trigger == "stall") { await Task.Delay(30000, ct); }
             if (trigger == "limit") return Json("secret-quota", HttpStatusCode.TooManyRequests);
             if (trigger == "denied") return Json("secret-identity", HttpStatusCode.Forbidden);
@@ -142,7 +186,7 @@ internal static partial class AgentChecks
             if (trigger == "tool") return Sse("data: {\"candidates\":[{\"content\":{\"parts\":[{\"functionCall\":{}}]}}]}\n\n");
             var output = definition ? JsonSerializer.Serialize(new { definition = "The ability to choose by one's own will.",
                 word = trigger == "invalid" ? "wrong" : trigger, headword = trigger, partOfSpeech = "noun",
-                usageLabels = new[] { "formal" }, synonyms = new[] { "will" }, ipa = "vəˈlɪʃən", cefrLevel = "C1" }) : "Tiếng Việt: " + trigger;
+                usageLabels = new[] { "formal" }, synonyms = new[] { "will" }, ipa = "vəˈlɪʃən", cefrLevel = "C1" }) : TranslationOutput ?? JsonSerializer.Serialize(new { translation = "Tiếng Việt: " + trigger });
             var chunks = trigger == "empty" ? "" : Frame(output[..(output.Length / 2)]) + Frame(output[(output.Length / 2)..]);
             if (trigger != "truncated") chunks += "data: {\"response\":{\"candidates\":[{\"finishReason\":\"STOP\"}]}}\n\ndata: [DONE]\n\n";
             return Sse(chunks);
