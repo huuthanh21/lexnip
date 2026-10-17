@@ -15,7 +15,6 @@ namespace Lexnip.Connection.Checks;
 internal static partial class AgentChecks
 {
     private static readonly LookupSample sample = new("volition",
-        "By sheer volition, the detective resisted the urge to confess.",
         "Nobody forced him to stay quiet. By sheer volition, the detective resisted the urge to confess. The choice was his alone.");
     private static readonly List<string> passed = [];
     private static void Check(bool value, string name)
@@ -124,6 +123,11 @@ internal static partial class AgentChecks
             Reject(() => ModelPolicy.ValidateEffort("gpt-6.1-sol", "none"), "reject unsupported no-reasoning setting for Sol");
             Check(ModelPolicy.ValidateEffort("gpt-6-luna", "none") == "none", "verified Luna no-reasoning setting available");
             var result = await connection.DefineAsync(sample);
+            using var definitionSource = JsonDocument.Parse(handler.Input[DefinitionFormat.Prompt.Length..]);
+            Check(definitionSource.RootElement.EnumerateObject().Count() == 2 &&
+                definitionSource.RootElement.GetProperty("Word").GetString() == sample.Word &&
+                definitionSource.RootElement.GetProperty("Context").GetString() == sample.Context,
+                "ChatGPT definition sends the lookup target and complete context once");
             Check(result.Definition is not null && result.CompletedMs >= result.FirstTextMs, "stream through completed structured definition with missing MIME header");
             Check(DefinitionFormat.Parse(result.Text, "volition").PartOfSpeech == "noun", "validate definition fields and target");
             foreach (var (word, headword) in new[] { ("running", "run"), ("children", "child"), ("went", "go"),
@@ -144,6 +148,10 @@ internal static partial class AgentChecks
                 "reject null headword");
             Check(handler.Inferences == 1, "definition never triggers translation");
             var translated = await connection.TranslateAsync(sample);
+            using var translationSource = JsonDocument.Parse(handler.Input[TranslationPrompt.Instruction.Length..]);
+            Check(translationSource.RootElement.EnumerateObject().Count() == 1 &&
+                translationSource.RootElement.GetProperty("Source").GetString() == sample.Context,
+                "ChatGPT translation sends only the complete captured context as source");
             Check(translated.Text.Contains("ý chí") && handler.Inferences == 2, "separate clicked translation and UTF-8 output");
             Check(handler.SafeBody, "store false, stream true, only public Responses route");
             Check(handler.SafeDefinitionSchema, "strict schema with every field and no extra properties; translation remains plain text");
@@ -228,6 +236,7 @@ internal static partial class AgentChecks
         internal int ModelCalls;
         internal bool SafeBody = true;
         internal bool SafeDefinitionSchema = true;
+        internal string Input = "";
         internal string? RefreshError;
         internal bool TemporaryFailure;
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -253,6 +262,7 @@ internal static partial class AgentChecks
             Inferences++;
             var body = await request.Content!.ReadAsStringAsync(ct);
             using var doc = JsonDocument.Parse(body);
+            Input = doc.RootElement.GetProperty("input")[0].GetProperty("content").GetString()!;
             SafeBody &= !doc.RootElement.GetProperty("store").GetBoolean() && doc.RootElement.GetProperty("stream").GetBoolean();
             var translating = body.Contains("Translate only");
             if (translating) SafeDefinitionSchema &= !doc.RootElement.TryGetProperty("text", out _);

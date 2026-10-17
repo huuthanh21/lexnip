@@ -53,11 +53,21 @@ internal static partial class AgentChecks
                 request.GetProperty("contents").GetArrayLength() == 1 && !request.TryGetProperty("tools", out _),
                 "Google requests contain only Lexnip system instruction and current source with no tools");
             var session = request.GetProperty("sessionId").GetString();
-            var translated = await connection.TranslateAsync(sample with { Sentence = "Only this source", Block = "Separate context" });
-            Check(translated.Text == "Tiếng Việt: Only this source" && translated.Model == AntigravityConnection.Model,
+            using var definitionSource = JsonDocument.Parse(request.GetProperty("contents")[0].GetProperty("parts")[0].GetProperty("text").GetString()!);
+            Check(definitionSource.RootElement.EnumerateObject().Count() == 2 &&
+                definitionSource.RootElement.GetProperty("Word").GetString() == sample.Word &&
+                definitionSource.RootElement.GetProperty("Context").GetString() == sample.Context,
+                "Google definition sends the lookup target and complete context once");
+            const string translationContext = "Only this source. Keep this sentence, too.";
+            var translated = await connection.TranslateAsync(sample with { Context = translationContext });
+            Check(translated.Text == "Tiếng Việt: " + translationContext && translated.Model == AntigravityConnection.Model,
                 "Google translation uses selected Gemini and exact source");
             using var translationRequest = JsonDocument.Parse(fixture.Bodies[^1]);
             var translationBody = translationRequest.RootElement.GetProperty("request");
+            using var translationSource = JsonDocument.Parse(translationBody.GetProperty("contents")[0].GetProperty("parts")[0].GetProperty("text").GetString()!);
+            Check(translationSource.RootElement.EnumerateObject().Count() == 1 &&
+                translationSource.RootElement.GetProperty("Source").GetString() == translationContext,
+                "Google translation sends only the complete captured context as source");
             Check(translationBody.GetProperty("contents").GetArrayLength() == 1 && translationBody.GetProperty("sessionId").GetString() != session &&
                 !fixture.Bodies[^1].Contains("volition"), "Google consecutive requests retain no previous lookup conversation");
             Check(fixture.AllGoogleHosts && fixture.BearerOnly, "Google tokens stay on allowlisted Google hosts without API keys");
@@ -75,14 +85,14 @@ internal static partial class AgentChecks
             foreach (var (trigger, code) in new[] { ("tool", "antigravity_unexpected_tool"), ("truncated", "antigravity_incomplete"),
                 ("empty", "antigravity_incomplete"), ("malformed", "antigravity_invalid_response"), ("error", "antigravity_stream_error"),
                 ("limit", "antigravity_quota"), ("denied", "antigravity_permission") })
-                await RejectAsync(() => connection.TranslateAsync(sample with { Sentence = trigger }), code, "Google safely rejects " + trigger);
+                await RejectAsync(() => connection.TranslateAsync(sample with { Context = trigger }), code, "Google safely rejects " + trigger);
             using var cancel = new CancellationTokenSource(100);
-            try { await connection.TranslateAsync(sample with { Sentence = "stall" }, cancel.Token); throw new InvalidOperationException("Not cancelled."); }
+            try { await connection.TranslateAsync(sample with { Context = "stall" }, cancel.Token); throw new InvalidOperationException("Not cancelled."); }
             catch (OperationCanceledException) { Check(true, "Google cancellation interrupts a pending HTTP response"); }
             Check((await connection.TranslateAsync(sample)).Text.Length > 0, "Google cancellation leaves the next independent request usable");
 
             var disposable = new AntigravityConnection(new GoogleFixture(), directory);
-            var pending = disposable.TranslateAsync(sample with { Sentence = "stall" });
+            var pending = disposable.TranslateAsync(sample with { Context = "stall" });
             disposable.Dispose();
             try { await pending; throw new InvalidOperationException("Disposal did not cancel."); }
             catch (OperationCanceledException) { Check(true, "Google disposal cancels active work for Quit and switching"); }

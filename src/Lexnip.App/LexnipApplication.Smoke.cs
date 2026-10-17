@@ -15,7 +15,7 @@ public sealed partial class LexnipApplication
         if (!Controller!.State.IsTranslationLoading) throw new InvalidOperationException("Native Translate context click did not start translation.");
         await WaitSmokeAsync(() => !Controller.State.IsTranslationLoading, "clicked translation");
         if (Controller.State.TranslationError is not null) throw new InvalidOperationException(Controller.State.TranslationError);
-        if (Controller.State.Translation is null || smokeTranslations!.Samples.Last().Sentence != source)
+        if (Controller.State.Translation is null || smokeTranslations!.Samples.Last().Context != source)
             throw new InvalidOperationException("Translation did not use the captured English context.");
         await WaitSmokeAsync(() => Overlay.ViewState.Translation is not null, "translation render");
         return timer.Elapsed.TotalMilliseconds;

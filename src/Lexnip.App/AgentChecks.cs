@@ -29,7 +29,7 @@ internal static partial class AgentChecks
         Check(capture.Count == 1, "one monitor capture/OCR per activation");
         Check(controller.State.Mode == LookupMode.Direct && controller.State.Context?.Word == "detective" &&
             ReferenceEquals(controller.State.SelectedTarget, snapshot.LookupTargets[2]), "cursor-over-word routes directly and retains the captured target");
-        Check(provider.Samples.Single() == new LookupSample("detective", "A weary detective waited.", "A weary detective waited."), "request contains selected word and nearby block only");
+        Check(provider.Samples.Single() == new LookupSample("detective", "A weary detective waited."), "request contains selected word and complete captured context only");
         Check(controller.State.Definition?.PartOfSpeech == "noun" && controller.State.Context?.Text == "A weary detective waited.", "validated fields and captured context reach overlay");
         var inflectedProvider = new TestProvider("wait");
         using (var inflected = new LookupController(new TestCapture(snapshot), inflectedProvider))

@@ -121,7 +121,7 @@ internal static partial class AgentChecks
         var translating = controller.TranslateAsync();
         Check(controller.State.IsTranslationLoading && controller.State.Definition is not null && controller.State.Context?.Text == "A weary detective waited.", "translation loading preserves the validated definition and original source context");
         await provider.Started.Task;
-        Check(provider.Samples.Single() == new LookupSample("detective", "A weary detective waited.", "A weary detective waited."), "translation uses the captured target, complete captured context");
+        Check(provider.Samples.Single() == new LookupSample("detective", "A weary detective waited."), "translation uses the captured target, complete captured context");
         provider.Succeed("Một thám tử mệt mỏi đang chờ."); await translating;
         Check(controller.State.Translation == "Một thám tử mệt mỏi đang chờ." && controller.State.Definition?.Word == "detective", "Vietnamese result appears alongside the unchanged English definition");
 
@@ -211,8 +211,8 @@ internal static partial class AgentChecks
             await paragraphLookup.ActivateAsync(direct ? new(80, 20) : new(450, 100));
             if (!direct) await paragraphLookup.SelectAsync(new(80, 20));
             var paragraphRequest = paragraphLookup.TranslateAsync(); await paragraphTranslation.Started.Task;
-            var expected = new LookupSample("detective", "The detective waited. Rain fell.", "The detective waited. Rain fell.");
-            Check(paragraphLookup.State.Context?.Text == expected.Sentence &&
+            var expected = new LookupSample("detective", "The detective waited. Rain fell.");
+            Check(paragraphLookup.State.Context?.Text == expected.Context &&
                 paragraphDefinition.Samples.Single() == expected && paragraphTranslation.Samples.Single() == expected,
                 $"{(direct ? "direct" : "selection")} lookup displays, defines and translates the full activation group while excluding unrelated text");
             paragraphTranslation.Succeed("Thám tử chờ đợi. Mưa rơi."); await paragraphRequest;

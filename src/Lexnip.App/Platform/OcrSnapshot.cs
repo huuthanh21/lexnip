@@ -48,9 +48,7 @@ internal sealed record CapturedLine(CapturedWord[] Words)
 }
 internal sealed record LookupContext(string Word, string Text, int TargetStart = -1)
 {
-    // The provider contract retains its legacy sentence/block fields; both carry
-    // the same complete group used by the activation container and Context.
-    internal Lexnip.Connection.LookupSample Sample => new(Word, Text, Text);
+    internal Lexnip.Connection.LookupSample Sample => new(Word, Text);
 }
 internal sealed record OcrSnapshot(CapturedLine[] Lines, int ImageWidth, int ImageHeight, double CaptureMs, double OcrMs, double TotalMs)
 {
