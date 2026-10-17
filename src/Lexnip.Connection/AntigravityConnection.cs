@@ -47,23 +47,23 @@ public sealed partial class AntigravityConnection : IDisposable
 
     public async Task<InferenceResult> DefineAsync(LookupSample sample, Action<string>? delta = null, CancellationToken ct = default)
     {
-        var result = await InferAsync(DefinitionFormat.Prompt, DefinitionFormat.Source(sample), delta, ct, DefinitionFormat.Schema(gemini: true)).ConfigureAwait(false);
+        var result = await InferAsync(DefinitionFormat.Prompt, DefinitionFormat.Source(sample), delta, ct, DefinitionFormat.Schema(gemini: true), 512).ConfigureAwait(false);
         return result with { Definition = DefinitionFormat.Parse(result.Text, sample.Word) };
     }
     public async Task<InferenceResult> TranslateAsync(LookupSample sample, CancellationToken ct = default)
     {
-        var result = await InferAsync(TranslationPrompt.Instruction, sample.Context, null, ct, TranslationPrompt.Schema).ConfigureAwait(false);
+        var result = await InferAsync(TranslationPrompt.Instruction, sample.Context, null, ct, TranslationPrompt.Schema, 1024).ConfigureAwait(false);
         return result with { Text = TranslationPrompt.Parse(result.Text) };
     }
 
-    async Task<InferenceResult> InferAsync(string instruction, string source, Action<string>? delta, CancellationToken ct, object responseSchema)
+    async Task<InferenceResult> InferAsync(string instruction, string source, Action<string>? delta, CancellationToken ct, object responseSchema, int maxOutputTokens)
     {
         var timer = Stopwatch.StartNew();
         using var operation = Operation(ct);
         try
         {
             var account = await CredentialsAsync(operation.Token).ConfigureAwait(false);
-            using var request = ApiRequest(account.Endpoint, "streamGenerateContent?alt=sse", account.AccessToken, BuildRequest(account.Project, instruction, source, responseSchema));
+            using var request = ApiRequest(account.Endpoint, "streamGenerateContent?alt=sse", account.AccessToken, BuildRequest(account.Project, instruction, source, responseSchema, maxOutputTokens));
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, operation.Token).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode) throw HttpFailure(response.StatusCode);
             using var stream = await response.Content.ReadAsStreamAsync(operation.Token).ConfigureAwait(false);
@@ -77,7 +77,7 @@ public sealed partial class AntigravityConnection : IDisposable
         { throw Failure("antigravity_invalid_response", "Antigravity returned an unexpected response. Retry the request."); }
     }
 
-    internal static object BuildRequest(string project, string instruction, string source, object responseSchema)
+    internal static object BuildRequest(string project, string instruction, string source, object responseSchema, int maxOutputTokens)
     {
         var trajectory = Guid.NewGuid().ToString();
         return new
@@ -90,7 +90,7 @@ public sealed partial class AntigravityConnection : IDisposable
                 contents = new[] { new { role = "user", parts = new[] { new { text = source } } } },
                 generationConfig = new
                 {
-                    maxOutputTokens = 4096, thinkingConfig = new { includeThoughts = false, thinkingBudget = 0 },
+                    maxOutputTokens, thinkingConfig = new { includeThoughts = false, thinkingBudget = 0 },
                     responseMimeType = "application/json", responseSchema
                 },
                 sessionId = System.Security.Cryptography.RandomNumberGenerator.GetInt32(1, int.MaxValue).ToString(System.Globalization.CultureInfo.InvariantCulture),

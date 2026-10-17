@@ -46,7 +46,7 @@ internal static partial class AgentChecks
             var stream = new DefinitionStream();
             var result = await connection.DefineAsync(sample, chunk => stream.Append(chunk));
             Check(result.Definition is { Word: "volition", Headword: "volition" } && stream.Definition == result.Definition.Definition,
-                "Google SSE streams meaning and validates eight definition fields");
+                "Google SSE streams meaning and validates seven definition fields with the original lookup target");
             using var definitionRequest = JsonDocument.Parse(fixture.Bodies[^1]);
             var request = definitionRequest.RootElement.GetProperty("request");
             Check(request.GetProperty("systemInstruction").GetProperty("parts")[0].GetProperty("text").GetString()!.Contains("dictionary entry") &&
@@ -61,11 +61,15 @@ internal static partial class AgentChecks
             Check(definitionGeneration.GetProperty("responseMimeType").GetString() == "application/json" &&
                 definitionSchema.GetProperty("required").EnumerateArray().Select(field => field.GetString()).SequenceEqual(
                     definitionSchema.GetProperty("properties").EnumerateObject().Select(field => field.Name)) &&
-                definitionSchema.GetProperty("required").GetArrayLength() == 8 &&
-                definitionSchema.GetProperty("properties").EnumerateObject().First().Name == "definition" &&
+                definitionSchema.GetProperty("required").EnumerateArray().Select(field => field.GetString()).SequenceEqual(
+                    new[] { "headword", "partOfSpeech", "definition", "usageLabels", "synonyms", "ipa", "cefrLevel" }) &&
                 !definitionSchema.GetProperty("additionalProperties").GetBoolean() &&
                 !request.GetProperty("systemInstruction").GetProperty("parts")[0].GetProperty("text").GetString()!.Contains("\"properties\""),
                 "Google definitions use a native response schema instead of schema instructions in the prompt");
+            Check(definitionGeneration.GetProperty("maxOutputTokens").GetInt32() == 512 &&
+                definitionGeneration.GetProperty("thinkingConfig").GetProperty("thinkingBudget").GetInt32() == 0 &&
+                !definitionGeneration.GetProperty("thinkingConfig").GetProperty("includeThoughts").GetBoolean(),
+                "Google definitions cap output at 512 tokens with thinking disabled");
             var definitionProperties = definitionSchema.GetProperty("properties");
             Check(definitionSchema.GetProperty("propertyOrdering").EnumerateArray().Select(field => field.GetString()).SequenceEqual(
                     definitionSchema.GetProperty("required").EnumerateArray().Select(field => field.GetString())) &&
@@ -88,6 +92,10 @@ internal static partial class AgentChecks
                 "Google translation sends the complete captured context as plain text");
             var generation = translationBody.GetProperty("generationConfig");
             var translationSchema = generation.GetProperty("responseSchema");
+            Check(generation.GetProperty("maxOutputTokens").GetInt32() == 1024 &&
+                generation.GetProperty("thinkingConfig").GetProperty("thinkingBudget").GetInt32() == 0 &&
+                !generation.GetProperty("thinkingConfig").GetProperty("includeThoughts").GetBoolean(),
+                "Google translations cap output at 1024 tokens with thinking disabled");
             Check(generation.GetProperty("responseMimeType").GetString() == "application/json" &&
                 translationSchema.GetProperty("type").GetString() == "object" &&
                 translationSchema.GetProperty("properties").EnumerateObject().Single().Name == "translation" &&
@@ -125,7 +133,7 @@ internal static partial class AgentChecks
             await RejectAsync(() => connection.CompleteSignInAsync(attempt, "synthetic", 0, default), "antigravity_invalid_tokens", "incomplete replacement Google credentials are rejected");
             Check(store.Load()?.AccessToken == "renewed-fixture", "failed Google reconnect preserves previous account"); fixture.BadTokens = false;
 
-            await RejectAsync(() => connection.DefineAsync(sample with { Word = "invalid" }), "invalid_definition_format", "Google rejects definition for a different lookup target");
+            await RejectAsync(() => connection.DefineAsync(sample with { Word = "invalid" }), "invalid_definition_format", "Google rejects definition with missing headword");
             foreach (var (trigger, code) in new[] { ("tool", "antigravity_unexpected_tool"), ("truncated", "antigravity_incomplete"),
                 ("empty", "antigravity_incomplete"), ("malformed", "antigravity_invalid_response"), ("error", "antigravity_stream_error"),
                 ("limit", "antigravity_quota"), ("denied", "antigravity_permission") })
@@ -184,8 +192,8 @@ internal static partial class AgentChecks
             if (trigger == "malformed") return Sse("data: secret-malformed\n\n");
             if (trigger == "error") return Sse("data: {\"error\":{\"message\":\"secret-token\"}}\n\n");
             if (trigger == "tool") return Sse("data: {\"candidates\":[{\"content\":{\"parts\":[{\"functionCall\":{}}]}}]}\n\n");
-            var output = definition ? JsonSerializer.Serialize(new { definition = "The ability to choose by one's own will.",
-                word = trigger == "invalid" ? "wrong" : trigger, headword = trigger, partOfSpeech = "noun",
+            var output = definition ? JsonSerializer.Serialize(new { headword = trigger == "invalid" ? null : trigger, partOfSpeech = "noun",
+                definition = "The ability to choose by one's own will.",
                 usageLabels = new[] { "formal" }, synonyms = new[] { "will" }, ipa = "vəˈlɪʃən", cefrLevel = "C1" }) : TranslationOutput ?? JsonSerializer.Serialize(new { translation = "Tiếng Việt: " + trigger });
             var chunks = trigger == "empty" ? "" : Frame(output[..(output.Length / 2)]) + Frame(output[(output.Length / 2)..]);
             if (trigger != "truncated") chunks += "data: {\"response\":{\"candidates\":[{\"finishReason\":\"STOP\"}]}}\n\ndata: [DONE]\n\n";

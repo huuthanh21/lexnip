@@ -126,12 +126,11 @@ internal static partial class AgentChecks
             Check(handler.Input == DefinitionFormat.Prompt + "\nWord:\n" + sample.Word + "\n\nContext:\n" + sample.Context,
                 "ChatGPT definition sends the lookup target and complete context as plain text");
             Check(result.Definition is not null && result.CompletedMs >= result.FirstTextMs, "stream through completed structured definition with missing MIME header");
-            Check(DefinitionFormat.Parse(result.Text, "volition").PartOfSpeech == "noun", "validate definition fields and target");
+            Check(DefinitionFormat.Parse(result.Text, "volition").PartOfSpeech == "noun", "validate definition fields");
             foreach (var (word, headword) in new[] { ("running", "run"), ("children", "child"), ("went", "go"),
                 ("news", "news"), ("interesting", "interesting") })
             {
-                var json = DefinitionJson.Replace("\"word\":\"volition\"", $"\"word\":\"{word}\"")
-                    .Replace("\"headword\":\"volition\"", $"\"headword\":\"{headword}\"");
+                var json = DefinitionJson.Replace("\"headword\":\"volition\"", $"\"headword\":\"{headword}\"");
                 var definition = DefinitionFormat.Parse(json, word);
                 Check(definition.Word == word && definition.Headword == headword &&
                     definition.DisplayText().StartsWith(headword + "\n"),
@@ -167,10 +166,27 @@ internal static partial class AgentChecks
             Check(partial.Append("\\\"") == "Human-made, with \"", "escaped quote split across stream chunks");
             Check(partial.Append("care\\u") == "Human-made, with \"care", "incomplete unicode escape remains provisional");
             Check(partial.Append("00e9\"") == "Human-made, with \"careé", "unicode escape decoded on completion");
+            var ordered = new DefinitionStream();
+            var orderedJson = "{\"headword\":\"go\",\"partOfSpeech\":\"verb\",\"definition\":\"To move\",\"usageLabels\":[]}";
+            for (var i = 0; i < orderedJson.Length; i++)
+            {
+                var meaning = ordered.Append(orderedJson[i].ToString());
+                var expectedLength = Math.Clamp(i - orderedJson.IndexOf("To move", StringComparison.Ordinal) + 1, 0, 7);
+                if (meaning != "To move"[..expectedLength]) throw new InvalidOperationException("Incorrect ordered definition stream.");
+            }
+            Check(ordered.Definition == "To move", "meaning streams character by character after headword and part of speech without leaking other fields");
+            var escapedHeadword = new DefinitionStream();
+            Check(escapedHeadword.Append("{\"headword\":\"quoted \\\"definition\\\":\\\"fake\",\"partOfSpeech\":\"noun\",") == "" &&
+                escapedHeadword.Append("\"definition\":\"Actual meaning") == "Actual meaning",
+                "stream skips escaped quotes and definition-like text inside the headword");
             var noEstimate = DefinitionFormat.Parse(DefinitionJson.Replace("\"C1\"", "null").Replace("\"vəˈlɪʃən\"", "null"), "volition");
             Check(noEstimate.CefrLevel is null && noEstimate.Ipa is null &&
                 !noEstimate.DisplayText().Contains("C1"), "uncertain optional pronunciation and level omitted");
             Reject(() => DefinitionFormat.Parse(DefinitionJson.Replace("\"C1\"", "\"B9\""), "volition"), "reject invalid CEFR estimate");
+            Reject(() => DefinitionFormat.Parse(DefinitionJson.Replace("[\"will\",\"choice\"]", "[\"tired\",\"exhausted\",\"fatigued\",\"drained\"]"), "weary"),
+                "reject four synonyms as observed from live Gemini despite the schema limit");
+            Reject(() => DefinitionFormat.Parse(DefinitionJson.Replace("[\"formal\"]", "[\"formal\",\"literary\",\"figurative\"]"), "volition"),
+                "reject usage labels beyond the schema limit locally");
             Reject(() => DefinitionFormat.Parse(DefinitionJson.Replace("\"synonyms\"", "\"extra\""), "volition"), "reject missing structured field");
             Reject(() => DefinitionFormat.Parse(DefinitionJson[..^1] + ",\"extra\":true}", "volition"), "reject additional structured field");
             await RejectAsync(async () => await connection.SelectModelAsync("unlisted"), "model_not_available", "unlisted model rejected");
@@ -206,7 +222,7 @@ internal static partial class AgentChecks
             Check(ProviderProtocol.Failure(429, "{\"error\":{\"code\":\"subscription_sharing_usage_limit_exceeded\"}}", null).Category == "usage-limit", "usage limit category");
             Check(ProviderProtocol.Failure(503, "{\"detail\":\"routing unavailable\"}", null).Category == "connection", "routing outage preserves connection");
             Check(ProviderProtocol.Failure(400, "{\"error\":{\"code\":\"unsupported_model\"}}", null).Category == "inference", "inference failure category");
-            Reject(() => DefinitionFormat.Parse(DefinitionJson.Replace("\"volition\"", "\"other\""), "volition"), "reject wrong definition target");
+            Reject(() => DefinitionFormat.Parse(DefinitionJson[..^1] + ",\"word\":\"other\"}", "volition"), "reject model-supplied lookup target");
             File.WriteAllLines(Path.Combine(AppContext.BaseDirectory, "agent-checks.txt"), passed.Append($"{passed.Count} assertions passed. Synthetic credentials/responses only; no real account verdict."));
             return 0;
         }
@@ -231,7 +247,7 @@ internal static partial class AgentChecks
     };
     private static string Event(string type, string fields = "") => "data: {\"type\":\"" + type + "\"" + fields + "}\n\n";
     private static string Delta(string text) => Event("response.output_text.delta", ",\"delta\":" + JsonSerializer.Serialize(text));
-    private const string DefinitionJson = """{"definition":"The ability to choose and act by your own will, rather than being forced. Here it refers to the detective deliberately controlling his urge to confess.","word":"volition","headword":"volition","partOfSpeech":"noun","usageLabels":["formal"],"synonyms":["will","choice"],"ipa":"vəˈlɪʃən","cefrLevel":"C1"}""";
+    private const string DefinitionJson = """{"headword":"volition","partOfSpeech":"noun","definition":"The ability to choose and act by your own will, rather than being forced.","usageLabels":["formal"],"synonyms":["will","choice"],"ipa":"vəˈlɪʃən","cefrLevel":"C1"}""";
 
     private sealed class FixtureHandler : HttpMessageHandler
     {
@@ -287,10 +303,11 @@ internal static partial class AgentChecks
                 var schema = format.GetProperty("schema");
                 SafeDefinitionSchema &= format.GetProperty("type").GetString() == "json_schema" &&
                     format.GetProperty("strict").GetBoolean() && !schema.GetProperty("additionalProperties").GetBoolean() &&
-                    schema.GetProperty("required").GetArrayLength() == 8 &&
-                    schema.GetProperty("required").EnumerateArray().Any(field => field.GetString() == "headword") &&
+                    schema.GetProperty("required").EnumerateArray().Select(field => field.GetString()).SequenceEqual(
+                        new[] { "headword", "partOfSpeech", "definition", "usageLabels", "synonyms", "ipa", "cefrLevel" }) &&
                     schema.GetProperty("properties").GetProperty("headword").GetProperty("type").GetString() == "string" &&
-                    schema.GetProperty("properties").EnumerateObject().First().Name == "definition" &&
+                    schema.GetProperty("properties").EnumerateObject().Select(field => field.Name).SequenceEqual(
+                        schema.GetProperty("required").EnumerateArray().Select(field => field.GetString())) &&
                     schema.GetProperty("properties").GetProperty("ipa").GetProperty("type").EnumerateArray().Select(type => type.GetString()).SequenceEqual(new[] { "string", "null" }) &&
                     schema.GetProperty("properties").GetProperty("cefrLevel").GetProperty("type").EnumerateArray().Select(type => type.GetString()).SequenceEqual(new[] { "string", "null" }) &&
                     !schema.TryGetProperty("propertyOrdering", out _);
