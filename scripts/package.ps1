@@ -23,6 +23,7 @@ try {
     $identityDir = Join-Path $env:USERPROFILE $(if ($Development) { '.lexnip-dev/tooling/identity' } else { '.lexnip/tooling/identity' })
     Copy-Item -LiteralPath (Join-Path $identityDir 'Lexnip.msix') -Destination $OutputDirectory
     Copy-Item -LiteralPath (Join-Path $identityDir 'Lexnip-development.cer') -Destination $OutputDirectory
+    & (Join-Path $PSScriptRoot 'check-icon.ps1') -BundleRoot $OutputDirectory
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'launch-package.ps1') -Destination (Join-Path $OutputDirectory 'Launch.ps1')
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'deployment.ps1') -Destination $OutputDirectory
     if (-not $Development) {
@@ -31,7 +32,7 @@ try {
         Copy-Item -LiteralPath (Join-Path $repoRoot 'Install.cmd') -Destination $OutputDirectory
     }
     [ordered]@{ application = 'Lexnip'; version = '1.1.0'; channel = $channel; revision = $revision; builtAt = [DateTimeOffset]::Now.ToString('O');
-        packageName = $(if ($Development) { 'Lexnip.Dev' } else { 'Lexnip.Prototype' }); packageVersion = '0.3.0.0';
+        packageName = $(if ($Development) { 'Lexnip.Dev' } else { 'Lexnip.Prototype' }); packageVersion = '0.3.0.2';
         executable = $(if ($Development) { 'Lexnip.Dev.exe' } else { 'Lexnip.exe' }); defaultProvider = 'Antigravity'; definitionModel = 'gemini-3.8-flash-low';
         providerTransport = 'DirectOAuth'; definitionEffort = 'low'; translationModel = 'gemini-3.8-flash-low'; translationEffort = 'low';
         chatGptDefinitionModel = 'gpt-6-luna'; chatGptTranslationModel = 'gpt-6.1-sol' } |

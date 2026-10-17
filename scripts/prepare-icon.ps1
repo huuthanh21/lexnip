@@ -5,9 +5,10 @@ Add-Type -AssemblyName System.Drawing
 $sourcePath = (Resolve-Path -LiteralPath $Source).Path
 $image = [System.Drawing.Image]::FromFile($sourcePath)
 $sizes = @(16, 20, 24, 32, 40, 48, 64, 96, 128, 256)
+$shellSizes = @(16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 256)
 $frames = @()
 try {
-    foreach ($size in $sizes) {
+    foreach ($size in ($sizes + $shellSizes | Sort-Object -Unique)) {
         $bitmap = [System.Drawing.Bitmap]::new($size, $size, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
         $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
         $stream = [IO.MemoryStream]::new()
@@ -17,7 +18,12 @@ try {
             $graphics.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
             $graphics.DrawImage($image, 0, 0, $size, $size)
             $bitmap.Save($stream, [System.Drawing.Imaging.ImageFormat]::Png)
-            $frames += ,$stream.ToArray()
+            if ($size -in $sizes) { $frames += ,$stream.ToArray() }
+            if ($size -in $shellSizes) {
+                foreach ($form in @('', '_altform-unplated', '_altform-lightunplated')) {
+                    $bitmap.Save((Join-Path (Split-Path $sourcePath -Parent) "logo.targetsize-$size$form.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+                }
+            }
         } finally { $stream.Dispose(); $graphics.Dispose(); $bitmap.Dispose() }
     }
     $iconPath = Join-Path (Split-Path $sourcePath -Parent) 'Lexnip.ico'
