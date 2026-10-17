@@ -88,8 +88,8 @@ internal static partial class AgentChecks
                 "Google translation uses selected Gemini and exact source");
             using var translationRequest = JsonDocument.Parse(fixture.Bodies[^1]);
             var translationBody = translationRequest.RootElement.GetProperty("request");
-            Check(translationBody.GetProperty("contents")[0].GetProperty("parts")[0].GetProperty("text").GetString() == translationContext,
-                "Google translation sends the complete captured context as plain text");
+            Check(translationBody.GetProperty("contents")[0].GetProperty("parts")[0].GetProperty("text").GetString() == TranslationPrompt.Source(sample with { Context = translationContext }),
+                "Google translation sends the complete captured context and selected word");
             var generation = translationBody.GetProperty("generationConfig");
             var translationSchema = generation.GetProperty("responseSchema");
             Check(generation.GetProperty("maxOutputTokens").GetInt32() == 1024 &&
@@ -102,22 +102,29 @@ internal static partial class AgentChecks
                 translationSchema.GetProperty("properties").GetProperty("translation").GetProperty("type").GetString() == "string" &&
                 translationSchema.GetProperty("required").EnumerateArray().Single().GetString() == "translation" &&
                 !translationSchema.GetProperty("additionalProperties").GetBoolean(),
-                "Google translation requests a schema with one required translation string and no extra fields");
+                "Google translation requests one translation string with no extra fields");
             Check(translationBody.GetProperty("contents").GetArrayLength() == 1 && translationBody.GetProperty("sessionId").GetString() != session &&
-                !fixture.Bodies[^1].Contains("volition"), "Google consecutive requests retain no previous lookup conversation");
+                !fixture.Bodies[^1].Contains("dictionary entry"), "Google consecutive requests retain no previous lookup conversation");
             Check(fixture.AllGoogleHosts && fixture.BearerOnly, "Google tokens stay on allowlisted Google hosts without API keys");
-            fixture.TranslationOutput = "{\"translation\":\"Khoảng cách thu hẹp vẫn được giữ nguyên.\"}";
-            Check((await connection.TranslateAsync(sample)).Text == "Khoảng cách thu hẹp vẫn được giữ nguyên.",
-                "Google displays only the validated translation field");
+            fixture.TranslationOutput = "{\"translation\":\"Một con mèo nhìn một <lookup>con mèo</lookup> đang nhảy.\"}";
+            var highlighted = await connection.TranslateAsync(new("cat", "A cat watches a jumping cat.", 24));
+            Check(highlighted.Text == "Một con mèo nhìn một con mèo đang nhảy." && highlighted.TranslationHighlight == new TranslationHighlight(21, "con mèo"),
+                "Google preserves the exact repeated Vietnamese phrase selected by the provider");
+            Check(TranslationPrompt.Source(new("cat", "A cat watches a jumping cat.", 24)) == "A cat watches a jumping <lookup>cat</lookup>.",
+                "translation source tags only the selected repeated English occurrence");
             foreach (var text in new[] { "[Thở dài]", "{giữ nguyên dấu ngoặc}", "\"Lời thoại\"", "Dòng một.\nDòng hai." })
             {
                 fixture.TranslationOutput = JsonSerializer.Serialize(new { translation = text });
-                Check((await connection.TranslateAsync(sample)).Text == text,
-                    "Google preserves punctuation and line breaks inside the translation string");
+                var unaligned = await connection.TranslateAsync(sample);
+                Check(unaligned.Text == text && unaligned.TranslationHighlight is null,
+                    "Google preserves punctuation and line breaks without inventing a highlight when no equivalent exists");
             }
             foreach (var invalid in new[] { "Tiếng Việt", "[Thở dài]", "{", "null", "{}", "{\"translation\":null}", "{\"translation\":1}",
                 "{\"translation\":\" \"}", "{\"Translation\":\"text\"}", "{\"translation\":\"text\",\"extra\":true}",
-                "{\"translation\":\"first\",\"translation\":\"second\"}", "[]", "[\"Thở dài\"]", "```json\n{}\n```" })
+                "{\"translation\":\"first\",\"translation\":\"second\"}", "[]", "[\"Thở dài\"]", "```json\n{}\n```",
+                "{\"translation\":\"<lookup>mèo\"}", "{\"translation\":\"mèo</lookup>\"}",
+                "{\"translation\":\"<lookup></lookup>\"}", "{\"translation\":\"<lookup>mèo</lookup><lookup>mèo</lookup>\"}",
+                "{\"translation\":\"<lookup><lookup>mèo</lookup></lookup>\"}" })
             {
                 fixture.TranslationOutput = invalid;
                 await RejectAsync(() => connection.TranslateAsync(sample), "invalid_translation_format", "Google rejects invalid translation " + invalid);

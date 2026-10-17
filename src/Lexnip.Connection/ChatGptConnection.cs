@@ -276,7 +276,8 @@ public sealed class ChatGptConnection : IDisposable
     public async Task<InferenceResult> TranslateAsync(LookupSample sample, Action<string>? delta = null, CancellationToken ct = default, string? model = null, string? reasoningEffort = null)
     {
         var result = await InferAsync(TranslationPrompt.Create(sample), delta, ct, model, reasoningEffort, TranslationPrompt.TextConfig).ConfigureAwait(false);
-        return result with { Text = TranslationPrompt.Parse(result.Text) };
+        var translation = TranslationPrompt.Parse(result.Text);
+        return result with { Text = translation.Text, TranslationHighlight = translation.Highlight };
     }
 
     private async Task<InferenceResult> InferAsync(string input, Action<string>? delta, CancellationToken ct, string? model, string? reasoningEffort, object? textConfig = null)

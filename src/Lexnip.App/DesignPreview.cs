@@ -21,5 +21,5 @@ internal sealed class PreviewDefinition : IDefinitionProvider
 }
 internal sealed class PreviewTranslation : ITranslationProvider
 {
-    public Task<InferenceResult> TranslateAsync(LookupSample sample, CancellationToken ct) => Task.FromResult(new InferenceResult("Một cuộc gặp gỡ tình cờ đã đưa cô đến cuốn sách mà cô không biết mình cần.", 0, 0, null));
+    public Task<InferenceResult> TranslateAsync(LookupSample sample, CancellationToken ct) => Task.FromResult(new InferenceResult("Một cuộc gặp gỡ tình cờ đã đưa cô đến cuốn sách mà cô không biết mình cần.", 0, 0, null, TranslationHighlight: new(4, "cuộc gặp gỡ tình cờ")));
 }

@@ -58,6 +58,17 @@ internal static partial class AgentChecks
                 Check(overlay.ContentOverflow == 0 && overlay.TranslationOverflow == 0 &&
                     Math.Abs(overlay.Layout.Translated!.Viewport.Top - overlay.Layout.Content!.Runs[^1].Card.Bottom - (int)(12 * scale)) <= 1,
                     $"translation follows Context with a 12-DIP gap and no clipping at {scale * 100} percent scaling (gap={overlay.Layout.Translated!.Viewport.Top - overlay.Layout.Content!.Runs[^1].Card.Bottom}, definitionOverflow={overlay.ContentOverflow}, translationOverflow={overlay.TranslationOverflow})");
+                var aligned = completed with { Translation = "Một con mèo đang nhảy.", TranslationHighlight = new(4, "con mèo") };
+                overlay.ViewState = aligned;
+                overlay.LayoutPanel();
+                Check(overlay.Layout.Translated!.Runs[^1].Run.Highlight == aligned.TranslationHighlight,
+                    $"translation layout carries the Vietnamese phrase highlight at {scale * 100} percent scaling");
+                foreach (var pending in new[] { aligned with { IsTranslationLoading = true }, aligned with { TranslationError = "Retry translation." } })
+                {
+                    overlay.ViewState = pending; overlay.LayoutPanel();
+                    Check(overlay.Layout.Translated!.Runs[^1].Run.Highlight is null,
+                        "translation loading and error text never inherit a completed translation highlight");
+                }
             }
             overlay.Scale = 1;
             overlay.ViewState = completed with { IsLoading = true, Definition = null, Meaning = "Partial streamed definition" };

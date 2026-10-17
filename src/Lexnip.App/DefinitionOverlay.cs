@@ -368,7 +368,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
             textRenderer.Draw(dc, area, label, (float)(12 * Scale), 400, palette.Text, 0x1 | 0x4 | 0x20, symbol: true);
         else Text(dc, area, label, 14, 400, accent ? palette.OnAccent : palette.Text, 0x1 | 0x4 | 0x20);
     }
-    internal sealed record TextRun(string Value, double Size, int Weight, uint Color, double Gap = 10, bool Expander = false, bool ContextText = false, int ItalicStart = -1);
+    internal sealed record TextRun(string Value, double Size, int Weight, uint Color, double Gap = 10, bool Expander = false, bool ContextText = false, int ItalicStart = -1, Lexnip.Connection.TranslationHighlight? Highlight = null);
     List<TextRun> DefinitionRuns()
     {
         var runs = new List<TextRun>();
@@ -432,7 +432,8 @@ internal sealed partial class DefinitionOverlay : IDisposable
                         (float)(run.Size * Scale), run.Weight, run.Color, 0x10, highlightStart: context.TargetStart,
                         highlightWord: context.Word, italic: true);
                 else textRenderer.Draw(dc, bounds, run.Value,
-                    (float)(run.Size * Scale), run.Weight, run.Color, 0x10, italicStart: run.ItalicStart);
+                    (float)(run.Size * Scale), run.Weight, run.Color, 0x10, italicStart: run.ItalicStart,
+                    highlightStart: run.Highlight?.Start ?? -1, highlightWord: run.Highlight?.Text);
             }
         }
         finally { RestoreDC(dc, saved); }

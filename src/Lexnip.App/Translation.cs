@@ -8,6 +8,7 @@ namespace Lexnip.App;
 internal sealed partial record LookupState
 {
     internal string? Translation { get; init; }
+    internal TranslationHighlight? TranslationHighlight { get; init; }
     internal bool IsTranslationLoading { get; init; }
     internal string? TranslationError { get; init; }
 }
@@ -56,13 +57,13 @@ internal sealed partial class LookupController
         var timer = Stopwatch.StartNew();
         try
         {
-            var result = await provider.TranslateAsync(context.Sample, ct);
+            var result = await provider.TranslateAsync(context.Sample with { TargetStart = context.TargetStart }, ct);
             var translation = result.Text.Trim();
             if (translation.Length == 0) throw new ConnectionFailure("inference", "empty_translation", "The provider returned no translation. Retry.");
             lock (sync)
             {
                 if (!CurrentTranslation(lookupGeneration, request)) return;
-                Publish(state with { IsTranslationLoading = false, Translation = translation, TranslationError = null });
+                Publish(state with { IsTranslationLoading = false, Translation = translation, TranslationHighlight = result.TranslationHighlight, TranslationError = null });
                 AppEvidence.Write("translation-complete", $"generation={lookupGeneration}; request={request}; elapsedMs={timer.Elapsed.TotalMilliseconds:F1}; chars={translation.Length}; model={result.Model}; effort={result.ReasoningEffort}");
             }
         }
@@ -131,7 +132,8 @@ internal sealed partial class DefinitionOverlay
     }
 
     List<TextRun> TranslationRuns() => [new("Vietnamese", 12, 400, palette.Secondary, 6),
-        new(ViewState.IsTranslationLoading ? "Translating…" : ViewState.TranslationError ?? ViewState.Translation!, 14, 400, ViewState.TranslationError is null ? palette.Text : palette.Error)];
+        new(ViewState.IsTranslationLoading ? "Translating…" : ViewState.TranslationError ?? ViewState.Translation!, 14, 400, ViewState.TranslationError is null ? palette.Text : palette.Error,
+            Highlight: ViewState.IsTranslationLoading || ViewState.TranslationError is not null ? null : ViewState.TranslationHighlight)];
 
     int TranslationPreferredHeight(int width)
     {

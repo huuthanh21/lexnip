@@ -144,14 +144,16 @@ internal static partial class AgentChecks
                 "reject null headword");
             Check(handler.Inferences == 1, "definition never triggers translation");
             var translated = await connection.TranslateAsync(sample);
-            Check(handler.Input == TranslationPrompt.Instruction + "\nSource:\n" + sample.Context,
-                "ChatGPT translation sends the complete captured context as plain text");
-            Check(translated.Text.Contains("ý chí") && handler.Inferences == 2, "separate clicked translation and UTF-8 output");
+            Check(handler.Input == TranslationPrompt.Create(sample),
+                "ChatGPT translation sends the complete captured context and selected word");
+            Check(translated.Text.Contains("ý chí") && translated.TranslationHighlight == new TranslationHighlight(5, "ý chí") && handler.Inferences == 2,
+                "separate clicked translation returns UTF-8 text and its Vietnamese target");
             Check(handler.SafeBody, "store false, stream true, only public Responses route");
             Check(handler.SafeDefinitionSchema && handler.SafeTranslationSchema, "definitions and translations use strict schemas with every field required and no extra properties");
-            handler.TranslationOutput = "{\"translation\":\"  Bằng ý chí của mình.  \"}";
-            Check((await connection.TranslateAsync(sample)).Text == "Bằng ý chí của mình.",
-                "ChatGPT translation displays trimmed text without a lowercase JSON wrapper");
+            handler.TranslationOutput = "{\"translation\":\"  Bằng <lookup>ý chí</lookup> của mình.  \"}";
+            var trimmed = await connection.TranslateAsync(sample);
+            Check(trimmed.Text == "Bằng ý chí của mình." && trimmed.TranslationHighlight == new TranslationHighlight(5, "ý chí"),
+                "ChatGPT translation trims outer whitespace and adjusts the highlight offset");
             handler.TranslationOutput = "{\"translation\":\"[Thở dài]\"}";
             Check((await connection.TranslateAsync(sample with { Context = "[Sighs]" })).Text == "[Thở dài]",
                 "ChatGPT preserves brackets inside the required translation string");
@@ -286,7 +288,7 @@ internal static partial class AgentChecks
             using var doc = JsonDocument.Parse(body);
             Input = doc.RootElement.GetProperty("input")[0].GetProperty("content").GetString()!;
             SafeBody &= !doc.RootElement.GetProperty("store").GetBoolean() && doc.RootElement.GetProperty("stream").GetBoolean();
-            var translating = body.Contains("Translate only");
+            var translating = body.Contains("lexnip_translation");
             if (translating)
             {
                 var format = doc.RootElement.GetProperty("text").GetProperty("format");
@@ -312,7 +314,7 @@ internal static partial class AgentChecks
                     schema.GetProperty("properties").GetProperty("cefrLevel").GetProperty("type").EnumerateArray().Select(type => type.GetString()).SequenceEqual(new[] { "string", "null" }) &&
                     !schema.TryGetProperty("propertyOrdering", out _);
             }
-            var text = translating ? TranslationOutput ?? JsonSerializer.Serialize(new { translation = "Bằng ý chí của mình, người thám tử cưỡng lại thôi thúc thú nhận." }) : DefinitionJson;
+            var text = translating ? TranslationOutput ?? JsonSerializer.Serialize(new { translation = "Bằng <lookup>ý chí</lookup> của mình, người thám tử cưỡng lại thôi thúc thú nhận." }) : DefinitionJson;
             var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Delta(text) + Event("response.completed", ",\"response\":{\"status\":\"completed\"}"), Encoding.UTF8, "text/event-stream") };
             response.Content.Headers.ContentType = null;
             return response;

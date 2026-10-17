@@ -52,8 +52,9 @@ public sealed partial class AntigravityConnection : IDisposable
     }
     public async Task<InferenceResult> TranslateAsync(LookupSample sample, CancellationToken ct = default)
     {
-        var result = await InferAsync(TranslationPrompt.Instruction, sample.Context, null, ct, TranslationPrompt.Schema, 1024).ConfigureAwait(false);
-        return result with { Text = TranslationPrompt.Parse(result.Text) };
+        var result = await InferAsync(TranslationPrompt.Instruction, TranslationPrompt.Source(sample), null, ct, TranslationPrompt.Schema, 1024).ConfigureAwait(false);
+        var translation = TranslationPrompt.Parse(result.Text);
+        return result with { Text = translation.Text, TranslationHighlight = translation.Highlight };
     }
 
     async Task<InferenceResult> InferAsync(string instruction, string source, Action<string>? delta, CancellationToken ct, object responseSchema, int maxOutputTokens)

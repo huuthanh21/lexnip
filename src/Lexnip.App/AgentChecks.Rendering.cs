@@ -128,6 +128,18 @@ internal static partial class AgentChecks
                     !plain.AsSpan(i * 4, 3).SequenceEqual(highlighted.AsSpan(i * 4, 3))).ToArray();
                 Check(changed.Length > 0 && changed.All(i => i % 160 < 60) && changed.Max(i => i / 160) > 30,
                     "Context highlight follows wrapped glyph ranges and stays inside the text viewport");
+                plain = Render("mèo mèo.", -1);
+                highlighted = Render("mèo mèo.", 4, word: "mèo");
+                changed = Enumerable.Range(0, 160 * 100).Where(i =>
+                    !plain.AsSpan(i * 4, 3).SequenceEqual(highlighted.AsSpan(i * 4, 3))).ToArray();
+                Check(changed.Length > 0 && changed.All(i => i % 160 >= renderer.Width("mèo", 14, 400)),
+                    "Vietnamese highlighting preserves accents and selects only the aligned repeated occurrence");
+                plain = Render("Một cuộc gặp gỡ tình cờ.", -1, 60);
+                highlighted = Render("Một cuộc gặp gỡ tình cờ.", 4, 60, "cuộc gặp gỡ tình cờ");
+                changed = Enumerable.Range(0, 160 * 100).Where(i =>
+                    !plain.AsSpan(i * 4, 3).SequenceEqual(highlighted.AsSpan(i * 4, 3))).ToArray();
+                Check(changed.Length > 0 && changed.All(i => i % 160 < 60) && changed.Max(i => i / 160) > 30,
+                    "Vietnamese phrase highlighting wraps across lines and clips to the text viewport");
             }
             finally { SelectObject(dc, old); DeleteObject(bitmap); DeleteDC(dc); ReleaseDC(overlay.Hwnd, screen); }
         });

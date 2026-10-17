@@ -121,9 +121,14 @@ internal static partial class AgentChecks
         var translating = controller.TranslateAsync();
         Check(controller.State.IsTranslationLoading && controller.State.Definition is not null && controller.State.Context?.Text == "A weary detective waited.", "translation loading preserves the validated definition and original source context");
         await provider.Started.Task;
-        Check(provider.Samples.Single() == new LookupSample("detective", "A weary detective waited."), "translation uses the captured target, complete captured context");
-        provider.Succeed("Một thám tử mệt mỏi đang chờ."); await translating;
+        Check(provider.Samples.Single() == new LookupSample("detective", "A weary detective waited.", 8), "translation uses the captured target, exact occurrence and complete captured context");
+        provider.Succeed("Một thám tử mệt mỏi đang chờ.", new(4, "thám tử")); await translating;
         Check(controller.State.Translation == "Một thám tử mệt mỏi đang chờ." && controller.State.Definition?.Word == "detective", "Vietnamese result appears alongside the unchanged English definition");
+        Check(controller.State.TranslationHighlight == new TranslationHighlight(4, "thám tử"), "translation retains the Vietnamese equivalent for highlighting");
+        await controller.RetryAsync();
+        Check(controller.State.TranslationHighlight == new TranslationHighlight(4, "thám tử"), "definition Retry preserves a completed Vietnamese highlight");
+        await controller.ActivateAsync(new(50, 20));
+        Check(controller.State.Translation is null && controller.State.TranslationHighlight is null, "a new lookup clears the previous translation and its highlight");
 
         var retryProvider = new FailingTranslationProvider();
         using var retrying = new LookupController(new TranslationCapture(snapshot), new TranslationDefinitionProvider()) { TranslationProvider = retryProvider };
@@ -138,7 +143,7 @@ internal static partial class AgentChecks
         closing.Dismiss();
         Check(delayed.Cancellation.IsCancellationRequested, "closing the lookup cancels its in-flight translation request");
         delayed.Succeed("Late Vietnamese"); await late;
-        Check(!closing.State.IsOpen && closing.State.Translation is null, "late translation completion cannot reopen a closed overlay");
+        Check(!closing.State.IsOpen && closing.State.Translation is null && closing.State.TranslationHighlight is null, "late translation completion cannot reopen a closed overlay");
 
         var replaceDelay = new DelayedTranslationProvider();
         using var replacing = new LookupController(new TranslationCapture(snapshot), new TranslationDefinitionProvider()) { TranslationProvider = replaceDelay };
@@ -195,7 +200,7 @@ internal static partial class AgentChecks
         using var fallbackLookup = new LookupController(new TranslationCapture(fallback), new TranslationDefinitionProvider()) { TranslationProvider = fallbackProvider };
         await fallbackLookup.ActivateAsync(new(100, 20));
         var fallbackRequest = fallbackLookup.TranslateAsync(); await fallbackProvider.Started.Task;
-        Check(fallbackProvider.Samples.Single() == fallbackContext.Sample, "translation uses the same complete phrase displayed in Context");
+        Check(fallbackProvider.Samples.Single() == (fallbackContext.Sample with { TargetStart = fallbackContext.TargetStart }), "translation uses the same complete phrase displayed in Context");
         fallbackProvider.Succeed("Những chiếc đèn lồng le lói trên bến cảng yên tĩnh."); await fallbackRequest;
 
         var paragraph = new OcrSnapshot([
@@ -213,7 +218,7 @@ internal static partial class AgentChecks
             var paragraphRequest = paragraphLookup.TranslateAsync(); await paragraphTranslation.Started.Task;
             var expected = new LookupSample("detective", "The detective waited. Rain fell.");
             Check(paragraphLookup.State.Context?.Text == expected.Context &&
-                paragraphDefinition.Samples.Single() == expected && paragraphTranslation.Samples.Single() == expected,
+                paragraphDefinition.Samples.Single() == expected && paragraphTranslation.Samples.Single() == (expected with { TargetStart = 4 }),
                 $"{(direct ? "direct" : "selection")} lookup displays, defines and translates the full activation group while excluding unrelated text");
             paragraphTranslation.Succeed("Thám tử chờ đợi. Mưa rơi."); await paragraphRequest;
         }
@@ -223,10 +228,10 @@ internal static partial class AgentChecks
     {
         internal List<LookupSample> Samples = [];
         internal TaskCompletionSource Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        internal TaskCompletionSource<string> Result = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal TaskCompletionSource<InferenceResult> Result = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public async Task<InferenceResult> TranslateAsync(LookupSample sample, CancellationToken ct)
-        { Samples.Add(sample); Started.TrySetResult(); return new(await Result.Task.WaitAsync(ct), 10, 15, null); }
-        internal void Succeed(string text) => Result.TrySetResult(text);
+        { Samples.Add(sample); Started.TrySetResult(); return await Result.Task.WaitAsync(ct); }
+        internal void Succeed(string text, TranslationHighlight? highlight = null) => Result.TrySetResult(new(text, 10, 15, null, TranslationHighlight: highlight));
     }
 
     sealed class FailingTranslationProvider : ITranslationProvider
