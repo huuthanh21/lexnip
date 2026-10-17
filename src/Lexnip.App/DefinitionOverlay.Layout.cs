@@ -1,0 +1,106 @@
+using static Lexnip.App.Platform.Native;
+
+namespace Lexnip.App;
+
+internal sealed partial class DefinitionOverlay
+{
+    internal sealed record LayoutSnapshot(Rect Panel = default, Rect Retry = default, Rect Close = default,
+        HeaderLayout? Header = null, ScrollLayout? Content = null, Rect Translation = default,
+        Rect TranslationRetry = default, ScrollLayout? Translated = null);
+    internal sealed record HeaderItem(string Text, int Kind, Rect Bounds);
+    internal sealed record HeaderLayout(int Height, HeaderItem[] Items);
+    internal sealed record PositionedRun(TextRun Run, Rect Bounds, Rect Card = default);
+    internal sealed record ScrollLayout(Rect Viewport, PositionedRun[] Runs, int Offset, int Overflow,
+        Rect Up, Rect Down, Rect Context);
+
+    // Fixed panels let native fixtures exercise clipping without changing production placement.
+    internal void LayoutPanel(Rect? fixedPanel = null)
+    {
+        if (fixedPanel is null && (ViewState.Context is null && ViewState.Error is null || !ViewState.IsOpen))
+        {
+            Layout = new();
+            ContentOffset = TranslationOffset = 0;
+            return;
+        }
+        Rect panel;
+        if (fixedPanel is { } supplied) panel = supplied;
+        else
+        {
+            int width = Math.Min(Px(520), Monitor.Width - 32);
+            int baseHeight = IsDefinitionLoading ? 196 : ViewState.Context is null ? 144 :
+                (int)Math.Ceiling(MeasureHeader(new(0, 0, width, 0)).Height / Scale) + 40 + Math.Min(260, MeasureDefinitionHeight(width));
+            if (HasRetryFooter) baseHeight += 56;
+            int height = Math.Min(Px(baseHeight + (IsDefinitionLoading ? 0 : TranslationExtraHeight(width))), Monitor.Height - 32);
+            int left = Math.Clamp(Cursor.X - Monitor.Left + 24, 16, Monitor.Width - width - 16);
+            int top = Math.Clamp(Cursor.Y - Monitor.Top + 24, 16, Monitor.Height - height - 16);
+            panel = new(left, top, left + width, top + height);
+            if (ViewState.Mode == LookupMode.Selection && ViewState.Snapshot is not null) panel = PlaceSelectionPanel(panel);
+        }
+        if (panel.Width <= 0)
+        {
+            Layout = new();
+            ContentOffset = TranslationOffset = 0;
+            return;
+        }
+        var retry = new Rect(panel.Left + Px(20), panel.Bottom - Px(52), Math.Min(panel.Left + Px(148), panel.Left + panel.Width / 2 - Px(8)), panel.Bottom - Px(16));
+        var close = new Rect(panel.Right - Px(52), panel.Top + Px(12), panel.Right - Px(16), panel.Top + Px(48));
+        if (IsDefinitionLoading)
+        {
+            Layout = new(panel, retry, close);
+            ContentOffset = TranslationOffset = 0;
+            return;
+        }
+        var header = MeasureHeader(panel);
+        var translation = default(Rect);
+        var translationRetry = default(Rect);
+        bool expandedTranslation = ViewState.IsTranslationLoading || ViewState.Translation is not null || ViewState.TranslationError is not null;
+        if (ViewState.Context is not null)
+        {
+            int bottom = HasRetryFooter ? retry.Top - Px(20) : panel.Bottom - Px(16);
+            int available = Math.Max(0, bottom - panel.Top);
+            int height = Math.Min(Px(expandedTranslation ? TranslationPreferredHeight(panel.Width) : 40), available / 2);
+            translation = new(panel.Left + Px(24), bottom - height, panel.Right - Px(24), bottom);
+            translationRetry = new(Math.Max(panel.Left + panel.Width / 2 + Px(8), panel.Right - Px(180)), retry.Top, panel.Right - Px(20), retry.Bottom);
+        }
+        int contentBottom = ViewState.Context is not null ? translation.Top - (int)(12 * Scale) :
+            HasRetryFooter ? retry.Top - Px(12) : panel.Bottom - Px(16);
+        var content = LayoutScroll(new(panel.Left + Px(6), panel.Top + header.Height, panel.Right - Px(6), contentBottom), DefinitionRuns(), ContentOffset);
+        var translated = ViewState.Context is not null && expandedTranslation ? LayoutScroll(translation, TranslationRuns(), TranslationOffset) : null;
+        ContentOffset = content.Offset;
+        TranslationOffset = translated?.Offset ?? 0;
+        Layout = new(panel, retry, close, header, content, translation, translationRetry, translated);
+    }
+
+    ScrollLayout LayoutScroll(Rect area, List<TextRun> runs, int offset)
+    {
+        int controls = Px(40), pad = Px(12);
+        var viewport = new Rect(area.Left + pad, area.Top + pad, area.Right - controls - pad, area.Bottom - pad);
+        var heights = MeasureRuns(runs, Math.Max(1, viewport.Width));
+        int total = heights.Sum() + runs.Take(Math.Max(0, runs.Count - 1)).Sum(run => (int)(run.Gap * Scale));
+        int overflow = Math.Max(0, total - Math.Max(0, viewport.Height));
+        offset = Math.Clamp(offset, 0, overflow);
+        var up = new Rect(area.Right - controls, area.Top + pad, area.Right - Px(4), area.Top + pad + Px(32));
+        var down = new Rect(up.Left, area.Bottom - pad - Px(32), up.Right, area.Bottom - pad);
+        var context = default(Rect);
+        var positioned = new List<PositionedRun>();
+        int y = viewport.Top - offset;
+        for (int i = 0; i < runs.Count; i++)
+        {
+            var run = runs[i];
+            var bounds = new Rect(viewport.Left, y, viewport.Right, y + heights[i]);
+            var card = default(Rect);
+            if (run.Expander)
+            {
+                bounds.Right = overflow > 0 ? viewport.Right : area.Right - pad;
+                card = new(bounds.Left, bounds.Top, bounds.Right,
+                    bounds.Bottom + (ContextExpanded && i + 1 < heights.Count ? heights[i + 1] : 0));
+                context = new(bounds.Left, Math.Max(bounds.Top, viewport.Top), bounds.Right, Math.Min(bounds.Bottom, viewport.Bottom));
+            }
+            else if (run.ContextText)
+                bounds = new(viewport.Left + Px(16), y + Px(16), viewport.Right - Px(16), y + heights[i] - Px(16));
+            positioned.Add(new(run, bounds, card));
+            y += heights[i] + (int)(run.Gap * Scale);
+        }
+        return new(viewport, positioned.ToArray(), offset, overflow, up, down, context);
+    }
+}

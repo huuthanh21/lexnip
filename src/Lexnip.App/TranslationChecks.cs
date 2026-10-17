@@ -35,7 +35,11 @@ internal static partial class AgentChecks
         { Monitor = monitor, Cursor = cursor, Scale = 1 };
         overlay.Start(installHooks: false);
         SendMessage(overlay.Hwnd, DefinitionOverlay.ActivateMessage, cursor.X, cursor.Y);
-        overlay.Scale = GetDpiForWindow(overlay.Hwnd) / 96.0;
+        overlay.InvokeOnThread(() =>
+        {
+            overlay.Scale = GetDpiForWindow(overlay.Hwnd) / 96.0;
+            overlay.LayoutPanel();
+        });
         await WaitUntilAsync(() => overlay.ViewState.Definition is not null, TimeSpan.FromSeconds(5), "direct overlay definition");
         if (overlay.ViewState.Mode != LookupMode.Direct || overlay.ViewState.Context?.Word != "lantern")
             throw new InvalidOperationException("Native translation smoke did not open a direct lookup.");

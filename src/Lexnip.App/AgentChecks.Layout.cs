@@ -13,12 +13,17 @@ internal static partial class AgentChecks
         overlay.Start(installHooks: false);
         await controller.ActivateAsync(new(40, 30)); await controller.TranslateAsync();
         SendMessage(overlay.Hwnd, DefinitionOverlay.StateMessage, 0, 0);
-        // Configure and paint on the owner thread; a sent WM_PAINT alone doesn't
-        // prevent a preceding state/paint callback from racing fixture writes.
+        // Fixture inputs and layout belong to the overlay thread.
         overlay.InvokeOnThread(() =>
         {
-            overlay.Monitor = new(0, 0, 1920, 1080); overlay.Panel = new(16, 16, 576, 996);
+            overlay.Monitor = new(0, 0, 1920, 1080);
+            overlay.LayoutPanel(new Rect(16, 16, 576, 996));
+            Check(overlay.RetryBounds.Width > 0 && overlay.TranslationRetryBounds.Width > 0 && overlay.ContextBounds.Height > 0,
+                "layout completes Retry and Context targets before painting");
+            var layout = overlay.Layout;
             SendMessage(overlay.Hwnd, 0x000F, 0, 0);
+            SendMessage(overlay.Hwnd, 0x000F, 0, 0);
+            Check(ReferenceEquals(layout, overlay.Layout), "painting reuses the completed layout without changing geometry");
         });
         Check(overlay.RetryBounds.Right <= overlay.TranslationRetryBounds.Left,
             "simultaneous definition and translation failures have independent native Retry targets");
@@ -50,6 +55,7 @@ internal static partial class AgentChecks
             Check(overlay.Panel.Height == loadingPanel.Height,
                 "partial streamed definition text does not change the skeleton layout");
             overlay.ViewState = completed;
+            overlay.LayoutPanel();
         });
         overlay.InvokeOnThread(() =>
         {
@@ -73,9 +79,13 @@ internal static partial class AgentChecks
 
         overlay.InvokeOnThread(() =>
         {
-            overlay.Scale = 2; overlay.Panel = new(16, 16, 1136, 1064);
+            overlay.Scale = 2;
             overlay.ContextExpanded = true;
             overlay.ViewState = controller.State with { Context = controller.State.Context! with { Text = string.Join(" ", Enumerable.Repeat("An unusually long captured sentence remains available.", 80)) }, Translation = string.Join(" ", Enumerable.Repeat("Một câu tiếng Việt dài vẫn có thể đọc được.", 80)) };
+            overlay.LayoutPanel(new Rect(16, 16, 1136, 1064));
+            Check(overlay.ContentOverflow > 0 && overlay.TranslationOverflow > 0 &&
+                overlay.Layout.Content!.Offset == 0 && overlay.Layout.Translated!.Offset == 0,
+                "layout completes scroll limits and offsets before painting");
             SendMessage(overlay.Hwnd, 0x000F, 0, 0);
         });
         Check(overlay.ContentOverflow > 0 && overlay.TranslationOverflow > 0,
@@ -88,7 +98,20 @@ internal static partial class AgentChecks
         SendMessage(overlay.Hwnd, 0x020A, (nint)(-120L << 16), (nint)((wheelPoint.Y << 16) | (wheelPoint.X & 0xffff)));
         Check(overlay.ContentOffset > 0 && overlay.TranslationOffset > 0 && GetForegroundWindow() == foreground,
             "mouse wheel scrolls the hovered definition or translation region without taking focus");
-        overlay.InvokeOnThread(() => overlay.ContentOffset = overlay.TranslationOffset = 0);
+        overlay.InvokeOnThread(() =>
+        {
+            var contextBeforeScroll = overlay.ContextBounds;
+            var wheel = new Point(overlay.Monitor.Left + overlay.Panel.Left + 80, overlay.Monitor.Top + overlay.Panel.Top + 240);
+            SendMessage(overlay.Hwnd, 0x020A, (nint)(-120L << 16), (nint)((wheel.Y << 16) | (wheel.X & 0xffff)));
+            Check(overlay.Layout.Content!.Offset == overlay.ContentOffset && !overlay.ContextBounds.Equals(contextBeforeScroll),
+                "scrolling updates the clipped Context target before painting");
+            overlay.ContentOffset = overlay.TranslationOffset = int.MaxValue;
+            overlay.LayoutPanel(overlay.Panel);
+            Check(overlay.ContentOffset == overlay.ContentOverflow && overlay.TranslationOffset == overlay.TranslationOverflow,
+                "layout clamps both requested scroll offsets before painting");
+            overlay.ContentOffset = overlay.TranslationOffset = 0;
+            overlay.LayoutPanel(overlay.Panel);
+        });
         retry = new((overlay.ContentDownBounds.Left + overlay.ContentDownBounds.Right) / 2, (overlay.ContentDownBounds.Top + overlay.ContentDownBounds.Bottom) / 2);
         SendMessage(overlay.Hwnd, DefinitionOverlay.ClickMessage, retry.X, retry.Y);
         retry = new((overlay.TranslationDownBounds.Left + overlay.TranslationDownBounds.Right) / 2, (overlay.TranslationDownBounds.Top + overlay.TranslationDownBounds.Bottom) / 2);
@@ -119,6 +142,11 @@ internal static partial class AgentChecks
         overlay.InvokeOnThread(() => { SendMessage(overlay.Hwnd, DefinitionOverlay.StateMessage, 0, 0); InvalidateRect(overlay.Hwnd, 0, false); UpdateWindow(overlay.Hwnd); });
         Check(overlay.ViewState.Mode == LookupMode.Selection && overlay.ViewState.Context is null && overlay.Panel.Width == 0 && overlay.CloseBounds.Width == 0,
             "selection shows grouped text containers until a lookup target is selected");
+        Check(overlay.ContextBounds.Width == 0 && overlay.TranslationBounds.Width == 0 && overlay.RetryBounds.Width == 0 &&
+            overlay.TranslationRetryBounds.Width == 0 && overlay.ContentUpBounds.Width == 0 && overlay.ContentDownBounds.Width == 0 &&
+            overlay.TranslationUpBounds.Width == 0 && overlay.TranslationDownBounds.Width == 0 &&
+            overlay.ContentOffset == 0 && overlay.TranslationOffset == 0,
+            "selection without a panel clears every previous layout target and scroll offset");
         RunRenderingChecks(overlay, selection: true);
         RunSelectionVisualChecks(overlay);
         SendMessage(overlay.Hwnd, DefinitionOverlay.ClickMessage, overlay.Monitor.Left + 40, overlay.Monitor.Top + 30);

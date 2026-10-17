@@ -45,17 +45,17 @@ internal sealed partial class DefinitionOverlay
         if (target is not null) { Cursor = screen; LayoutPanel(); }
         _ = controller.SelectAsync(screen, Px(3));
     }
-    void PlaceSelectionPanel()
+    Rect PlaceSelectionPanel(Rect panel)
     {
         var target = ViewState.Snapshot!.SelectionTarget(Cursor, Px(3));
-        if (target is null) return;
-        int width = Panel.Width, height = Panel.Height, gap = Px(8);
+        if (target is null) return panel;
+        int width = panel.Width, height = panel.Height, gap = Px(8);
         int left = Math.Clamp(target.Bounds.Left - Monitor.Left, 16, Monitor.Width - width - 16);
         int top = target.Bounds.Bottom - Monitor.Top + gap;
         // Keep the definition next to its word when the lower screen edge leaves no room.
         if (top + height > Monitor.Height - 16) top = target.Bounds.Top - Monitor.Top - height - gap;
         top = Math.Clamp(top, 16, Monitor.Height - height - 16);
-        Panel = new(left, top, left + width, top + height);
+        return new(left, top, left + width, top + height);
     }
     Rect LocalWordBounds(CapturedWord word) => new(word.Bounds.Left - Monitor.Left, word.Bounds.Top - Monitor.Top,
         word.Bounds.Right - Monitor.Left, word.Bounds.Bottom - Monitor.Top);

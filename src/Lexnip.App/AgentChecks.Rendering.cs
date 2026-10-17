@@ -12,6 +12,7 @@ internal static partial class AgentChecks
         overlay.InvokeOnThread(() =>
         {
             overlay.Monitor = MonitorBounds(new(0, 0));
+            overlay.LayoutPanel(overlay.Panel);
             SetWindowPos(overlay.Hwnd, -1, overlay.Monitor.Left, overlay.Monitor.Top, overlay.Monitor.Width, overlay.Monitor.Height, 0x0010);
             ShowWindow(overlay.Hwnd, 8);
             InvalidateRect(overlay.Hwnd, 0, false); UpdateWindow(overlay.Hwnd);
@@ -69,7 +70,7 @@ internal static partial class AgentChecks
             }
             try
             {
-                overlay.ViewState = previous with { Snapshot = snapshot }; overlay.Panel = default;
+                overlay.ViewState = previous with { Snapshot = snapshot }; overlay.LayoutPanel(default(Rect));
                 Move(300, 300); InvalidateRect(overlay.Hwnd, 0, false); UpdateWindow(overlay.Hwnd);
                 Check(Pixel(300, 300) == 0x006B6B6B && Pixel(60, 30) == 0x00F9F9F9 && Pixel(50, 30) == 0x000A0A0A,
                     "selection dims captured background and preserves original glyph pixels inside a text container");
@@ -87,12 +88,12 @@ internal static partial class AgentChecks
                     "hovering a non-target removes the previous word highlight and restores the arrow cursor");
                 Move(60, 30); Move(300, 300);
                 Check(Pixel(60, 30) == 0x00F9F9F9, "leaving text clears the hover highlight");
-                overlay.Panel = new(35, 15, 150, 60); Move(60, 30);
+                overlay.LayoutPanel(new Rect(35, 15, 150, 60)); Move(60, 30);
                 Check(Pixel(60, 30) != highlighted, "definition panel prevents highlighting captured words beneath its controls");
             }
             finally
             {
-                overlay.BackgroundPainted = null; overlay.ViewState = previous; overlay.Panel = default;
+                overlay.BackgroundPainted = null; overlay.ViewState = previous; overlay.LayoutPanel(default(Rect));
                 SetCursor(previousCursor);
                 InvalidateRect(overlay.Hwnd, 0, false); UpdateWindow(overlay.Hwnd);
             }
@@ -158,11 +159,12 @@ internal static partial class AgentChecks
             Check(Pixel(180, 30) == 0x00C0F2FC && Pixel(60, 30) != 0x00C0F2FC && Pixel(170, 30) == 0x00083A44,
                 "direct lookup persistently highlights only the chosen repeated word and preserves captured glyph pixels");
             var completed = overlay.ViewState;
-            overlay.ViewState = completed with { IsLoading = true, Definition = null }; Paint();
+            overlay.ViewState = completed with { IsLoading = true, Definition = null }; overlay.LayoutPanel(overlay.Panel); Paint();
             Check(Pixel(180, 30) == 0x00C0F2FC, "direct selected highlight is visible while the definition loads");
-            overlay.ViewState = completed with { Definition = null, Error = "Retry" }; Paint();
+            overlay.ViewState = completed with { Definition = null, Error = "Retry" }; overlay.LayoutPanel(overlay.Panel); Paint();
             Check(Pixel(180, 30) == 0x00C0F2FC, "direct selected highlight remains visible on definition failure");
             overlay.ViewState = completed;
+            overlay.LayoutPanel(overlay.Panel);
         });
         SendMessage(overlay.Hwnd, DefinitionOverlay.ActivateMessage, monitor.Left + 300, monitor.Top + 300);
         await WaitUntilAsync(() => controller.State.Mode == LookupMode.Selection, TimeSpan.FromSeconds(5), "selection highlight refresh");
