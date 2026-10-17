@@ -29,6 +29,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
     const nuint ContextTimer = 41;
     // Native rendering checks sample the presented frame while its replacement is being drawn.
     internal Action<nint>? BackgroundPainted;
+    internal Action? FrameRevealed;
     OverlayPalette palette = null!;
     nint backDc, backBitmap, backOriginal;
     int backWidth, backHeight;
@@ -175,7 +176,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
                     if (ViewState.IsOpen) LayoutPanel();
                     router.Active = ViewState.IsOpen;
                     PresentState(hwnd); return 0;
-                case HideMessage: captureHidden = true; ShowWindow(hwnd, 0); DwmFlush(); return 0;
+                case HideMessage: captureHidden = true; ShowWindow(hwnd, 0); return 0;
                 case RestoreMessage:
                     captureHidden = false;
                     var current = controller.State;
@@ -235,6 +236,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
             ShowWindow(hwnd, 8);
             InvalidateRect(hwnd, 0, false); UpdateWindow(hwnd);
             Require(SetLayeredWindowAttributes(hwnd, 0x00FF00FF, 255, 1), "overlay presentation reveal");
+            FrameRevealed?.Invoke();
         }
         else InvalidateRect(hwnd, 0, false);
         // Showing/updating a no-activate overlay need not send WM_SETCURSOR.

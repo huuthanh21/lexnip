@@ -65,6 +65,7 @@ internal static partial class AgentChecks
 
     internal static void RunOcrChecks()
     {
+        RunTensorChecks();
         RunExecutionPolicyChecks();
         Check(MonitorOcr.ImageSize(new(0, 0, 2560, 1440), 10000) == (5120, 2880) &&
             MonitorOcr.ImageSize(new(0, 0, 1440, 2560), 10000) == (2880, 5120),

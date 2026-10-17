@@ -97,7 +97,9 @@ internal static partial class AgentChecks
             var profile = await RecognizeObservedAsync(source, monitor, 0, total);
             observations.Add(new { Phase = "fresh-profile", profile.OcrMs, profile.TotalMs, Stages = StageInfo(profile.Stages!), Resources = Resources() });
             // Aim midway into measured native detection. Timer scheduling is observed rather than assumed.
-            double cancelAfterMs = profile.Stages!.ModelLoadMs - profile.Stages.RecognizerLoadMs + profile.Stages.PreparationMs + profile.Stages.DetectionMs / 2;
+            var timing = profile.Stages!;
+            double cancelAfterMs = timing.IntegrityMs + timing.MetadataMs +
+                Math.Max(timing.RuntimeSetupMs + timing.DetectorLoadMs, timing.PreparationMs) + timing.DetectionMs / 2;
             foreach (var delay in new[] { 0d, 50d, cancelAfterMs })
             {
                 using var cancellation = new CancellationTokenSource();

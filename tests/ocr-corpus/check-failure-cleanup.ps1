@@ -2,7 +2,8 @@ param([Parameter(Mandatory)][string]$Executable, [Parameter(Mandatory)][string]$
 $ErrorActionPreference = 'Stop'
 New-Item -ItemType Directory -Force -Path $ReportDirectory | Out-Null
 $fixture = Join-Path $PSScriptRoot 'ordinary.png'
-foreach ($delay in @(0,50,1200)) {
+# Native-stage cancellation uses the measured timing in --ocr-lifetime-checks.
+foreach ($delay in @(0,50)) {
     $reportPath = [IO.Path]::GetFullPath((Join-Path $ReportDirectory "canceled-$delay.json"))
     $process = Start-Process -FilePath $Executable -ArgumentList @('--ocr-image', ('"' + $fixture + '"'), ('"' + $reportPath + '"'), '--engine', 'auto', '--gpu-failure', 'inference', '--cancel-after', $delay) -PassThru -WindowStyle Hidden
     $null = $process.Handle

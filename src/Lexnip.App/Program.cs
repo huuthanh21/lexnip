@@ -6,6 +6,11 @@ internal static class Program
     static int Main(string[] args)
     {
         if (args.Contains("--ocr-checks")) return AgentChecks.RunOcrOnlyAsync().GetAwaiter().GetResult();
+        if ((args.Length == 2 || args.Length == 3 && args[2] == "--warm") && args[0] == "--activation-latency")
+        {
+            WinRT.ComWrappersSupport.InitializeComWrappers();
+            return AgentChecks.RunActivationLatency(args[1], args.Length == 3);
+        }
         if ((args.Length == 3 || args.Length == 5 && args[3] == "--engine" ||
             args.Length == 7 && args[3] == "--engine" && args[5] == "--gpu-failure") && args[0] == "--ocr-lifetime-checks")
         {

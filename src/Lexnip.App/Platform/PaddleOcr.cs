@@ -81,6 +81,9 @@ internal sealed class PaddleOcr(OcrExecution execution = OcrExecution.Auto, Func
         var root = Path.Combine(AppContext.BaseDirectory, "Assets", "Ocr");
         string detectorModel = gpu ? "small" : "tiny";
         int detectorTarget = gpu ? GpuDetectorTarget : DetectorTarget;
+        double ratio = (double)detectorTarget / Math.Max(source.Width, source.Height);
+        int width = Math.Max(32, (int)Math.Round((int)(source.Width * ratio) / 32d) * 32);
+        int height = Math.Max(32, (int)Math.Round((int)(source.Height * ratio) / 32d) * 32);
         // Fresh-session measurements favor GPU detection with CPU recognition.
         // The explicit GPU diagnostic still exercises both models on DirectML.
         bool gpuRecognition = gpu && execution == OcrExecution.Gpu;
@@ -96,10 +99,22 @@ internal sealed class PaddleOcr(OcrExecution execution = OcrExecution.Auto, Func
         if (classes.Length != 6906) throw new InvalidDataException("OCR character table does not match the tiny recognizer.");
         ct.ThrowIfCancellationRequested();
         double metadataMs = stage.Elapsed.TotalMilliseconds;
+        using var preparation = new ImagePreparation(source, width, height, ct);
         stage.Restart();
         using var options = gpu && gpuOptions is not null ? gpuOptions() : new SessionOptions();
         options.EnableMemoryPattern = false;
         options.ExecutionMode = ExecutionMode.ORT_SEQUENTIAL;
+        if (gpu)
+        {
+            options.IntraOpNumThreads = 1;
+            if (!gpuRecognition)
+            {
+                // Full-GPU diagnostics reuse these options for dynamic recognition batches.
+                options.AddFreeDimensionOverrideByName("DynamicDimension.0", 1);
+                options.AddFreeDimensionOverrideByName("DynamicDimension.1", height);
+                options.AddFreeDimensionOverrideByName("DynamicDimension.2", width);
+            }
+        }
         if (gpu && gpuOptions is null) options.AppendExecutionProvider_DML(0);
         double runtimeSetupMs = stage.Elapsed.TotalMilliseconds;
         stage.Restart();
@@ -110,18 +125,7 @@ internal sealed class PaddleOcr(OcrExecution execution = OcrExecution.Auto, Func
         double detectorLoadMs = stage.Elapsed.TotalMilliseconds;
 
         attempt.Stage = "preparation";
-        stage.Restart();
-        using var bgra = new Mat(source.Height, source.Width, MatType.CV_8UC4);
-        Marshal.Copy(source.Pixels, 0, bgra.Data, source.Pixels.Length);
-        using var native = new Mat();
-        Cv2.CvtColor(bgra, native, ColorConversionCodes.BGRA2BGR);
-        double ratio = (double)detectorTarget / Math.Max(source.Width, source.Height);
-        int width = Math.Max(32, (int)Math.Round((int)(source.Width * ratio) / 32d) * 32);
-        int height = Math.Max(32, (int)Math.Round((int)(source.Height * ratio) / 32d) * 32);
-        using var resized = new Mat();
-        Cv2.Resize(native, resized, new Size(width, height), 0, 0, InterpolationFlags.Linear);
-        var detectorTensor = ImageTensor(resized, width, detection: true);
-        double preparationMs = stage.Elapsed.TotalMilliseconds;
+        var (native, detectorTensor, preparationMs) = preparation.Result;
         ct.ThrowIfCancellationRequested();
 
         attempt.Stage = "detection";
@@ -133,8 +137,12 @@ internal sealed class PaddleOcr(OcrExecution execution = OcrExecution.Auto, Func
         double detectionMs = stage.Elapsed.TotalMilliseconds;
         ct.ThrowIfCancellationRequested();
         stage.Restart();
+        int mapWidth = map.Dimensions[3], mapHeight = map.Dimensions[2];
+        var probabilities = map.ToArray();
+        detOutput.Dispose();
+        using var detectorCleanup = gpu ? new DetectorCleanup(detector) : null;
         attempt.Stage = "geometry";
-        var regions = Regions(map, source.Width, source.Height, regionThreshold, ct);
+        var regions = Regions(probabilities, mapWidth, mapHeight, source.Width, source.Height, regionThreshold, ct);
         double geometryMs = stage.Elapsed.TotalMilliseconds;
         var selectedRegions = cursor is { } point ? CursorRegions(regions, monitor, point, ct) : regions;
         geometryMs = stage.Elapsed.TotalMilliseconds;
@@ -203,6 +211,37 @@ internal sealed class PaddleOcr(OcrExecution execution = OcrExecution.Auto, Func
                   RecognitionInputFloats = recognition.InputFloats, RecognitionOutputBytes = recognition.OutputBytes,
                   RecognitionRegions = recognitionRegions, CursorFiltered = filtered, CursorFallback = cursorFallback,
                   RecognitionExecutionPath = gpuRecognition ? "DirectML" : "CPU" } };
+    }
+
+    // Join on every exit before disposing pixels, including failed session creation and cancellation.
+    sealed class ImagePreparation(CapturedDesktop source, int width, int height, CancellationToken ct) : IDisposable
+    {
+        readonly Task<(Mat Native, DenseTensor<float> Tensor, double Ms)> task = Task.Run(() =>
+        {
+            var clock = Stopwatch.StartNew();
+            ct.ThrowIfCancellationRequested();
+            using var bgra = Mat.FromPixelData(source.Height, source.Width, MatType.CV_8UC4, source.Pixels);
+            var native = new Mat();
+            try
+            {
+                Cv2.CvtColor(bgra, native, ColorConversionCodes.BGRA2BGR);
+                using var resized = new Mat();
+                Cv2.Resize(native, resized, new Size(width, height), 0, 0, InterpolationFlags.Linear);
+                ct.ThrowIfCancellationRequested();
+                var tensor = ImageTensor(resized, width, detection: true);
+                return (native, tensor, clock.Elapsed.TotalMilliseconds);
+            }
+            catch { native.Dispose(); throw; }
+        });
+        internal (Mat Native, DenseTensor<float> Tensor, double Ms) Result => task.GetAwaiter().GetResult();
+        public void Dispose() => Result.Native.Dispose();
+    }
+
+    // Managed probabilities no longer depend on the detector. Join before outer session disposal or recovery.
+    sealed class DetectorCleanup(InferenceSession detector) : IDisposable
+    {
+        readonly Task task = Task.Run(detector.Dispose);
+        public void Dispose() => task.GetAwaiter().GetResult();
     }
 
     static List<DetectedRegion> CursorRegions(List<DetectedRegion> regions, Rect monitor, Native.Point cursor, CancellationToken ct)
@@ -359,31 +398,39 @@ internal sealed class PaddleOcr(OcrExecution execution = OcrExecution.Auto, Func
         FillTensor(image, width, detection, data, 0);
         return new(data, [1, 3, image.Height, width]);
     }
-    static void FillTensor(Mat image, int width, bool detection, float[] data, int offset)
+    static readonly float[][] DetectionPixels = new[] { (.485, .229), (.456, .224), (.406, .225) }
+        .Select(normalization => Enumerable.Range(0, 256)
+            .Select(pixel => (float)((pixel / 255d - normalization.Item1) / normalization.Item2)).ToArray()).ToArray();
+    static readonly float[] RecognitionPixels = Enumerable.Range(0, 256).Select(pixel => pixel / 127.5f - 1).ToArray();
+
+    internal static void FillTensor(Mat image, int width, bool detection, float[] data, int offset)
     {
         int imageWidth = image.Width, imageHeight = image.Height;
         int plane = width * imageHeight;
         var bytes = new byte[imageWidth * imageHeight * 3];
         Marshal.Copy(image.Data, bytes, 0, bytes.Length);
-        double[] means = [.485, .456, .406], deviations = [.229, .224, .225];
-        for (int y = 0; y < imageHeight; y++)
-            for (int x = 0; x < imageWidth; x++)
-                for (int channel = 0; channel < 3; channel++)
+        for (int channel = 0; channel < 3; channel++)
+        {
+            var values = detection ? DetectionPixels[channel] : RecognitionPixels;
+            for (int y = 0; y < imageHeight; y++)
+            {
+                int source = y * imageWidth * 3 + channel;
+                int target = offset + channel * plane + y * width;
+                for (int x = 0; x < imageWidth; x++)
                 {
-                    byte pixel = bytes[(y * imageWidth + x) * 3 + channel];
-                    data[offset + channel * plane + y * width + x] = detection
-                        ? (float)((pixel / 255d - means[channel]) / deviations[channel]) : pixel / 127.5f - 1;
+                    data[target + x] = values[bytes[source + x * 3]];
                 }
+            }
+        }
     }
 
     sealed record DetectedRegion(Point2f[] Quad, float Confidence);
-    static List<DetectedRegion> Regions(Tensor<float> map, int sourceWidth, int sourceHeight, float regionThreshold, CancellationToken ct)
+    static List<DetectedRegion> Regions(float[] probabilities, int width, int height,
+        int sourceWidth, int sourceHeight, float regionThreshold, CancellationToken ct)
     {
-        int height = map.Dimensions[2], width = map.Dimensions[3];
-        var probabilities = map.ToArray();
-        byte[] bitmap = probabilities.Select(p => (byte)(p > BitmapThreshold ? 255 : 0)).ToArray();
-        using var binary = new Mat(height, width, MatType.CV_8UC1);
-        Marshal.Copy(bitmap, 0, binary.Data, bitmap.Length);
+        using var probabilityImage = Mat.FromPixelData(height, width, MatType.CV_32FC1, probabilities);
+        using var binary = new Mat();
+        Cv2.Compare(probabilityImage, new Scalar(BitmapThreshold), binary, CmpTypes.GT);
         Cv2.FindContours(binary, out OpenCvSharp.Point[][] contours, out _, RetrievalModes.List, ContourApproximationModes.ApproxSimple);
         var result = new List<DetectedRegion>();
         foreach (var contour in contours.Take(3000))
