@@ -48,8 +48,8 @@ internal static partial class AgentChecks
             InvalidateRect(overlay.Hwnd, 0, false); UpdateWindow(overlay.Hwnd);
             var loadingPanel = overlay.Panel;
             Check(overlay.IsDefinitionLoading && overlay.ContextBounds.Width == 0 && overlay.TranslationBounds.Width == 0 &&
-                overlay.ContentOverflow == 0 && overlay.TranslationOverflow == 0 && overlay.CloseBounds.Width > 0,
-                "definition loading shows a skeleton with close available and no Context, translation or scroll targets");
+                overlay.ContentOverflow == 0 && overlay.TranslationOverflow == 0,
+                "definition loading shows a skeleton with no Context, translation or scroll targets");
             overlay.ViewState = overlay.ViewState with { Meaning = new string('x', 4000) };
             overlay.LayoutPanel();
             Check(overlay.Panel.Height == loadingPanel.Height,
@@ -135,12 +135,11 @@ internal static partial class AgentChecks
         await controller.ActivateAsync(new(40, 30));
         SendMessage(overlay.Hwnd, DefinitionOverlay.StateMessage, 0, 0);
         SendMessage(overlay.Hwnd, 0x000F, 0, 0);
-        var close = overlay.CloseBounds;
-        SendMessage(overlay.Hwnd, DefinitionOverlay.ClickMessage, overlay.Monitor.Left + (close.Left + close.Right) / 2, overlay.Monitor.Top + (close.Top + close.Bottom) / 2);
-        Check(!controller.State.IsOpen, "native close button dismisses the overlay without taking focus");
+        SendMessage(overlay.Hwnd, DefinitionOverlay.ClickMessage, overlay.Monitor.Left + overlay.Panel.Right - 34, overlay.Monitor.Top + overlay.Panel.Top + 30);
+        Check(controller.State.IsOpen, "clicking the former close button area leaves the definition open");
         await controller.ActivateAsync(new(900, 700));
         overlay.InvokeOnThread(() => { SendMessage(overlay.Hwnd, DefinitionOverlay.StateMessage, 0, 0); InvalidateRect(overlay.Hwnd, 0, false); UpdateWindow(overlay.Hwnd); });
-        Check(overlay.ViewState.Mode == LookupMode.Selection && overlay.ViewState.Context is null && overlay.Panel.Width == 0 && overlay.CloseBounds.Width == 0,
+        Check(overlay.ViewState.Mode == LookupMode.Selection && overlay.ViewState.Context is null && overlay.Panel.Width == 0,
             "selection shows grouped text containers until a lookup target is selected");
         Check(overlay.ContextBounds.Width == 0 && overlay.TranslationBounds.Width == 0 && overlay.RetryBounds.Width == 0 &&
             overlay.TranslationRetryBounds.Width == 0 && overlay.ContentUpBounds.Width == 0 && overlay.ContentDownBounds.Width == 0 &&

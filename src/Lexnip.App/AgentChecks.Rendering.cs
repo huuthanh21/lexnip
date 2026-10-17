@@ -32,7 +32,7 @@ internal static partial class AgentChecks
             for (int i = 0; i < 30; i++)
             {
                 var point = selection ? new Point(sample.X + i, sample.Y) : i % 2 == 0 ?
-                    new Point(overlay.CloseBounds.Left + 8, overlay.CloseBounds.Top + 8) : new Point(overlay.Panel.Left + 20, overlay.Panel.Top + 20);
+                    new Point(overlay.ContextBounds.Left + 8, overlay.ContextBounds.Top + 8) : new Point(overlay.Panel.Left + 20, overlay.Panel.Top + 20);
                 SendMessage(overlay.Hwnd, 0x0200, 0, (nint)((point.Y << 16) | (point.X & 0xffff)));
                 // Streaming and theme changes can repaint containers without a hover effect.
                 if (selection) InvalidateRect(overlay.Hwnd, 0, false);

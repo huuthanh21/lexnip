@@ -4,7 +4,7 @@ namespace Lexnip.App;
 
 internal sealed partial class DefinitionOverlay
 {
-    internal sealed record LayoutSnapshot(Rect Panel = default, Rect Retry = default, Rect Close = default,
+    internal sealed record LayoutSnapshot(Rect Panel = default, Rect Retry = default,
         HeaderLayout? Header = null, ScrollLayout? Content = null, Rect Translation = default,
         Rect TranslationRetry = default, ScrollLayout? Translated = null);
     internal sealed record HeaderItem(string Text, int Kind, Rect Bounds);
@@ -43,10 +43,9 @@ internal sealed partial class DefinitionOverlay
             return;
         }
         var retry = new Rect(panel.Left + Px(20), panel.Bottom - Px(52), Math.Min(panel.Left + Px(148), panel.Left + panel.Width / 2 - Px(8)), panel.Bottom - Px(16));
-        var close = new Rect(panel.Right - Px(52), panel.Top + Px(12), panel.Right - Px(16), panel.Top + Px(48));
         if (IsDefinitionLoading)
         {
-            Layout = new(panel, retry, close);
+            Layout = new(panel, retry);
             ContentOffset = TranslationOffset = 0;
             return;
         }
@@ -68,7 +67,7 @@ internal sealed partial class DefinitionOverlay
         var translated = ViewState.Context is not null && expandedTranslation ? LayoutScroll(translation, TranslationRuns(), TranslationOffset) : null;
         ContentOffset = content.Offset;
         TranslationOffset = translated?.Offset ?? 0;
-        Layout = new(panel, retry, close, header, content, translation, translationRetry, translated);
+        Layout = new(panel, retry, header, content, translation, translationRetry, translated);
     }
 
     ScrollLayout LayoutScroll(Rect area, List<TextRun> runs, int offset)

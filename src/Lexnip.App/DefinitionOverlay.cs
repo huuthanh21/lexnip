@@ -24,7 +24,6 @@ internal sealed partial class DefinitionOverlay : IDisposable
     internal LayoutSnapshot Layout { get; private set; } = new();
     internal Rect Panel => Layout.Panel;
     internal Rect RetryBounds => Layout.Retry;
-    internal Rect CloseBounds => Layout.Close;
     internal Rect ContextBounds => Layout.Content?.Context ?? default;
     internal bool ContextExpanded;
     double contextReveal = 1;
@@ -255,7 +254,6 @@ internal sealed partial class DefinitionOverlay : IDisposable
     }
     int HoverControl(Point point)
     {
-        if (CloseBounds.Contains(point)) return 1;
         if (ContextBounds.Contains(point)) return 2;
         if (ViewState.Error is not null && RetryBounds.Contains(point)) return 3;
         if (ViewState.Context is not null && ViewState.Translation is null && !ViewState.IsTranslationLoading && ViewState.TranslationError is null && TranslationBounds.Contains(point)) return 4;
@@ -271,7 +269,6 @@ internal sealed partial class DefinitionOverlay : IDisposable
     internal void HandleClick(Point screen)
     {
         var local = new Point(screen.X - Monitor.Left, screen.Y - Monitor.Top);
-        if (CloseBounds.Contains(local)) { controller.Dismiss(); return; }
         bool handled = false;
         SelectionClick(screen, ref handled); if (handled) return;
         if (IsDefinitionLoading)
@@ -334,12 +331,10 @@ internal sealed partial class DefinitionOverlay : IDisposable
         if (IsDefinitionLoading)
         {
             PaintDefinitionSkeleton(dc);
-            ButtonBox(dc, CloseBounds, "\uE8BB", false, true);
             return;
         }
-        var title = new Rect(Panel.Left + Px(18), Panel.Top + Px(10), CloseBounds.Left - Px(8), Panel.Top + Px(42));
+        var title = new Rect(Panel.Left + Px(18), Panel.Top + Px(10), Panel.Right - Px(18), Panel.Top + Px(42));
         Text(dc, title, DefinitionTitle(ViewState), 24, 600, palette.Text, 0x20 | 0x8000);
-        ButtonBox(dc, CloseBounds, "\uE8BB", false, true);
         PaintHeader(dc, Layout.Header!);
         ScrollRuns(dc, Layout.Content!);
         if (HasRetryFooter)
