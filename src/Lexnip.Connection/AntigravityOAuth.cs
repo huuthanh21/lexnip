@@ -137,12 +137,17 @@ public sealed partial class AntigravityConnection
             !tokens.TryGetProperty("token_type", out var type) || !string.Equals(type.GetString(), "Bearer", StringComparison.OrdinalIgnoreCase))
             throw Failure("antigravity_invalid_tokens", "Google returned incomplete sign-in credentials. Your previous connection is preserved.");
         return new(access, refresh, DateTimeOffset.UtcNow.AddSeconds(seconds), previous?.Project ?? "", previous?.Endpoint ?? DefaultEndpoint,
-            previous?.Email, clientId, clientSecret);
+            previous?.Email, clientId, clientSecret, previous?.GrantId ?? Guid.NewGuid().ToString("N"));
     }
     async Task<AntigravityAccount> CredentialsAsync(CancellationToken ct)
     {
         using var lease = await store.LockAsync(ct).ConfigureAwait(false);
         var account = store.Load() ?? throw Failure("antigravity_not_connected", "Connect Antigravity in Settings first.");
+        if (string.IsNullOrWhiteSpace(account.Email) && string.IsNullOrWhiteSpace(account.GrantId))
+        {
+            account = account with { GrantId = Guid.NewGuid().ToString("N") };
+            store.Save(account);
+        }
         if (account.ExpiresAt <= DateTimeOffset.UtcNow.AddMinutes(5))
         {
             try

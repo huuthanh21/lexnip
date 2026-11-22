@@ -42,6 +42,38 @@ internal static partial class AgentChecks
                 "Google credential directory has owner-only ACL");
             await connection.WarmAsync();
             Check(fixture.Inferences == 0 && fixture.TokenCalls == 1, "Google readiness never consumes an inference");
+            var catalog = await connection.ModelCatalogAsync();
+            Check(catalog.AccountKey == await connection.ModelCatalogAccountAsync() && !catalog.AccountKey.Contains("fixture") &&
+                catalog.Models.Select(m => m.Slug).SequenceEqual(new[] { "gemini-3.8-flash", "gemini-2.5-pro" }) && fixture.CatalogRequestValid &&
+                catalog.Models[0].DefaultModelSlug == AntigravityConnection.Model && catalog.Models[0].DefaultReasoning is null &&
+                catalog.Models[0].ReasoningOptions!.Select(x => (x.Effort, x.ModelSlug!)).SequenceEqual(new[] {
+                    ("low", "gemini-3.8-flash-low"), ("high", "gemini-3.8-flash-high") }),
+                "Google catalog groups corroborated variants, retains exact IDs and filters non-text entries");
+            CheckGeminiCatalogGroups();
+            var original = store.Load()!;
+            store.Save(original with { Email = "other@example.test" });
+            Check(await connection.ModelCatalogAccountAsync() != catalog.AccountKey, "Google catalog isolates accounts sharing a project");
+            store.Save(original with { Email = null });
+            var anonymousKey = await connection.ModelCatalogAccountAsync();
+            store.Save(original with { Email = null, GrantId = Guid.NewGuid().ToString("N") });
+            Check(anonymousKey != await connection.ModelCatalogAccountAsync(), "Google accounts without email use distinct grant IDs");
+            store.Save(original);
+            var variant = await connection.TranslateAsync(sample, model: "gemini-3.8-flash-high", reasoningEffort: "high");
+            using (var variantBody = JsonDocument.Parse(fixture.Bodies[^1]))
+                Check(variant.Model == "gemini-3.8-flash-high" && variant.ReasoningEffort == "high" &&
+                    variantBody.RootElement.GetProperty("model").GetString() == variant.Model &&
+                    !variantBody.RootElement.GetProperty("request").GetProperty("generationConfig").TryGetProperty("thinkingConfig", out _), "Google sends the selected native model ID unchanged");
+            var defaultWire = await connection.TranslateAsync(sample, model: AntigravityConnection.Model, reasoningEffort: "low");
+            using (var defaultBody = JsonDocument.Parse(fixture.Bodies[^1]))
+                Check(defaultWire.Model == AntigravityConnection.Model &&
+                    defaultBody.RootElement.GetProperty("request").GetProperty("generationConfig").GetProperty("thinkingConfig").GetProperty("thinkingBudget").GetInt32() == 0,
+                    "Google explicitly selected default wire model preserves disabled thinking");
+            var native = await connection.TranslateAsync(sample, model: "gemini-2.5-pro");
+            using (var nativeBody = JsonDocument.Parse(fixture.Bodies[^1]))
+                Check(native.Model == "gemini-2.5-pro" && native.ReasoningEffort is null &&
+                    !nativeBody.RootElement.GetProperty("request").GetProperty("generationConfig").TryGetProperty("thinkingConfig", out _), "Google native model uses provider reasoning defaults");
+            var unknown = await connection.TranslateAsync(sample, model: "gemini-future-custom", reasoningEffort: "unlisted");
+            Check(unknown.Model == "gemini-future-custom" && unknown.ReasoningEffort == "unlisted", "Google does not map or validate native IDs using a model policy");
 
             var stream = new DefinitionStream();
             var result = await connection.DefineAsync(sample, chunk => stream.Append(chunk));
@@ -166,10 +198,39 @@ internal static partial class AgentChecks
         finally { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
     }
 
+    static void CheckGeminiCatalogGroups()
+    {
+        var models = new AvailableModel[] {
+            new("gemini-new-zippy", "Gemini New (Zippy)"),
+            new("gemini-new-deep", "Gemini New (Deep)"),
+            new("gemini-new", "Gemini New"),
+            new("gemini-alone-low", "Gemini Alone Low"),
+            new("gemini-opaque-low", "gemini-opaque-low"),
+            new("gemini-opaque-high", "gemini-opaque-high"),
+            new("gemini-mismatch-low", "Gemini A Low"),
+            new("gemini-mismatch-high", "Gemini B High"),
+            new("gemini-other-deep", "Gemini Other Deep"),
+            new("gemini-other-zippy", "Gemini Other Zippy")
+        };
+        var grouped = GeminiModelDiscovery.Group(models);
+        var first = grouped[0];
+        Check(first.Slug == "gemini-new" && first.DefaultModelSlug == "gemini-new" && first.DefaultReasoning is null &&
+            first.ReasoningOptions!.Select(o => (o.Effort, o.ModelSlug!)).SequenceEqual(new[] {
+                ("zippy", "gemini-new-zippy"), ("deep", "gemini-new-deep") }),
+            "Google groups arbitrary named siblings and prefers a listed native base without claiming its default");
+        Check(grouped.Any(m => m.Slug == "gemini-alone-low" && m.ReasoningOptions is null) &&
+            grouped.Any(m => m.Slug == "gemini-opaque-low") && grouped.Any(m => m.Slug == "gemini-opaque-high") &&
+            grouped.Any(m => m.Slug == "gemini-mismatch-low") && grouped.Any(m => m.Slug == "gemini-mismatch-high"),
+            "Google leaves singleton, missing-name and conflicting-name entries ungrouped");
+        var other = grouped.Single(m => m.Slug == "gemini-other");
+        Check(other.DefaultModelSlug == "gemini-other-deep" && other.DefaultReasoning is null,
+            "Google uses the first listed variant when there is no native base and no known provider default");
+    }
+
     sealed class GoogleFixture : HttpMessageHandler
     {
         internal int TokenCalls, Inferences;
-        internal bool BadTokens, Revoked, AllGoogleHosts = true, BearerOnly = true;
+        internal bool BadTokens, Revoked, CatalogRequestValid, AllGoogleHosts = true, BearerOnly = true;
         internal Dictionary<string, string>? TokenFields;
         internal string? TranslationOutput;
         internal readonly List<string> Bodies = [];
@@ -187,6 +248,11 @@ internal static partial class AgentChecks
             BearerOnly &= request.Headers.Authorization?.Scheme == "Bearer" && !request.RequestUri.Query.Contains("key=");
             if (request.RequestUri.AbsolutePath.Contains("loadCodeAssist")) return Json("{\"cloudaicompanionProject\":{\"id\":\"fixture-project\"}}");
             if (request.RequestUri.AbsolutePath.Contains("userinfo")) return Json("{\"email\":\"fixture@example.test\"}");
+            if (request.RequestUri.AbsolutePath.Contains("fetchAvailableModels"))
+            {
+                CatalogRequestValid = request.Method == HttpMethod.Post && await request.Content!.ReadAsStringAsync(ct) == "{}" && request.Headers.TryGetValues("User-Agent", out var agents) && agents.Any(a => a.Contains("antigravity/cli"));
+                return Json("{\"models\":{\"gemini-3.8-flash-low\":{\"displayName\":\"Flash Low\"},\"gemini-3.8-flash-high\":{\"displayName\":\"Flash High\"},\"gemini-2.5-pro\":{},\"gemini-image\":{},\"gemini-embedding\":{},\"gemini-internal\":{\"isInternal\":true},\"claude-test\":{}}}");
+            }
             Inferences++;
             var body = await request.Content!.ReadAsStringAsync(ct); Bodies.Add(body);
             using var document = JsonDocument.Parse(body);

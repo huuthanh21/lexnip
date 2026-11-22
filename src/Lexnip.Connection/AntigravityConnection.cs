@@ -9,7 +9,8 @@ namespace Lexnip.Connection;
 // Direct, independent requests: no CLI, agent loop, tools or retained conversation.
 public sealed partial class AntigravityConnection : IDisposable
 {
-    public const string Model = "gemini-3.8-flash-low";
+    public const string FlashModel = "gemini-3.8-flash";
+    public const string Model = FlashModel + "-low";
     internal const string DefaultEndpoint = "https://daily-cloudcode-pa.googleapis.com";
     internal static readonly string[] Endpoints = [DefaultEndpoint, "https://daily-cloudcode-pa.sandbox.googleapis.com", "https://cloudcode-pa.googleapis.com"];
     readonly AntigravityStore store;
@@ -45,31 +46,89 @@ public sealed partial class AntigravityConnection : IDisposable
         await CredentialsAsync(operation.Token).ConfigureAwait(false);
     }
 
-    public async Task<InferenceResult> DefineAsync(LookupSample sample, Action<string>? delta = null, CancellationToken ct = default)
+    static string AccountKey(AntigravityAccount account) => CatalogIdentity.Key("google", !string.IsNullOrWhiteSpace(account.Email)
+        ? "email\0" + account.Email.Trim().ToLowerInvariant() : "grant\0" + account.GrantId);
+
+    public async Task<string?> ModelCatalogAccountAsync(CancellationToken ct = default)
     {
-        var result = await InferAsync(DefinitionFormat.Prompt, DefinitionFormat.Source(sample), delta, ct, DefinitionFormat.Schema(gemini: true), 512).ConfigureAwait(false);
+        using var lease = await store.LockAsync(ct).ConfigureAwait(false);
+        var account = store.Load();
+        if (account is null || string.IsNullOrWhiteSpace(account.RefreshToken)) return null;
+        if (string.IsNullOrWhiteSpace(account.Email) && string.IsNullOrWhiteSpace(account.GrantId))
+        {
+            account = account with { GrantId = Guid.NewGuid().ToString("N") };
+            store.Save(account);
+        }
+        return AccountKey(account);
+    }
+
+    public async Task<AccountModelCatalog> ModelCatalogAsync(CancellationToken ct = default)
+    {
+        using var operation = Operation(ct);
+        try
+        {
+            var account = await CredentialsAsync(operation.Token).ConfigureAwait(false);
+            using var request = ApiRequest(account.Endpoint, "fetchAvailableModels", account.AccessToken, new { });
+            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, operation.Token).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode) throw HttpFailure(response.StatusCode);
+            if (response.Content.Headers.ContentLength > 1_000_000) throw Failure("invalid_model_catalog", "The account model catalog has an unexpected format.");
+            using var stream = await response.Content.ReadAsStreamAsync(operation.Token).ConfigureAwait(false);
+            using var buffer = new MemoryStream();
+            var bytes = new byte[8192]; int count;
+            while ((count = await stream.ReadAsync(bytes, operation.Token).ConfigureAwait(false)) > 0)
+            {
+                if (buffer.Length + count > 1_000_000) throw Failure("invalid_model_catalog", "The account model catalog has an unexpected format.");
+                buffer.Write(bytes, 0, count);
+            }
+            using var document = JsonDocument.Parse(buffer.ToArray());
+            if (!document.RootElement.TryGetProperty("models", out var models) || models.ValueKind != JsonValueKind.Object)
+                throw Failure("invalid_model_catalog", "The account model catalog has an unexpected format.");
+            var available = new List<AvailableModel>();
+            foreach (var entry in models.EnumerateObject())
+            {
+                var id = entry.Name;
+                if (!id.StartsWith("gemini-", StringComparison.OrdinalIgnoreCase) || entry.Value.ValueKind != JsonValueKind.Object ||
+                    (entry.Value.TryGetProperty("isInternal", out var internalFlag) && internalFlag.ValueKind != JsonValueKind.False) ||
+                    new[] { "image", "audio", "video", "embedding", "embed", "tts", "speech", "live", "robotics", "vision" }.Any(x => id.Contains(x, StringComparison.OrdinalIgnoreCase))) continue;
+                if (available.Any(m => m.Slug == id)) continue;
+                var name = entry.Value.TryGetProperty("displayName", out var display) && display.ValueKind == JsonValueKind.String ? display.GetString() : null;
+                available.Add(new(id, name ?? id));
+            }
+            return new(AccountKey(account), GeminiModelDiscovery.Group(available));
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested && !lifetime.IsCancellationRequested)
+        { throw Failure("antigravity_timeout", "Gemini timed out. Retry the request."); }
+        catch (HttpRequestException) { throw Failure("antigravity_network", "Could not reach Antigravity. Check your connection and Retry."); }
+        catch (Exception error) when (error is JsonException or InvalidOperationException or IOException)
+        { throw Failure("invalid_model_catalog", "The account model catalog has an unexpected format."); }
+    }
+
+    public async Task<InferenceResult> DefineAsync(LookupSample sample, Action<string>? delta = null, CancellationToken ct = default, string? model = null, string? reasoningEffort = null)
+    {
+        var result = await InferAsync(DefinitionFormat.Prompt, DefinitionFormat.Source(sample), delta, ct, DefinitionFormat.Schema(gemini: true), 512, model, reasoningEffort).ConfigureAwait(false);
         return result with { Definition = DefinitionFormat.Parse(result.Text, sample.Word) };
     }
-    public async Task<InferenceResult> TranslateAsync(LookupSample sample, CancellationToken ct = default)
+    public async Task<InferenceResult> TranslateAsync(LookupSample sample, CancellationToken ct = default, string? model = null, string? reasoningEffort = null)
     {
-        var result = await InferAsync(TranslationPrompt.Instruction, TranslationPrompt.Source(sample), null, ct, TranslationPrompt.Schema, 1024).ConfigureAwait(false);
+        var result = await InferAsync(TranslationPrompt.Instruction, TranslationPrompt.Source(sample), null, ct, TranslationPrompt.Schema, 1024, model, reasoningEffort).ConfigureAwait(false);
         var translation = TranslationPrompt.Parse(result.Text);
         return result with { Text = translation.Text, TranslationHighlight = translation.Highlight };
     }
 
-    async Task<InferenceResult> InferAsync(string instruction, string source, Action<string>? delta, CancellationToken ct, object responseSchema, int maxOutputTokens)
+    async Task<InferenceResult> InferAsync(string instruction, string source, Action<string>? delta, CancellationToken ct, object responseSchema, int maxOutputTokens, string? model, string? reasoningEffort)
     {
+        var wireModel = model ?? Model;
         var timer = Stopwatch.StartNew();
         using var operation = Operation(ct);
         try
         {
             var account = await CredentialsAsync(operation.Token).ConfigureAwait(false);
-            using var request = ApiRequest(account.Endpoint, "streamGenerateContent?alt=sse", account.AccessToken, BuildRequest(account.Project, instruction, source, responseSchema, maxOutputTokens));
+            using var request = ApiRequest(account.Endpoint, "streamGenerateContent?alt=sse", account.AccessToken, BuildRequest(account.Project, instruction, source, responseSchema, maxOutputTokens, wireModel, wireModel == Model));
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, operation.Token).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode) throw HttpFailure(response.StatusCode);
             using var stream = await response.Content.ReadAsStreamAsync(operation.Token).ConfigureAwait(false);
             var result = await ReadStreamAsync(stream, timer, delta, operation.Token).ConfigureAwait(false);
-            return result with { Model = Model, ReasoningEffort = "low" };
+            return result with { Model = wireModel, ReasoningEffort = reasoningEffort };
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested && !lifetime.IsCancellationRequested)
         { throw Failure("antigravity_timeout", "Gemini timed out. Retry the request."); }
@@ -78,22 +137,20 @@ public sealed partial class AntigravityConnection : IDisposable
         { throw Failure("antigravity_invalid_response", "Antigravity returned an unexpected response. Retry the request."); }
     }
 
-    internal static object BuildRequest(string project, string instruction, string source, object responseSchema, int maxOutputTokens)
+    internal static object BuildRequest(string project, string instruction, string source, object responseSchema, int maxOutputTokens, string model = Model, bool disableThinking = true)
     {
         var trajectory = Guid.NewGuid().ToString();
+        var generationConfig = new Dictionary<string, object> { ["maxOutputTokens"] = maxOutputTokens, ["responseMimeType"] = "application/json", ["responseSchema"] = responseSchema };
+        if (disableThinking) generationConfig["thinkingConfig"] = new { includeThoughts = false, thinkingBudget = 0 };
         return new
         {
-            project, model = Model, requestType = "agent", userAgent = "antigravity",
+            project, model, requestType = "agent", userAgent = "antigravity",
             requestId = $"agent/{Guid.NewGuid()}/{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}/{trajectory}/1",
             request = new
             {
                 systemInstruction = new { role = "user", parts = new[] { new { text = instruction } } },
                 contents = new[] { new { role = "user", parts = new[] { new { text = source } } } },
-                generationConfig = new
-                {
-                    maxOutputTokens, thinkingConfig = new { includeThoughts = false, thinkingBudget = 0 },
-                    responseMimeType = "application/json", responseSchema
-                },
+                generationConfig,
                 sessionId = System.Security.Cryptography.RandomNumberGenerator.GetInt32(1, int.MaxValue).ToString(System.Globalization.CultureInfo.InvariantCulture),
                 labels = new { last_step_index = "0", request_id = trajectory + "-0", trajectory_id = trajectory,
                     used_claude = "false", used_claude_conservative = "false", used_non_gemini_model = "false" }
@@ -165,6 +222,6 @@ public sealed partial class AntigravityConnection : IDisposable
         HttpStatusCode.Unauthorized => Failure("antigravity_auth", "Reconnect Antigravity in Settings, then Retry."),
         HttpStatusCode.Forbidden => Failure("antigravity_permission", "Antigravity access was denied. Check account verification and model access in Antigravity, then Retry."),
         HttpStatusCode.TooManyRequests => new("limit", "antigravity_quota", "Antigravity usage is limited. Wait for your account allowance to reset, then Retry."),
-        _ => Failure("antigravity_request_failed", "Antigravity could not complete the request. Retry.")
+        _ => new ConnectionFailure("inference", "antigravity_request_failed", "Antigravity could not complete the request. Retry.", (int)status)
     };
 }

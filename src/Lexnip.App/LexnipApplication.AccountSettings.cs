@@ -85,6 +85,12 @@ public sealed partial class LexnipApplication
             account.Busy = false;
             if (!quitting)
             {
+                if (failure is null)
+                {
+                    var provider = account == geminiAccount ? "Antigravity" : "ChatGPT";
+                    if (signOut) Catalog(provider).Disconnect(() => ModelCatalogChanged(provider));
+                    else RefreshModelCatalog(provider);
+                }
                 await RefreshAccountAsync(account);
                 if (failure is not null) account.Status.Text = failure;
             }

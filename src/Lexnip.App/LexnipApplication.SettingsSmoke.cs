@@ -19,6 +19,15 @@ public sealed partial class LexnipApplication
             if (providerSelector.SelectedIndex != (providerChoice.Provider == "ChatGPT" ? 1 : 0))
                 throw new InvalidOperationException("Saved provider is not selected in Settings.");
             report += "PASS Settings selects the saved language provider without consent or inference.\n";
+            foreach (var controls in new[] { definitionModels!, translationModels! })
+            {
+                var picker = GetModelPickerState(controls.Translation);
+                if (controls.Model.SelectedItem is not Microsoft.UI.Xaml.Controls.ComboBoxItem { Tag: ModelPickerOption model } || model.Value != picker.Preference.Model ||
+                    controls.Reasoning.SelectedItem is not Microsoft.UI.Xaml.Controls.ComboBoxItem { Tag: ModelPickerOption effort } || effort.Value != picker.Preference.Reasoning ||
+                    controls.Model.IsEnabled || controls.Reasoning.IsEnabled || controls.Restore.IsEnabled)
+                    throw new InvalidOperationException("The selected models or reasoning are not visible in diagnostic Settings.");
+            }
+            report += "PASS both actions show their selected model and reasoning without loading a catalog.\n";
             if (!providerSelector.Items.Cast<string>().SequenceEqual(new[] { "Gemini", "ChatGPT" }) ||
                 providerSelector.IsEnabled || geminiAccount.SignIn.IsEnabled || chatGptAccount.SignIn.IsEnabled ||
                 geminiAccount.SignOut.IsEnabled || chatGptAccount.SignOut.IsEnabled)

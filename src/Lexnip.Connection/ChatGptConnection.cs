@@ -236,9 +236,22 @@ public sealed class ChatGptConnection : IDisposable
         return account;
     }
 
-    public async Task<IReadOnlyList<AvailableModel>> ModelsAsync(CancellationToken ct = default)
+    private static string AccountKey(SavedAccount account) => CatalogIdentity.Key("chatgpt", account.Issuer + "\0" + account.Subject);
+
+    public async Task<string?> ModelCatalogAccountAsync(CancellationToken ct = default)
+    {
+        using var lease = await store.LockAsync(ct);
+        var state = store.Load();
+        var account = state.Accounts.FirstOrDefault(a => a.ClientId == state.ActiveClientId);
+        return account is { Subject.Length: > 0, RefreshToken.Length: > 0, PlanEnabled: true } ? AccountKey(account) : null;
+    }
+
+    public async Task<IReadOnlyList<AvailableModel>> ModelsAsync(CancellationToken ct = default) => (await ModelCatalogAsync(ct)).Models;
+
+    public async Task<AccountModelCatalog> ModelCatalogAsync(CancellationToken ct = default)
     {
         var account = await CredentialsAsync(ct);
+        if (string.IsNullOrWhiteSpace(account.Subject)) throw new ConnectionFailure("connection", "invalid_identity", "Reconnect ChatGPT to load models.");
         using var request = new HttpRequestMessage(HttpMethod.Get, "https://api.openai.com/v1/models");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", account.AccessToken);
         using var response = await http.SendAsync(request, ct);
@@ -247,19 +260,28 @@ public sealed class ChatGptConnection : IDisposable
         using var document = JsonDocument.Parse(body);
         if (!document.RootElement.TryGetProperty("models", out var models) || models.ValueKind != JsonValueKind.Array)
             throw new ConnectionFailure("inference", "invalid_model_catalog", "The account model catalog has an unexpected format.");
-        return models.EnumerateArray().Where(m => ProviderProtocol.String(m, "visibility") == "list")
-            .Select(m => new AvailableModel(ProviderProtocol.String(m, "slug"), ProviderProtocol.String(m, "display_name")))
+        var available = models.EnumerateArray().Where(m => ProviderProtocol.String(m, "visibility") == "list")
+            .Select(m => ChatGptReasoningCatalog.ParseModel(m))
             .Where(m => m.Slug.Length > 0).ToArray();
+        if (available.Any(m => m.ReasoningOptions is null || m.DefaultReasoning is null))
+        {
+            var supplement = await ChatGptReasoningCatalog.LoadAsync(http, ct).ConfigureAwait(false);
+            available = available.Select(m => ChatGptReasoningCatalog.Supplement(m, supplement)).ToArray();
+        }
+        return new AccountModelCatalog(AccountKey(account), available);
     }
 
     public async Task SelectModelAsync(string model, CancellationToken ct = default, string? reasoningEffort = null)
     {
-        var effort = ModelPolicy.ValidateEffort(model, reasoningEffort);
+        var effort = reasoningEffort;
         var status = await StatusAsync(ct);
         var selected = status.Accounts.FirstOrDefault(a => a.ClientId == status.ActiveClientId);
         if (selected?.Model == model && selected.ReasoningEffort == effort) return;
         var available = await ModelsAsync(ct);
-        if (!available.Any(m => m.Slug == model)) throw new ConnectionFailure("inference", "model_not_available", "Select a model from this account's current catalog.");
+        var selectedModel = available.FirstOrDefault(m => m.Slug == model);
+        if (selectedModel is null) throw new ConnectionFailure("inference", "model_not_available", "Select a model from this account's current catalog.");
+        if (effort is not null && (selectedModel.ReasoningOptions is null || !selectedModel.ReasoningOptions.Any(o => o.Effort == effort)))
+            throw new ConnectionFailure("inference", "unsupported_reasoning_effort", "Select a reasoning setting from this model's current catalog.");
         using var lease = await store.LockAsync(ct);
         var state = store.Load();
         if (state.ActiveClientId != status.ActiveClientId) throw new ConnectionFailure("connection", "account_changed", "The active account changed; reload models.");
@@ -292,8 +314,7 @@ public sealed class ChatGptConnection : IDisposable
         {
             ["model"] = selectedModel, ["input"] = new[] { new { role = "user", content = input } }, ["store"] = false, ["stream"] = true
         };
-        var effort = ModelPolicy.ValidateEffort(selectedModel, reasoningEffort ??
-            (selectedModel == account.Model ? account.ModelEffort : null));
+        var effort = reasoningEffort ?? (model is null && selectedModel == account.Model ? account.ModelEffort : null);
         if (effort is not null) body["reasoning"] = new { effort };
         if (textConfig is not null) body["text"] = textConfig;
         request.Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json");

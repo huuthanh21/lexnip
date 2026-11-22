@@ -72,6 +72,7 @@ internal static partial class AgentChecks
             store.Save(state);
             using var fresh = new ChatGptConnection(new SettingsHttp(), store.DirectoryPath);
             Check((await fresh.ModelsAsync()).Single().Slug == "gpt-6-luna", "isolated reconnected credentials work in a fresh connection instance");
+            await RunModelChecksAsync(directory);
         }
         finally { Directory.Delete(directory, true); }
     }
@@ -82,7 +83,7 @@ internal static partial class AgentChecks
         {
             Calls++;
             if (request.Headers.Authorization?.Parameter != "synthetic-access") throw new InvalidOperationException("Unexpected synthetic credential.");
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"models\":[{\"slug\":\"gpt-6-luna\",\"display_name\":\"Luna\",\"visibility\":\"list\"}]}") });
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"models\":[{\"slug\":\"gpt-6-luna\",\"display_name\":\"Luna\",\"visibility\":\"list\",\"default_reasoning_level\":\"balanced\",\"supported_reasoning_levels\":[{\"effort\":\"balanced\"},{\"effort\":\"fast\"}]}]}") });
         }
     }
 }

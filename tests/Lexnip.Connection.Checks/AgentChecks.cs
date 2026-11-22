@@ -116,12 +116,45 @@ internal static partial class AgentChecks
             Check(store.Load().Accounts[0].ClientId == "oaiapp_fixture" && store.Load().Accounts[0].Subject == "fixture-sub", "renewal retains registration identity");
             var models = await connection.ModelsAsync();
             Check(models.Count == 2 && models[0].Slug == "model-fixture" && models[1].Slug == "other-fixture", "current model catalog order and visibility");
+            Check(models[0].DefaultReasoning == "novel" && models[0].ReasoningOptions!.Single().Effort == "novel", "account metadata preserves new effort names");
+            Check(models[1].DefaultReasoning == "future" && models[1].ReasoningOptions!.Select(o => o.Effort).SequenceEqual(new[] { "future", "other" }), "exact slug Codex supplement excludes agent-only ultra");
+            Check(handler.PublicCalls > 0 && handler.PublicUnauthenticated, "public catalog request carries no account authorization");
+            handler.PublicFailure = true;
+            var fallbackFailure = await connection.ModelsAsync();
+            Check(fallbackFailure.Count == 2 && fallbackFailure[1].ReasoningOptions is null && fallbackFailure[0].DefaultReasoning == "novel", "failed public catalog leaves account models and metadata intact");
+            handler.PublicFailure = false;
+            handler.PublicMalformed = true;
+            Check((await connection.ModelsAsync())[1].ReasoningOptions is null, "malformed public catalog leaves account models intact");
+            handler.PublicMalformed = false;
+            handler.PublicOversized = true;
+            Check((await connection.ModelsAsync())[1].ReasoningOptions is null, "oversized public catalog leaves account models intact");
+            handler.PublicOversized = false;
+            using (var cancelled = new CancellationTokenSource())
+            {
+                cancelled.Cancel();
+                using var publicClient = new HttpClient(handler, disposeHandler: false);
+                try { await ChatGptReasoningCatalog.LoadAsync(publicClient, cancelled.Token); throw new InvalidOperationException("Expected cancellation."); }
+                catch (OperationCanceledException) { Check(true, "public catalog preserves caller cancellation"); }
+            }
+            var catalog = await connection.ModelCatalogAsync();
+            Check(catalog.AccountKey == await connection.ModelCatalogAccountAsync() && !catalog.AccountKey.Contains("fixture"), "ChatGPT catalog returns opaque authenticated account key");
+            var identityState = store.Load();
+            identityState.Accounts[0].Subject = "other-subject";
+            using (await store.LockAsync(default)) store.Save(identityState);
+            Check(await connection.ModelCatalogAccountAsync() != catalog.AccountKey, "ChatGPT catalog isolates subjects");
+            identityState.Accounts[0].Subject = "fixture-sub";
+            identityState.Accounts[0].Issuer = "https://other-issuer.test";
+            using (await store.LockAsync(default)) store.Save(identityState);
+            Check(await connection.ModelCatalogAccountAsync() != catalog.AccountKey, "ChatGPT catalog isolates issuers");
+            identityState.Accounts[0].Issuer = "https://auth.openai.com";
+            using (await store.LockAsync(default)) store.Save(identityState);
             await connection.SelectModelAsync("model-fixture");
             var modelCalls = handler.ModelCalls;
             await connection.SelectModelAsync("model-fixture");
             Check(handler.ModelCalls == modelCalls, "unchanged selected model avoids per-click catalog reload");
-            Reject(() => ModelPolicy.ValidateEffort("gpt-6.1-sol", "none"), "reject unsupported no-reasoning setting for Sol");
-            Check(ModelPolicy.ValidateEffort("gpt-6-luna", "none") == "none", "verified Luna no-reasoning setting available");
+            await RejectAsync(() => connection.SelectModelAsync("model-fixture", reasoningEffort: "wrong"), "unsupported_reasoning_effort", "selection rejects effort absent from catalog");
+            await connection.SelectModelAsync("model-fixture", reasoningEffort: "novel");
+            await connection.SelectModelAsync("model-fixture");
             var result = await connection.DefineAsync(sample);
             Check(handler.Input == DefinitionFormat.Prompt + "\nWord:\n" + sample.Word + "\n\nContext:\n" + sample.Context,
                 "ChatGPT definition sends the lookup target and complete context as plain text");
@@ -148,6 +181,15 @@ internal static partial class AgentChecks
                 "ChatGPT translation sends the complete captured context and selected word");
             Check(translated.Text.Contains("ý chí") && translated.TranslationHighlight == new TranslationHighlight(5, "ý chí") && handler.Inferences == 2,
                 "separate clicked translation returns UTF-8 text and its Vietnamese target");
+            var selectedState = store.Load();
+            selectedState.Accounts[0].Model = "gpt-6-luna"; selectedState.Accounts[0].ModelEffort = "high";
+            using (await store.LockAsync(default)) store.Save(selectedState);
+            var explicitResult = await connection.TranslateAsync(sample, model: "gpt-6-luna");
+            Check(explicitResult.ReasoningEffort is null && handler.LastEffort is null, "explicit ChatGPT model leaves provider default when effort omitted");
+            var savedResult = await connection.TranslateAsync(sample);
+            Check(savedResult.ReasoningEffort == "high" && handler.LastEffort == "high", "implicit ChatGPT model retains saved effort");
+            selectedState.Accounts[0].Model = "model-fixture"; selectedState.Accounts[0].ModelEffort = null;
+            using (await store.LockAsync(default)) store.Save(selectedState);
             Check(handler.SafeBody, "store false, stream true, only public Responses route");
             Check(handler.SafeDefinitionSchema && handler.SafeTranslationSchema, "definitions and translations use strict schemas with every field required and no extra properties");
             handler.TranslationOutput = "{\"translation\":\"  Bằng <lookup>ý chí</lookup> của mình.  \"}";
@@ -195,6 +237,7 @@ internal static partial class AgentChecks
             var deniedState = store.Load(); deniedState.Accounts[0].Scopes = [];
             using (await store.LockAsync(default)) store.Save(deniedState);
             await RejectAsync(async () => await connection.ModelsAsync(), "plan_scope_missing", "identity alone does not grant inference");
+            Check(await connection.ModelCatalogAccountAsync() is null, "ChatGPT catalog account requires plan rights");
             using (await store.LockAsync(default)) store.Save(state);
             using var broken = new ChatGptConnection(new FixtureHandler { RefreshError = "invalid_grant" }, directory);
             await RejectAsync(async () => await broken.RenewAsync(true), "invalid_grant", "terminal renewal failure requires consent");
@@ -256,10 +299,16 @@ internal static partial class AgentChecks
         internal int Refreshes;
         internal int Inferences;
         internal int ModelCalls;
+        internal int PublicCalls;
+        internal bool PublicUnauthenticated = true;
+        internal bool PublicFailure;
+        internal bool PublicMalformed;
+        internal bool PublicOversized;
         internal bool SafeBody = true;
         internal bool SafeDefinitionSchema = true;
         internal bool SafeTranslationSchema = true;
         internal string Input = "";
+        internal string? LastEffort;
         internal string? TranslationOutput;
         internal string? RefreshError;
         internal bool TemporaryFailure;
@@ -276,17 +325,27 @@ internal static partial class AgentChecks
                 if (RefreshError is not null) return Response("{\"error\":\"" + RefreshError + "\"}", HttpStatusCode.BadRequest);
                 return Response("{\"access_token\":\"replacement-access\",\"refresh_token\":\"replacement-fixture\",\"token_type\":\"Bearer\",\"expires_in\":3600,\"scope\":\"chatgpt.tokens.use.direct offline_access\"}");
             }
+            if (request.RequestUri.AbsoluteUri == ChatGptReasoningCatalog.Url)
+            {
+                PublicCalls++;
+                PublicUnauthenticated &= request.Headers.Authorization is null && !request.Headers.Contains("Cookie");
+                if (PublicFailure) return Response("outage", HttpStatusCode.ServiceUnavailable);
+                if (PublicMalformed) return Response("not json");
+                if (PublicOversized) return Response(new string('x', 4_000_001));
+                return Response("{\"models\":[{\"slug\":\"other-fixture\",\"default_reasoning_level\":\"future\",\"supported_reasoning_levels\":[{\"effort\":\"future\"},{\"effort\":\"other\"},{\"effort\":\"ultra\"}]},{\"slug\":\"not-available\",\"default_reasoning_level\":\"other\",\"supported_reasoning_levels\":[{\"effort\":\"other\"}]}]}");
+            }
             if (request.Headers.Authorization?.Parameter != "replacement-access") throw new InvalidOperationException("Wrong bearer after renewal.");
             if (request.RequestUri.AbsolutePath == "/v1/models")
             {
                 ModelCalls++;
-                return Response("{\"models\":[{\"slug\":\"model-fixture\",\"display_name\":\"Fixture\",\"visibility\":\"list\"},{\"slug\":\"hidden\",\"visibility\":\"hide\"},{\"slug\":\"other-fixture\",\"display_name\":\"Other\",\"visibility\":\"list\"}]}");
+                return Response("{\"models\":[{\"slug\":\"model-fixture\",\"display_name\":\"Fixture\",\"visibility\":\"list\",\"default_reasoning_level\":\"novel\",\"supported_reasoning_levels\":[{\"effort\":\"novel\"}]},{\"slug\":\"hidden\",\"visibility\":\"hide\"},{\"slug\":\"other-fixture\",\"display_name\":\"Other\",\"visibility\":\"list\"}]}");
             }
             if (request.RequestUri.AbsoluteUri != "https://api.openai.com/v1/responses") throw new InvalidOperationException("Unexpected inference route.");
             Inferences++;
             var body = await request.Content!.ReadAsStringAsync(ct);
             using var doc = JsonDocument.Parse(body);
             Input = doc.RootElement.GetProperty("input")[0].GetProperty("content").GetString()!;
+            LastEffort = doc.RootElement.TryGetProperty("reasoning", out var reasoning) ? reasoning.GetProperty("effort").GetString() : null;
             SafeBody &= !doc.RootElement.GetProperty("store").GetBoolean() && doc.RootElement.GetProperty("stream").GetBoolean();
             var translating = body.Contains("lexnip_translation");
             if (translating)

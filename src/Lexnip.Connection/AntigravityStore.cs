@@ -6,7 +6,7 @@ namespace Lexnip.Connection;
 
 public sealed record AntigravityStatus(bool Connected, string? Email, DateTimeOffset? ExpiresAt);
 internal sealed record AntigravityAccount(string AccessToken, string RefreshToken, DateTimeOffset ExpiresAt,
-    string Project, string Endpoint, string? Email, string ClientId, string ClientSecret);
+    string Project, string Endpoint, string? Email, string ClientId, string ClientSecret, string? GrantId = null);
 
 // Separate from ChatGPT credentials; reuse the protected directory/locking implementation only.
 internal sealed class AntigravityStore

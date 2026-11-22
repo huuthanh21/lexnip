@@ -6,7 +6,16 @@ public record AccountStatus(string ClientId, string Email, bool PlanEnabled, boo
     public string Label => $"{Email} · {ClientId}";
 }
 public record ConnectionStatus(string HostId, string? ActiveClientId, IReadOnlyList<AccountStatus> Accounts);
-public record AvailableModel(string Slug, string DisplayName);
+public record ModelReasoningOption(string Effort, string? ModelSlug = null);
+public record AvailableModel(string Slug, string DisplayName, string? DefaultReasoning = null,
+    IReadOnlyList<ModelReasoningOption>? ReasoningOptions = null, string? DefaultModelSlug = null);
+public record AccountModelCatalog(string AccountKey, IReadOnlyList<AvailableModel> Models);
+
+internal static class CatalogIdentity
+{
+    internal static string Key(string provider, string identity) => Convert.ToHexString(
+        System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(provider + "\0" + identity))).ToLowerInvariant();
+}
 public record LookupSample(string Word, string Context, int TargetStart = -1);
 public record TranslationHighlight(int Start, string Text);
 public record InferenceResult(string Text, double FirstTextMs, double CompletedMs, string? RequestId, string? Model = null, string? ReasoningEffort = null, WordDefinition? Definition = null, TranslationHighlight? TranslationHighlight = null);

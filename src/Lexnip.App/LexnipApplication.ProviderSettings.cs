@@ -17,13 +17,14 @@ public sealed partial class LexnipApplication
         providerFeedback = new InfoBar { IsOpen = false, IsClosable = true, Severity = InfoBarSeverity.Error };
         providerSelector.SelectionChanged += (_, _) =>
         {
-            var choice = new ProviderChoice(providerSelector.SelectedIndex == 1 ? "ChatGPT" : "Antigravity");
+            var choice = providerChoice with { Provider = providerSelector.SelectedIndex == 1 ? "ChatGPT" : "Antigravity" };
             if (choice == providerChoice) return;
             try
             {
                 providerSettings.Save(choice);
                 Controller!.Dismiss(); providerChoice = choice; languageProvider!.Configure(choice);
                 providerFeedback.IsOpen = false;
+                RenderModelSettings();
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
@@ -33,6 +34,7 @@ public sealed partial class LexnipApplication
             }
         };
         content.Children.Add(SettingsDesign.Row("\uE8F2", "Definitions and translation", providerSelector));
+        InitializeModelSettings(content);
         content.Children.Add(providerFeedback);
         panel.Children.Add(SettingsDesign.Card(content));
         providerSelector.IsEnabled = !AccountChangesDisabled;

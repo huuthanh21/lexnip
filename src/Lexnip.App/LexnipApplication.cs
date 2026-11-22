@@ -82,6 +82,7 @@ public sealed partial class LexnipApplication : Application
             quit.HorizontalAlignment = HorizontalAlignment.Right;
             panel.Children.Add(quit);
             startupStage = "tray"; Tray = new(ShowSettings, Quit); startupStage = "ready";
+            StartModelDiscovery();
         }
         catch (Exception error)
         { status.Text = error.Message; status.Visibility = Visibility.Visible; AppEvidence.Write("startup-prerequisite-failure", error.GetType().Name); Environment.ExitCode = 1; }
@@ -194,12 +195,12 @@ public sealed partial class LexnipApplication : Application
                 if (before.HostId != after.HostId || before.ActiveClientId != after.ActiveClientId || account!.Email != afterAccount.Email || account.Model != afterAccount.Model || account.ReasoningEffort != afterAccount.ReasoningEffort)
                     throw new InvalidOperationException("Application/account identity changed.");
             }
-            var definitionModel = providerChoice.Provider == "Antigravity" ? AntigravityConnection.Model : "gpt-6-luna";
-            var translationModel = providerChoice.Provider == "Antigravity" ? AntigravityConnection.Model : "gpt-6.1-sol";
+            var definitionModel = ModelSelection.Resolve(providerChoice, false, []);
+            var translationModel = ModelSelection.Resolve(providerChoice, true, []);
             var report = $"PASS real integrated direct and selection definitions plus clicked Vietnamese translations; provider={providerChoice.Provider}; 4 real requests; own-process controlled text; exactly two monitor captures/OCR; no inference on away activation; no translation before click; existing provider sign-in reused without consent.\n" +
-                $"Definition model={definitionModel}; effort={(providerChoice.Provider == "Antigravity" ? "low" : "none")}; directCaptureMs={state.Snapshot.CaptureMs:F1}; directOcrMs={state.Snapshot.OcrMs:F1}; directTotalOcrMs={state.Snapshot.TotalMs:F1}; directFirstMeaningMs={state.FirstMeaningMs:F1}; directCompletedMs={directCompletedMs:F1}; selectionTotalOcrMs={selectionState.Snapshot!.TotalMs:F1}; selectionFirstMeaningMs={selectionState.FirstMeaningMs:F1}.\n" +
+                $"Definition model={definitionModel.Id}; effort={definitionModel.Effort ?? "automatic"}; directCaptureMs={state.Snapshot.CaptureMs:F1}; directOcrMs={state.Snapshot.OcrMs:F1}; directTotalOcrMs={state.Snapshot.TotalMs:F1}; directFirstMeaningMs={state.FirstMeaningMs:F1}; directCompletedMs={directCompletedMs:F1}; selectionTotalOcrMs={selectionState.Snapshot!.TotalMs:F1}; selectionFirstMeaningMs={selectionState.FirstMeaningMs:F1}.\n" +
                 "Validated definition fields and original synthetic sentence rendered in the controlled fixture. Overall V1 acceptance is recorded in docs/v1-release.md.\n";
-            report += $"Translation model={translationModel}; effort=low; directMs={translationMs:F1}; selectionMs={selectionTranslationMs:F1}; English definitions/source unchanged in both modes.\n";
+            report += $"Translation model={translationModel.Id}; effort={translationModel.Effort ?? "automatic"}; directMs={translationMs:F1}; selectionMs={selectionTranslationMs:F1}; English definitions/source unchanged in both modes.\n";
             SendMessage(Overlay.Hwnd, DefinitionOverlay.DismissMessage, 0, 0);
             await Task.Delay(100);
             if (Controller.State.IsOpen || IsWindowVisible(Overlay.Hwnd)) throw new InvalidOperationException("Selection dismissal failed.");

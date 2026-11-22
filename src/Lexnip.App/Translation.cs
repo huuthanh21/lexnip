@@ -18,12 +18,6 @@ internal interface ITranslationProvider
     Task<InferenceResult> TranslateAsync(LookupSample sample, CancellationToken ct);
 }
 
-internal sealed class ChatGptTranslationProvider(ChatGptConnection connection) : ITranslationProvider
-{
-    public Task<InferenceResult> TranslateAsync(LookupSample sample, CancellationToken ct) =>
-        connection.TranslateAsync(sample, ct: ct, model: "gpt-6.1-sol", reasoningEffort: "low");
-}
-
 internal sealed partial class LookupController
 {
     internal ITranslationProvider? TranslationProvider { get; set; }

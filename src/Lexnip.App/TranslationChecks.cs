@@ -29,8 +29,9 @@ internal static partial class AgentChecks
         var saved = initialStatus.Accounts.SingleOrDefault(a => a.ClientId == initialStatus.ActiveClientId);
         if (saved is null || !saved.PlanEnabled || !saved.Renewable)
             throw new InvalidOperationException("Existing renewable plan connection unavailable for native translation smoke.");
-        using var controller = new LookupController(new TranslationCapture(snapshot), new TranslationDefinitionProvider())
-        { TranslationProvider = new ChatGptTranslationProvider(connection) };
+        using var language = new LanguageProvider(connection);
+        language.Configure(new("ChatGPT"));
+        using var controller = new LookupController(new TranslationCapture(snapshot), new TranslationDefinitionProvider()) { TranslationProvider = language };
         using var overlay = new DefinitionOverlay(controller)
         { Monitor = monitor, Cursor = cursor, Scale = 1 };
         overlay.Start(installHooks: false);
@@ -96,9 +97,9 @@ internal static partial class AgentChecks
         var finalStatus = await connection.StatusAsync();
         if (initialStatus.HostId != finalStatus.HostId || initialStatus.ActiveClientId != finalStatus.ActiveClientId)
             throw new InvalidOperationException("Translation smoke changed the saved connection identity.");
-        AppEvidence.Write("translation-native-smoke", $"PASS direct visible overlay; model=gpt-6.1-sol; effort=low; elapsedMs={translationTimer.Elapsed.TotalMilliseconds:F1}; sourceChars={expectedSource.Length}; measuredContentHeight={requiredHeight}; availableContentHeight={availableHeight}; translationHeight={translationRequiredHeight}; translationAvailable={availableTranslationHeight}; panelHeight={overlay.Panel.Height}; connectionPreserved=True");
+        AppEvidence.Write("translation-native-smoke", $"PASS direct visible overlay; model=gpt-6.1-sol; effort=automatic; elapsedMs={translationTimer.Elapsed.TotalMilliseconds:F1}; sourceChars={expectedSource.Length}; measuredContentHeight={requiredHeight}; availableContentHeight={availableHeight}; translationHeight={translationRequiredHeight}; translationAvailable={availableTranslationHeight}; panelHeight={overlay.Panel.Height}; connectionPreserved=True");
         File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "translation-native-smoke.txt"),
-            $"PASS direct native overlay and actual Vietnamese translation. Model=gpt-6.1-sol/low; elapsed={translationTimer.Elapsed.TotalMilliseconds:F1}ms; source chars={expectedSource.Length}; definition/source DrawText height={requiredHeight}px (available {availableHeight}px); Vietnamese DrawText height={translationRequiredHeight}px (available {availableTranslationHeight}px); panel={overlay.Panel.Width}x{overlay.Panel.Height}px. The English definition and captured source remain visible in ViewState with the Vietnamese result; translation control bounds remain inside the open panel.\n");
+            $"PASS direct native overlay and actual Vietnamese translation. Model=gpt-6.1-sol with automatic reasoning; elapsed={translationTimer.Elapsed.TotalMilliseconds:F1}ms; source chars={expectedSource.Length}; definition/source DrawText height={requiredHeight}px (available {availableHeight}px); Vietnamese DrawText height={translationRequiredHeight}px (available {availableTranslationHeight}px); panel={overlay.Panel.Width}x{overlay.Panel.Height}px. The English definition and captured source remain visible in ViewState with the Vietnamese result; translation control bounds remain inside the open panel.\n");
         return 0;
     }
 
