@@ -6,7 +6,10 @@ using static Lexnip.App.Platform.Native;
 namespace Lexnip.App;
 
 internal interface IMonitorCapture
-{ Task<OcrSnapshot> CaptureAsync(Point cursor, CancellationToken ct); }
+{
+    Task<OcrSnapshot> CaptureAsync(Point cursor, CancellationToken ct);
+    Task<OcrSnapshot> CaptureSelectionAsync(Point monitorPoint, CancellationToken ct, Action? onFrameCaptured) => CaptureAsync(monitorPoint, ct);
+}
 internal interface IDefinitionProvider
 { Task<InferenceResult> DefineAsync(LookupSample sample, Action<string> delta, CancellationToken ct); }
 internal enum LookupMode { Closed, Direct, Selection }
@@ -32,23 +35,23 @@ internal sealed partial class LookupController(IMonitorCapture capture, IDefinit
     internal LookupState State { get { lock (sync) return state; } }
     internal event Action<LookupState>? Changed;
     internal static bool IsLookupTarget(string text) => OcrSnapshot.IsLookupTarget(text);
-    internal Task ActivateAsync(Point cursor)
+    internal Task ActivateAsync(Point cursor, bool selectionOnly = false, Action? onFrameCaptured = null)
     {
         lock (sync)
         {
             if (disposed) return Task.CompletedTask;
             Cancel(); lastCursor = cursor; clock = Stopwatch.StartNew();
             lifetime = new();
-            Publish(new(++generation, LookupMode.Direct, IsLoading: true));
-            return CaptureAsync(generation, cursor, lifetime.Token);
+            Publish(new(++generation, selectionOnly ? LookupMode.Selection : LookupMode.Direct, IsLoading: true));
+            return CaptureAsync(generation, cursor, selectionOnly, lifetime.Token, onFrameCaptured);
         }
     }
-    async Task CaptureAsync(long request, Point cursor, CancellationToken ct)
+    async Task CaptureAsync(long request, Point cursor, bool selectionOnly, CancellationToken ct, Action? onFrameCaptured)
     {
         try
         {
-            var snapshot = await capture.CaptureAsync(cursor, ct);
-            var target = snapshot.LookupTargets.FirstOrDefault(w => w.Bounds.Contains(cursor) &&
+            var snapshot = selectionOnly ? await capture.CaptureSelectionAsync(cursor, ct, onFrameCaptured) : await capture.CaptureAsync(cursor, ct);
+            var target = selectionOnly ? null : snapshot.LookupTargets.FirstOrDefault(w => w.Bounds.Contains(cursor) &&
                 IsLookupTarget(w.Text));
             lock (sync)
             {
@@ -91,12 +94,13 @@ internal sealed partial class LookupController(IMonitorCapture capture, IDefinit
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (Exception error) { Failure(request, error); }
     }
-    internal Task RetryAsync()
+    internal Task RetryAsync(bool allowRecapture = true)
     {
         lock (sync)
         {
             if (!state.IsOpen) return Task.CompletedTask;
-            if (state.Context is null) return ActivateAsync(lastCursor);
+            if (state.Context is null)
+                return allowRecapture ? ActivateAsync(lastCursor, selectionOnly: state.Mode == LookupMode.Selection) : Task.CompletedTask;
             Cancel(); lifetime = new(); clock = Stopwatch.StartNew();
             Publish(state with { Generation = ++generation, IsLoading = true, Error = null, Meaning = "", Definition = null, FirstMeaningMs = null, IsTranslationLoading = false });
             return DefineAsync(generation, lifetime.Token);

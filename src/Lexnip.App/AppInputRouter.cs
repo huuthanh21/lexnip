@@ -11,7 +11,7 @@ internal sealed class AppInputRouter
     int swallowed, passed, activationReleases;
     bool esc;
     internal readonly record struct Route(bool Consume, bool Activate = false, bool Click = false);
-    internal Route Mouse(uint msg, int xbutton, bool ctrl, bool alt, bool shift, bool win, Point point, bool inputAvailable = true)
+    internal Route Mouse(uint msg, int xbutton, bool ctrl, bool alt, bool shift, bool win, Point point, bool inputAvailable = true, bool routingEnabled = true)
     {
         var (button, down, up) = msg switch
         {
@@ -27,9 +27,18 @@ internal sealed class AppInputRouter
             swallowed &= ~bit;
             bool activationRelease = (activationReleases & bit) != 0;
             activationReleases &= ~bit;
-            return new(true, Click: !activationRelease && button == 1 && Active && inputAvailable);
+            return new(true, Click: routingEnabled && !activationRelease && button == 1 && Active && inputAvailable);
         }
-        if (up && (passed & bit) != 0) { passed &= ~bit; return new(false, Click: Active && inputAvailable && button == 1 && !Bounds.Contains(point)); }
+        if (up && (passed & bit) != 0)
+        {
+            passed &= ~bit;
+            return new(false, Click: routingEnabled && Active && inputAvailable && button == 1 && !Bounds.Contains(point));
+        }
+        if (!routingEnabled)
+        {
+            if (down) passed |= bit;
+            return new(false);
+        }
         var s = Shortcut;
         if (down && button == s.Button && ctrl == s.Control && alt == s.Alt && shift == s.Shift && win == s.Windows)
         { swallowed |= bit; activationReleases |= bit; Active = true; return new(true, Activate: true); }

@@ -160,6 +160,17 @@ internal static partial class AgentChecks
         overlay.InvokeOnThread(() => SendMessage(overlay.Hwnd, DefinitionOverlay.StateMessage, 0, 0));
         Check(IsWindowVisible(overlay.Hwnd) && overlay.ViewState.Error is not null && overlay.Panel.Width > 0,
             "capture failure still presents useful Retry guidance without an OCR snapshot");
+
+        overlay.InvokeOnThread(() =>
+        {
+            var source = GetForegroundWindow();
+            Require(source != 0, "gamepad capture failure fixture foreground window");
+            overlay.BeginGamepadLookup(source, 0);
+            Require(controller.State.Error is not null, "gamepad capture failure before freeze");
+            SendMessage(overlay.Hwnd, DefinitionOverlay.StateMessage, 0, 0);
+            Check(!controller.State.IsOpen && !IsWindowVisible(overlay.Hwnd) && GetForegroundWindow() == source,
+                "gamepad capture failure before the freeze dismisses without requesting focus or revealing Retry");
+        });
     }
 
     sealed class ActivationCapture : IMonitorCapture

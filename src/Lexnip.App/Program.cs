@@ -5,6 +5,8 @@ internal static class Program
     [STAThread]
     static int Main(string[] args)
     {
+        if (args.Length > 0 && args[0] == Platform.GamepadFocusHandoff.Command)
+            return Platform.GamepadFocusHandoff.Run(args);
         if (args.Contains("--ocr-checks")) return AgentChecks.RunOcrOnlyAsync().GetAwaiter().GetResult();
         if ((args.Length == 2 || args.Length == 3 && args[2] == "--warm") && args[0] == "--activation-latency")
         {

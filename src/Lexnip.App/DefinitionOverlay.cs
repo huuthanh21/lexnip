@@ -28,7 +28,8 @@ internal sealed partial class DefinitionOverlay : IDisposable
     internal bool ContextExpanded;
     double contextReveal = 1;
     long contextAnimationStart;
-    const nuint ContextTimer = 41;
+    const nuint ContextTimer = 41, LoadingTimer = 42, GamepadTimer = 43;
+    const int OverlayExtendedStyle = 0x08080088, MouseTransparent = 0x20, ExtendedStyleIndex = -20;
     // Native rendering checks sample the presented frame while its replacement is being drawn.
     internal Action<nint>? BackgroundPainted;
     internal Action? FrameRevealed;
@@ -86,7 +87,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
             var instance = GetModuleHandle(null);
             var wc = new WindowClass { Size = (uint)Marshal.SizeOf<WindowClass>(), Proc = proc, Instance = instance, ClassName = "LexnipDefinitionOverlay" };
             Require(RegisterClassEx(ref wc) != 0, "overlay registration");
-            Hwnd = CreateWindowEx(0x08080088, wc.ClassName!, "Lexnip", 0x80000000, 0, 0, 1, 1, 0, 0, instance, 0);
+            Hwnd = CreateWindowEx(OverlayExtendedStyle, wc.ClassName!, "Lexnip", 0x80000000, 0, 0, 1, 1, 0, 0, instance, 0);
             Require(Hwnd != 0, "overlay window");
             Require(SetLayeredWindowAttributes(Hwnd, 0x00FF00FF, 255, 1), "layered transparency");
             if (installInputHooks)
@@ -103,6 +104,8 @@ internal sealed partial class DefinitionOverlay : IDisposable
         finally
         {
             router.Active = false;
+            StopGamepadInput();
+            CloseGamepadFocusWindow();
             var mouseRemoved = mouseHook == 0 || UnhookWindowsHookEx(mouseHook);
             var keyRemoved = keyHook == 0 || UnhookWindowsHookEx(keyHook);
             HooksRemoved = mouseRemoved && keyRemoved;
@@ -117,7 +120,8 @@ internal sealed partial class DefinitionOverlay : IDisposable
     {
         if (code < 0) return CallNextHookEx(mouseHook, code, wp, lp);
         var data = Marshal.PtrToStructure<MouseData>(lp);
-        bool inputAvailable = OwnsInput(data.Point);
+        bool routingEnabled = gamepadPhase == GamepadPhase.Idle;
+        bool inputAvailable = routingEnabled && OwnsInput(data.Point);
         if ((uint)wp == 0x0200 && router.Active && inputAvailable)
             PostMessage(Hwnd, 0x0200, 0, (nint)(((data.Point.Y - Monitor.Top) << 16) | ((data.Point.X - Monitor.Left) & 0xffff)));
         if ((uint)wp == 0x020A && router.Active && inputAvailable && Panel.Contains(new(data.Point.X - Monitor.Left, data.Point.Y - Monitor.Top)))
@@ -126,7 +130,8 @@ internal sealed partial class DefinitionOverlay : IDisposable
             return 1;
         }
         bool Down(int vk) => (GetAsyncKeyState(vk) & 0x8000) != 0;
-        var route = router.Mouse((uint)wp, (int)(data.Data >> 16), Down(0x11), Down(0x12), Down(0x10), Down(0x5B) || Down(0x5C), data.Point, inputAvailable);
+        var route = router.Mouse((uint)wp, (int)(data.Data >> 16), Down(0x11), Down(0x12), Down(0x10), Down(0x5B) || Down(0x5C),
+            data.Point, inputAvailable, routingEnabled);
         if (route.Activate)
         {
             var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
@@ -141,7 +146,8 @@ internal sealed partial class DefinitionOverlay : IDisposable
         if (code >= 0 && Marshal.PtrToStructure<KeyData>(lp).Vk == 0x1B)
         {
             bool active = router.Active;
-            bool inputAvailable = !GetCursorPos(out var cursor) || OwnsInput(cursor);
+            bool inputAvailable = GamepadOwnsFocus() ||
+                !GetCursorPos(out var cursor) || OwnsInput(cursor);
             bool consume = router.Escape((uint)wp is 0x100 or 0x104, (uint)wp is 0x101 or 0x105, inputAvailable);
             if (active && !router.Active) PostMessage(Hwnd, DismissMessage, 0, 0);
             if (consume) return 1;
@@ -161,19 +167,19 @@ internal sealed partial class DefinitionOverlay : IDisposable
             switch (msg)
             {
                 case ActivateMessage:
-                    // Retire the old frame before moving or starting the fresh capture.
+                    if (gamepadPhase != GamepadPhase.Idle) return 0;
+                    var point = new Point((int)wp, (int)lp);
                     ShowWindow(hwnd, 0);
-                    Cursor = new((int)wp, (int)lp); Monitor = MonitorBounds(Cursor); router.Bounds = Monitor; router.Active = true;
-                    sourceWindow = GetAncestor(WindowFromPoint(Cursor), 2);
-                    hover = new(Cursor.X - Monitor.Left, Cursor.Y - Monitor.Top);
-                    SetWindowPos(hwnd, -1, Monitor.Left, Monitor.Top, Monitor.Width, Monitor.Height, 0x0010);
-                    Scale = GetDpiForWindow(hwnd) / 96.0;
-                    LayoutPanel(); _ = controller.ActivateAsync(Cursor); return 0;
-                case ClickMessage: HandleClick(new((int)wp, (int)lp)); return 0;
+                    PrepareActivation(point, MonitorBounds(point), GetAncestor(WindowFromPoint(point), 2));
+                    _ = controller.ActivateAsync(Cursor);
+                    return 0;
+                case ClickMessage:
+                    if (gamepadPhase == GamepadPhase.Idle) HandleClick(new((int)wp, (int)lp));
+                    return 0;
                 case InvokeMessage:
                     while (commands.TryDequeue(out var command)) command();
                     return 0;
-                case DismissMessage: controller.Dismiss(); return 0;
+                case DismissMessage: if (!RequestGamepadDismiss()) controller.Dismiss(); return 0;
                 case StateMessage:
                     bool changed = false;
                     while (updates.TryDequeue(out var update)) { ViewState = update; changed = true; }
@@ -183,6 +189,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
                     LayoutPanel();
                     router.Active = ViewState.IsOpen;
                     PresentState(hwnd); return 0;
+                case GamepadCapturedMessage: RequestGamepadFocus(wp); return 0;
                 case HideMessage: captureHidden = true; ShowWindow(hwnd, 0); return 0;
                 case RestoreMessage:
                     captureHidden = false;
@@ -192,13 +199,20 @@ internal sealed partial class DefinitionOverlay : IDisposable
                 case 0x000F: Paint(hwnd); return 0;
                 case 0x001A: case 0x031A:
                     palette = OverlayPalette.SystemTheme(); LayoutPanel(Panel); InvalidateRect(hwnd, 0, false); return 0;
-                case 0x0113 when (nuint)wp == ContextTimer:
-                    double progress = Math.Clamp((Environment.TickCount64 - contextAnimationStart) / 180.0, 0, 1);
-                    contextReveal = 1 - Math.Pow(1 - progress, 3);
-                    if (progress >= 1) KillTimer(hwnd, ContextTimer);
-                    LayoutPanel(); InvalidateRect(hwnd, 0, false); return 0;
-                case 0x0113 when (nuint)wp == LoadingTimer:
-                    InvalidateRect(hwnd, 0, false); return 0;
+                case 0x0113:
+                    switch ((nuint)wp)
+                    {
+                        case ContextTimer:
+                            double progress = Math.Clamp((Environment.TickCount64 - contextAnimationStart) / 180.0, 0, 1);
+                            contextReveal = 1 - Math.Pow(1 - progress, 3);
+                            if (progress >= 1) KillTimer(hwnd, ContextTimer);
+                            LayoutPanel(); InvalidateRect(hwnd, 0, false); return 0;
+                        case LoadingTimer:
+                            InvalidateRect(hwnd, 0, false); return 0;
+                        case GamepadTimer:
+                            TickGamepad(); return 0;
+                    }
+                    break;
                 case 0x0020: // WM_SETCURSOR, client area
                     if (((long)lp & 0xffff) == 1 && GetCursorPos(out var cursor))
                     {
@@ -207,6 +221,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
                     }
                     break;
                 case 0x0200:
+                    if (gamepadPhase != GamepadPhase.Idle) return 0;
                     var nextHover = new Point((short)((long)lp & 0xffff), (short)(((long)lp >> 16) & 0xffff));
                     int previousControl = HoverControl(hover);
                     var previousWord = HoveredWord(hover);
@@ -215,7 +230,8 @@ internal sealed partial class DefinitionOverlay : IDisposable
                     if (previousControl != HoverControl(hover) || !ReferenceEquals(previousWord, HoveredWord(hover))) InvalidateRect(hwnd, 0, false);
                     return 0;
                 case 0x020A:
-                    ScrollWheel((short)(((long)wp >> 16) & 0xffff), new((short)((long)lp & 0xffff), (short)(((long)lp >> 16) & 0xffff)));
+                    if (gamepadPhase == GamepadPhase.Idle)
+                        ScrollWheel((short)(((long)wp >> 16) & 0xffff), new((short)((long)lp & 0xffff), (short)(((long)lp >> 16) & 0xffff)));
                     return 0;
                 case 0x0014: return 1;
                 case 0x0021: return 3;
@@ -223,8 +239,26 @@ internal sealed partial class DefinitionOverlay : IDisposable
                 case 0x0002: PostQuitMessage(0); return 0;
             }
         }
-        catch (Exception error) { controller.Dismiss(); ShowWindow(hwnd, 0); AppEvidence.Write("overlay-dispatch-failure", error.GetType().Name); }
+        catch (Exception error)
+        {
+            if (gamepadPhase != GamepadPhase.Idle) EndGamepadLookup(restoreFocus: false);
+            else { controller.Dismiss(); ShowWindow(hwnd, 0); }
+            AppEvidence.Write("overlay-dispatch-failure", error.GetType().Name);
+        }
         return DefWindowProc(hwnd, msg, wp, lp);
+    }
+    void PrepareActivation(Point point, Rect monitor, nint source)
+    {
+        // Retire the old frame before moving or starting the fresh capture.
+        ShowWindow(Hwnd, 0);
+        // The layered gamepad overlay must not be a mouse target after the hook passes a press through.
+        int style = OverlayExtendedStyle | (gamepadPhase == GamepadPhase.Idle ? 0 : MouseTransparent);
+        Require(SetWindowLongPtr(Hwnd, ExtendedStyleIndex, style) != 0, "overlay input style");
+        Cursor = point; Monitor = monitor; router.Bounds = monitor; router.Active = true; sourceWindow = source;
+        hover = new(point.X - monitor.Left, point.Y - monitor.Top);
+        SetWindowPos(Hwnd, -1, monitor.Left, monitor.Top, monitor.Width, monitor.Height, 0x0010);
+        Scale = GetDpiForWindow(Hwnd) / 96.0;
+        LayoutPanel();
     }
     void UpdateCursor(Point local) => SetCursor(LoadCursor(0, HoveredWord(local) is null ? 32512 : 32649));
     internal void HideForCapture() { if (IsWindow(Hwnd)) SendMessage(Hwnd, HideMessage, 0, 0); }
@@ -235,7 +269,18 @@ internal sealed partial class DefinitionOverlay : IDisposable
         // loading state nor capture restoration has a frame worth presenting.
         bool hasFrame = ViewState.Context is not null || ViewState.Snapshot is not null || ViewState.Error is not null;
         UpdateLoadingAnimation(hwnd, !captureHidden && ViewState.IsOpen && hasFrame);
-        if (!ViewState.IsOpen || captureHidden || !hasFrame) { ShowWindow(hwnd, 0); return; }
+        if (!ViewState.IsOpen)
+        {
+            if (!RequestGamepadDismiss()) ShowWindow(hwnd, 0);
+            return;
+        }
+        if (gamepadPhase != GamepadPhase.Idle && ViewState is { Error: not null, Context: null })
+        {
+            RequestGamepadDismiss();
+            return;
+        }
+        if (captureHidden || !hasFrame) { ShowWindow(hwnd, 0); return; }
+        if (!GamepadCanPresent()) return;
         if (!IsWindowVisible(hwnd))
         {
             // A hidden HWND cannot be painted reliably. Keep the layered window
@@ -249,7 +294,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
         else InvalidateRect(hwnd, 0, false);
         // Showing/updating a no-activate overlay need not send WM_SETCURSOR.
         // Replace any inherited busy cursor even when the mouse stays still.
-        if (GetCursorPos(out var cursor) && Monitor.Contains(cursor))
+        if (gamepadPhase == GamepadPhase.Idle && GetCursorPos(out var cursor) && Monitor.Contains(cursor))
             UpdateCursor(new(cursor.X - Monitor.Left, cursor.Y - Monitor.Top));
     }
     int HoverControl(Point point)
@@ -291,7 +336,11 @@ internal sealed partial class DefinitionOverlay : IDisposable
         }
         if (ScrollClick(local)) return;
         TranslationClick(local, ref handled); if (handled) return;
-        if (ViewState.Error is not null && RetryBounds.Contains(local)) { _ = controller.RetryAsync(); return; }
+        if (ViewState.Error is not null && RetryBounds.Contains(local))
+        {
+            _ = controller.RetryAsync(allowRecapture: gamepadPhase == GamepadPhase.Idle);
+            return;
+        }
         if (!Panel.Contains(local)) controller.Dismiss();
     }
     internal void Paint(nint hwnd)
@@ -303,6 +352,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
             Fill(backDc, new(0, 0, backWidth, backHeight), 0x00FF00FF);
             BackgroundPainted?.Invoke(presented);
             DrawFrame(backDc);
+            if (ViewState.IsOpen) PaintGamepadPointer(backDc);
             Require(BitBlt(presented, 0, 0, backWidth, backHeight, backDc, 0, 0, 0x00CC0020), "overlay frame presentation");
         }
         finally { EndPaint(hwnd, ref ps); }
@@ -452,14 +502,18 @@ internal sealed partial class DefinitionOverlay : IDisposable
         else return false;
         LayoutPanel(Panel); InvalidateRect(Hwnd, 0, false); return true;
     }
-    void ScrollWheel(int delta, Point screen)
+    void ScrollWheel(int delta, Point screen) => ScrollAt((int)Math.Round(delta / 120.0 * Px(72)),
+        new(screen.X - Monitor.Left, screen.Y - Monitor.Top));
+    void ScrollAt(int step, Point local)
     {
-        var local = new Point(screen.X - Monitor.Left, screen.Y - Monitor.Top);
         if (!Panel.Contains(local)) return;
-        int step = (int)Math.Round(delta / 120.0 * Px(72));
+        var (content, translation) = (ContentOffset, TranslationOffset);
         if (TranslationBounds.Contains(local)) TranslationOffset = Math.Clamp(TranslationOffset - step, 0, TranslationOverflow);
         else ContentOffset = Math.Clamp(ContentOffset - step, 0, ContentOverflow);
-        LayoutPanel(Panel); InvalidateRect(Hwnd, 0, false);
+        if (content != ContentOffset || translation != TranslationOffset)
+        {
+            LayoutPanel(Panel); InvalidateRect(Hwnd, 0, false);
+        }
     }
     [DllImport("gdi32.dll")] static extern int SaveDC(nint dc);
     [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint action, uint param, [MarshalAs(UnmanagedType.Bool)] out bool value, uint flags);

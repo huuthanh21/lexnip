@@ -15,7 +15,10 @@ internal sealed class DesktopCapture : IMonitorCapture
         await gate.WaitAsync();
         gate.Release();
     }
-    public async Task<OcrSnapshot> CaptureAsync(Point cursor, CancellationToken ct)
+    public Task<OcrSnapshot> CaptureAsync(Point cursor, CancellationToken ct) => CaptureAsync(cursor, cursor, ct, null);
+    public Task<OcrSnapshot> CaptureSelectionAsync(Point monitorPoint, CancellationToken ct, Action? onFrameCaptured) =>
+        CaptureAsync(monitorPoint, null, ct, onFrameCaptured);
+    async Task<OcrSnapshot> CaptureAsync(Point monitorPoint, Point? cursor, CancellationToken ct, Action? onFrameCaptured)
     {
         await gate.WaitAsync(ct);
         try
@@ -23,7 +26,7 @@ internal sealed class DesktopCapture : IMonitorCapture
             return await Task.Run(async () =>
             {
                 ct.ThrowIfCancellationRequested();
-                var total = Stopwatch.StartNew(); var monitor = MonitorBounds(cursor);
+                var total = Stopwatch.StartNew(); var monitor = MonitorBounds(monitorPoint);
                 bool shellVisible = IsWindowVisible(ShellHwnd) && !IsIconic(ShellHwnd);
                 var capture = Stopwatch.StartNew();
                 CapturedDesktop? desktop = null;
@@ -47,6 +50,7 @@ internal sealed class DesktopCapture : IMonitorCapture
                 }
                 capture.Stop();
                 ct.ThrowIfCancellationRequested();
+                onFrameCaptured?.Invoke();
                 var result = await ocr.RecognizeAsync(desktop!, monitor, capture.Elapsed.TotalMilliseconds, total, ct, cursor);
                 ct.ThrowIfCancellationRequested();
                 var stages = result.Stages!;

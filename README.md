@@ -1,6 +1,6 @@
 # Lexnip
 
-Lexnip is a Windows tray app for understanding English words on screen. It recognizes text locally, explains a word in its captured context, and translates the source sentence into Vietnamese when requested. The overlay keeps the foreground application focused.
+Lexnip is a Windows tray app for understanding English words on screen. It recognizes text locally, explains a word in its captured context, and translates the source sentence into Vietnamese when requested. Mouse lookups keep the foreground application focused.
 
 V1 is complete and accepted. Source is maintained on `main` in the private [huuthanh21/lexnip](https://github.com/huuthanh21/lexnip) repository. See the [V1 release record](docs/v1-release.md).
 
@@ -21,6 +21,12 @@ Change the shortcut and choose your provider in Settings. Gemini through direct 
 OCR runs locally through bundled PP-OCRv6 models and needs no Windows English OCR language pack. On a fresh machine, build first, explicitly trust the generated public development certificate with `Install.ps1 -TrustCertificate` in an elevated PowerShell, then install and connect your chosen provider. In Settings → Accounts, click **Sign in** beside Gemini, then complete browser consent. Both accounts can stay signed in; choosing Gemini or ChatGPT above Accounts takes effect immediately. The Antigravity connection is unofficial and adapts [pi-antigravity](https://github.com/Rahularya01/pi-antigravity)'s internal protocol and Google desktop OAuth registration; no CLI or API key is required. See the [source review](docs/research/antigravity-oauth-provider.md) for its authentication and support boundaries. The ChatGPT option uses official Sign in with ChatGPT. This personal installation uses local development signing; public distribution needs production signing. No account connection is included in a build.
 
 See [installation details](docs/installation.md) for layout, migration, rollback, and certificate setup.
+
+### Xbox gamepad lookup
+
+Connect one Xbox controller. Enable **Gamepad shortcut** in Settings and keep **Guide** selected for the Xbox button. Guide detection requires the installed [Microsoft GameInput runtime](https://learn.microsoft.com/en-us/gaming/gdk/docs/features/common/input/overviews/input-nuget). If Guide opens Game Bar or Steam, disable the conflicting controller shortcut. You can instead bind one ordinary button or two held together. Pick controls that do nothing in the game before Lexnip takes focus.
+
+Press the shortcut in a windowed game. Lexnip opens selection mode only if Windows grants it foreground focus. Move the separate gamepad pointer with the left stick, use **A** to choose a word or press an overlay button, and use the right stick to scroll the panel under the pointer. **B** closes the definition and keeps the selection. Press **B** again to exit selection mode. Lexnip returns focus after you release the controls. The mouse shortcut still opens the focus-free overlay.
 
 ## Develop
 
@@ -49,7 +55,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-deployment.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File Run.ps1 -NoBuild -SettingsSmoke
 ```
 
-The 184 integrated assertions and 174 connection assertions use controlled fixtures and isolated synthetic credentials. They cover per-action model routing, account-specific catalogs, cached lists, and provider rejection without fallback. Google checks also exercise PKCE/state, code exchange, encrypted storage, renewal, independent requests, SSE streaming, cancellation and safe failures. Deployment checks use isolated files and mocked package registration, without installing or starting an app. Settings smoke verifies package identity, repeated launch, saved provider, startup state, tray/window/Quit behavior without inference or consent. Run desktop checks sequentially; they open native fixture windows. The optional `Run.ps1 -Smoke` performs four real requests against the app's own text fixture using the selected provider's allowance.
+The 203 app assertions and 174 connection assertions use controlled fixtures and isolated synthetic credentials. They cover per-action model routing, account-specific catalogs, cached lists, and provider rejection without fallback. Google checks also exercise PKCE/state, code exchange, encrypted storage, renewal, independent requests, SSE streaming, cancellation and safe failures. Deployment checks use isolated files and mocked package registration, without installing or starting an app. Settings smoke verifies package identity, repeated launch, saved provider, startup state, tray/window/Quit behavior without inference or consent. Run desktop checks sequentially; they open native fixture windows. The optional `Run.ps1 -Smoke` performs four real requests against the app's own text fixture using the selected provider's allowance.
 
 ## Source and data
 

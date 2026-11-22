@@ -52,6 +52,7 @@ public sealed partial class LexnipApplication
         };
         activation.Children.Add(apply); activation.Children.Add(shortcutFeedback);
         panel.Children.Add(SettingsDesign.Card(activation));
+        InitializeGamepadSettings(panel);
         InitializeStartup(panel);
         if (uiPreview)
         {

@@ -96,6 +96,7 @@ internal static partial class AgentChecks
         Check(!closedCapture.State.IsOpen && unused.Samples.Count == 0, "late capture after dismissal cannot start inference or reopen UI");
         await RunSettingsChecksAsync();
         await RunSelectionChecksAsync();
+        await RunGamepadChecksAsync();
         await RunLayoutChecksAsync();
         var quitCapture = new TestCapture(snapshot);
         using var quitController = new LookupController(quitCapture, new TestProvider());

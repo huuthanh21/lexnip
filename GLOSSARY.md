@@ -30,5 +30,8 @@ _Avoid_: Screen translation (which implies translating the screen's contents)
 **Direct lookup**:
 A lookup initiated with the cursor already over the lookup target.
 
+**Gamepad pointer**:
+The pointer controlled by the gamepad for choosing a lookup target and interacting with the definition overlay. It is separate from the mouse cursor.
+
 **Definition overlay**:
 The on-screen presentation of a lookup target's definition and any requested sentence translation.

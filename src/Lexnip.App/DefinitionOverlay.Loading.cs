@@ -4,7 +4,6 @@ namespace Lexnip.App;
 
 internal sealed partial class DefinitionOverlay
 {
-    const nuint LoadingTimer = 42;
     bool loadingAnimation;
     internal bool IsDefinitionLoading => ViewState.IsLoading && ViewState.Context is not null;
 

@@ -4,6 +4,17 @@ using static Lexnip.App.Platform.Native;
 namespace Lexnip.App;
 internal sealed partial class LookupController
 {
+    internal bool CloseSelectionDefinition()
+    {
+        lock (sync)
+        {
+            if (state is not { Mode: LookupMode.Selection, Context: not null, Snapshot: { } snapshot }) return false;
+            Cancel();
+            Publish(new(++generation, LookupMode.Selection, Snapshot: snapshot));
+            return true;
+        }
+    }
+
     internal Task SelectAsync(Point point, int padding = 3)
     {
         lock (sync)
@@ -39,7 +50,7 @@ internal sealed partial class DefinitionOverlay
         if (ViewState.Mode != LookupMode.Selection) return;
         var local = new Point(screen.X - Monitor.Left, screen.Y - Monitor.Top);
         // Panel actions continue through the shared handler. All other clicks retain selection.
-        if (ViewState.Context is not null && Panel.Contains(local)) return;
+        if ((ViewState.Context is not null || ViewState.Error is not null) && Panel.Contains(local)) return;
         handled = true;
         var target = ViewState.Snapshot?.SelectionTarget(screen, Px(3));
         if (target is not null) { Cursor = screen; LayoutPanel(); }
