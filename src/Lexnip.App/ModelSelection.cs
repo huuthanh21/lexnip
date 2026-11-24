@@ -103,9 +103,9 @@ internal static class ModelSelection
         return new(preference, modelOptions, reasoningOptions, catalog.Status switch
         {
             ModelCatalogStatus.Loading => "Checking available models…",
-            ModelCatalogStatus.SignedOut => "Sign in below to see available models.",
+            ModelCatalogStatus.SignedOut => "Sign in under Accounts to see available models.",
             ModelCatalogStatus.Cached => "Could not refresh models. Showing the last model list for this account.",
-            ModelCatalogStatus.Unavailable => "Could not load the model list. Reconnect below or restart Lexnip to try again.",
+            ModelCatalogStatus.Unavailable => "Could not load the model list. Reconnect under Accounts or restart Lexnip to try again.",
             _ => null
         });
     }

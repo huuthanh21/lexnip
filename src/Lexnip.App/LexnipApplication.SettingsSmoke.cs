@@ -19,22 +19,26 @@ public sealed partial class LexnipApplication
             if (providerSelector.SelectedIndex != (providerChoice.Provider == "ChatGPT" ? 1 : 0))
                 throw new InvalidOperationException("Saved provider is not selected in Settings.");
             report += "PASS Settings selects the saved language provider without consent or inference.\n";
+            if (modelSettings.IsExpanded || modelHeading.Text != $"Models for {providerSelector.SelectedItem}")
+                throw new InvalidOperationException("The model disclosure should start collapsed and name the selected provider.");
             foreach (var controls in new[] { definitionModels!, translationModels! })
             {
                 var picker = GetModelPickerState(controls.Translation);
                 if (controls.Model.SelectedItem is not Microsoft.UI.Xaml.Controls.ComboBoxItem { Tag: ModelPickerOption model } || model.Value != picker.Preference.Model ||
                     controls.Reasoning.SelectedItem is not Microsoft.UI.Xaml.Controls.ComboBoxItem { Tag: ModelPickerOption effort } || effort.Value != picker.Preference.Reasoning ||
-                    controls.Model.IsEnabled || controls.Reasoning.IsEnabled || controls.Restore.IsEnabled)
-                    throw new InvalidOperationException("The selected models or reasoning are not visible in diagnostic Settings.");
+                    controls.Model.IsEnabled || controls.Reasoning.IsEnabled || controls.Restore.IsEnabled ||
+                    !modelSummary.Text.Contains(model.Label, StringComparison.Ordinal))
+                    throw new InvalidOperationException("Model settings do not reflect the saved choices.");
             }
-            report += "PASS both actions show their selected model and reasoning without loading a catalog.\n";
+            report += "PASS model settings start collapsed and summarize the selected models without loading a catalog.\n";
             if (!providerSelector.Items.Cast<string>().SequenceEqual(new[] { "Gemini", "ChatGPT" }) ||
                 providerSelector.IsEnabled || geminiAccount.SignIn.IsEnabled || chatGptAccount.SignIn.IsEnabled ||
                 geminiAccount.SignOut.IsEnabled || chatGptAccount.SignOut.IsEnabled)
                 throw new InvalidOperationException("Provider/account controls are incorrect or allow changes in diagnostic mode.");
             report += "PASS Gemini and ChatGPT have separate account controls; diagnostic mode disables provider and account changes.\n";
             await CaptureAccountLayoutAsync();
-            report += "PASS both connected account rows fit the normal and minimum Settings widths.\n";
+            report += "PASS the accounts and expanded model fields fit the normal and minimum Settings widths.\n";
+            report += "PASS the model disclosure moves the surrounding layout during collapse, or closes immediately when Windows animations are off.\n";
             if (Tray is not { Added: true } || Capture is null || Overlay is null) throw new InvalidOperationException("Tray startup failed.");
             if (!IsWindowVisible(Capture.ShellHwnd)) throw new InvalidOperationException("Manual startup did not show Settings.");
             report += "PASS manual startup creates native tray icon and shows Settings.\n";
@@ -135,13 +139,18 @@ public sealed partial class LexnipApplication
         // RenderTargetBitmap cannot capture Mica; supply an opaque surface for the diagnostic image.
         var surface = root.ActualTheme == Microsoft.UI.Xaml.ElementTheme.Dark ? (byte)32 : (byte)243;
         root.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, surface, surface, surface));
+        var widths = new[] { 800, 520 };
+        var scale = GetDpiForWindow(Capture!.ShellHwnd) / 96.0;
+        void Resize(int width) => Shell.AppWindow.Resize(new((int)(width * scale), original.Height));
         try
         {
-            foreach (var width in new[] { 800, 520 })
+            double collapsedShortcutTop = 0;
+            double ShortcutTop() => shortcutStatus.TransformToVisual(root).TransformPoint(new(0, 0)).Y;
+            foreach (var width in widths)
             {
-                var scale = GetDpiForWindow(Capture!.ShellHwnd) / 96.0;
-                Shell.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)(width * scale), original.Height));
+                Resize(width);
                 await Task.Delay(150);
+                collapsedShortcutTop = ShortcutTop();
                 foreach (var account in accounts)
                 {
                     var right = account.SignOut.TransformToVisual(root).TransformPoint(new(account.SignOut.ActualWidth, 0)).X;
@@ -149,6 +158,9 @@ public sealed partial class LexnipApplication
                     if (right > root.ActualWidth || statusRight > -8 || account.Status.ActualWidth < 80)
                         throw new InvalidOperationException("Account text and actions do not fit Settings.");
                 }
+                var disclosureInset = modelHeading.TransformToVisual(geminiAccount.Heading).TransformPoint(new(0, 0)).X;
+                if (Math.Abs(disclosureInset) > 2)
+                    throw new InvalidOperationException($"The model disclosure does not align with Accounts at {width} DIP.");
                 var bitmap = new Microsoft.UI.Xaml.Media.Imaging.RenderTargetBitmap();
                 await bitmap.RenderAsync(Shell.Content);
                 var pixels = await bitmap.GetPixelsAsync();
@@ -164,9 +176,38 @@ public sealed partial class LexnipApplication
                 var image = new byte[(int)output.Size]; imageReader.ReadBytes(image);
                 File.WriteAllBytes(Path.Combine(AppContext.BaseDirectory, $"settings-layout-{width}.png"), image);
             }
+
+            modelSettings.IsExpanded = true;
+            foreach (var width in widths)
+            {
+                Resize(width);
+                await Task.Delay(250);
+                foreach (var controls in new[] { definitionModels!, translationModels! })
+                {
+                    var reasoning = controls.Reasoning.TransformToVisual(controls.Model).TransformPoint(new(0, 0));
+                    var right = controls.Reasoning.TransformToVisual(root).TransformPoint(new(controls.Reasoning.ActualWidth, 0)).X;
+                    var arranged = width == 520 ? reasoning.Y > 0 && Math.Abs(reasoning.X) < 1 : reasoning.X > 0 && Math.Abs(reasoning.Y) < 1;
+                    if (!arranged || controls.Model.ActualWidth < 240 || right > root.ActualWidth)
+                        throw new InvalidOperationException($"Model fields do not fit Settings at {width} DIP.");
+                }
+            }
+
+            var expandedShortcutTop = ShortcutTop();
+            bool intermediatePosition = false;
+            modelSettings.IsExpanded = false;
+            for (int frame = 0; frame < 16; frame++)
+            {
+                await Task.Delay(16);
+                var top = ShortcutTop();
+                intermediatePosition |= top > collapsedShortcutTop + 10 && top < expandedShortcutTop - 10;
+            }
+            var animationsEnabled = new Windows.UI.ViewManagement.UISettings().AnimationsEnabled;
+            if (intermediatePosition != animationsEnabled || Math.Abs(ShortcutTop() - collapsedShortcutTop) > 2)
+                throw new InvalidOperationException("Model disclosure collapse did not move the surrounding layout as expected.");
         }
         finally
         {
+            modelSettings.IsExpanded = false;
             root.Background = background;
             Shell.AppWindow.Resize(original);
             foreach (var account in accounts)

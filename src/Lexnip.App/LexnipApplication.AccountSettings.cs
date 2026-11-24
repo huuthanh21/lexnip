@@ -9,6 +9,7 @@ public sealed partial class LexnipApplication
     sealed class AccountControls(string name)
     {
         internal readonly string Name = name;
+        internal readonly TextBlock Heading = SettingsDesign.Heading(name, 14);
         internal readonly TextBlock Status = SettingsDesign.Text("Checking connection…", secondary: true);
         internal readonly Button SignIn = new() { Content = "Sign in" };
         internal readonly Button SignOut = new() { Content = "Sign out", Visibility = Visibility.Collapsed };
@@ -20,16 +21,18 @@ public sealed partial class LexnipApplication
 
     void InitializeAccountSettings(StackPanel panel)
     {
-        var content = new StackPanel { Spacing = 20 };
+        var content = new StackPanel { Spacing = 16 };
         content.Children.Add(SettingsDesign.Row("\uE77B", "Accounts"));
         geminiAccount = new("Gemini"); chatGptAccount = new("ChatGPT");
+        InitializeProviderSettings(content);
+        UpdateSelectedAccount();
         foreach (var account in new[] { geminiAccount, chatGptAccount })
         {
             var row = new Grid { ColumnSpacing = 16 };
             row.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
             var labels = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
-            labels.Children.Add(SettingsDesign.Heading(account.Name, 14)); labels.Children.Add(account.Status);
+            labels.Children.Add(account.Heading); labels.Children.Add(account.Status);
             row.Children.Add(labels);
             var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
             actions.Children.Add(account.SignIn); actions.Children.Add(account.SignOut);
@@ -39,8 +42,16 @@ public sealed partial class LexnipApplication
             if (AccountChangesDisabled) account.Status.Text = "Account changes disabled in diagnostic mode";
             UpdateAccountActions(account);
         }
+        InitializeModelSettings(content);
         panel.Children.Add(SettingsDesign.Card(content));
         if (!AccountChangesDisabled) _ = RefreshConnectionAsync();
+    }
+
+    void UpdateSelectedAccount()
+    {
+        bool chatGptSelected = providerChoice.Provider == "ChatGPT";
+        geminiAccount.Heading.Text = chatGptSelected ? geminiAccount.Name : geminiAccount.Name + " (selected)";
+        chatGptAccount.Heading.Text = chatGptSelected ? chatGptAccount.Name + " (selected)" : chatGptAccount.Name;
     }
 
     void UpdateAccountActions(AccountControls account)

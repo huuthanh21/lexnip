@@ -40,13 +40,13 @@ public sealed partial class LexnipApplication
         try { providerSettings.Save(next); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            providerFeedback.Message = "Could not save the model settings. Try again.";
-            providerFeedback.IsOpen = true;
+            modelFeedback.Message = "Could not save the model settings. Try again.";
+            modelFeedback.IsOpen = true;
             return false;
         }
         providerChoice = next;
         languageProvider!.Configure(next);
-        providerFeedback.IsOpen = false;
+        modelFeedback.IsOpen = false;
         return true;
     }
 }

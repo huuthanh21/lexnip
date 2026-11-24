@@ -11,7 +11,6 @@ public sealed partial class LexnipApplication
     ComboBox shortcutButton = null!;
     partial void InitializeSettings(StackPanel panel)
     {
-        InitializeProviderSettings(panel);
         InitializeAccountSettings(panel);
         var shortcut = settings.Load(); Overlay!.SetShortcut(shortcut);
         var activation = new StackPanel { Spacing = 16 };

@@ -7,10 +7,9 @@ public sealed partial class LexnipApplication
 {
     ComboBox providerSelector = null!;
     InfoBar providerFeedback = null!;
-    void InitializeProviderSettings(StackPanel panel)
+    void InitializeProviderSettings(StackPanel content)
     {
-        var content = new StackPanel { Spacing = 12 };
-        providerSelector = new ComboBox { Width = 180, HorizontalAlignment = HorizontalAlignment.Right };
+        providerSelector = new ComboBox { Width = 160, VerticalAlignment = VerticalAlignment.Center };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(providerSelector, "Language provider");
         providerSelector.Items.Add("Gemini"); providerSelector.Items.Add("ChatGPT");
         providerSelector.SelectedIndex = providerChoice.Provider == "ChatGPT" ? 1 : 0;
@@ -24,6 +23,8 @@ public sealed partial class LexnipApplication
                 providerSettings.Save(choice);
                 Controller!.Dismiss(); providerChoice = choice; languageProvider!.Configure(choice);
                 providerFeedback.IsOpen = false;
+                modelFeedback.IsOpen = false;
+                UpdateSelectedAccount();
                 RenderModelSettings();
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -33,10 +34,17 @@ public sealed partial class LexnipApplication
                 providerFeedback.IsOpen = true;
             }
         };
-        content.Children.Add(SettingsDesign.Row("\uE8F2", "Definitions and translation", providerSelector));
-        InitializeModelSettings(content);
-        content.Children.Add(providerFeedback);
-        panel.Children.Add(SettingsDesign.Card(content));
+        var row = new Grid { ColumnSpacing = 12 };
+        row.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        var label = SettingsDesign.Text("Provider for definitions and translation");
+        label.VerticalAlignment = VerticalAlignment.Center;
+        row.Children.Add(label);
+        Grid.SetColumn(providerSelector, 1); row.Children.Add(providerSelector);
+        var provider = new StackPanel { Spacing = 4 };
+        provider.Children.Add(row);
+        provider.Children.Add(providerFeedback);
+        content.Children.Add(provider);
         providerSelector.IsEnabled = !AccountChangesDisabled;
     }
 }

@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Media;
 
 namespace Lexnip.App;
 
@@ -15,15 +16,47 @@ public sealed partial class LexnipApplication
     }
 
     ModelControls? definitionModels, translationModels;
-    TextBlock? modelCatalogStatus;
+    TextBlock modelHeading = null!, modelSummary = null!, modelCatalogStatus = null!;
+    Expander modelSettings = null!;
+    InfoBar modelFeedback = null!;
     bool renderingModelSettings;
 
-    void InitializeModelSettings(StackPanel content)
+    void InitializeModelSettings(StackPanel panel)
     {
-        definitionModels = AddModelSection(content, "Word definition", translation: false);
-        translationModels = AddModelSection(content, "Sentence translation", translation: true);
+        var header = new StackPanel { Spacing = 2, Padding = new Thickness(0, 8, 0, 8) };
+        modelHeading = SettingsDesign.Heading("", 14);
+        header.Children.Add(modelHeading);
+        modelSummary = SettingsDesign.Text("", secondary: true);
+        modelSummary.MaxLines = 2;
+        modelSummary.TextTrimming = TextTrimming.CharacterEllipsis;
+        header.Children.Add(modelSummary);
+
+        var content = new StackPanel { Spacing = 16 };
         modelCatalogStatus = SettingsDesign.Text("", secondary: true);
         content.Children.Add(modelCatalogStatus);
+        definitionModels = AddModelSection(content, "Word definition", translation: false);
+        translationModels = AddModelSection(content, "Sentence translation", translation: true);
+        modelFeedback = new InfoBar { IsOpen = false, IsClosable = true, Severity = InfoBarSeverity.Error };
+        content.Children.Add(modelFeedback);
+
+        var transparent = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        // Counter the native header inset so the disclosure text aligns with the account rows.
+        const double headerInset = 16;
+        modelSettings = new Expander
+        {
+            Header = header, Content = content,
+            Template = (ControlTemplate)Resources["SettingsDisclosureTemplate"],
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Margin = new Thickness(-headerInset, 0, -headerInset, 0),
+            Padding = new Thickness(headerInset, 4, headerInset, 0)
+        };
+        modelSettings.Resources["ExpanderHeaderBackground"] = transparent;
+        modelSettings.Resources["ExpanderHeaderBorderBrush"] = transparent;
+
+        var section = new StackPanel { Spacing = 4 };
+        section.Children.Add(new Border { Style = (Style)Resources["SettingsDividerStyle"] });
+        section.Children.Add(modelSettings);
+        panel.Children.Add(section);
         RenderModelSettings();
     }
 
@@ -32,12 +65,26 @@ public sealed partial class LexnipApplication
         var controls = new ModelControls(translation);
         var section = new StackPanel { Spacing = 8 };
         section.Children.Add(SettingsDesign.Heading(title, 14));
-        var row = new Grid { ColumnSpacing = 12 };
-        row.ColumnDefinitions.Add(new() { Width = new(3, GridUnitType.Star) });
-        row.ColumnDefinitions.Add(new() { Width = new(2, GridUnitType.Star) });
-        row.Children.Add(controls.Model);
-        Grid.SetColumn(controls.Reasoning, 1); row.Children.Add(controls.Reasoning);
-        section.Children.Add(row);
+        var fields = new Grid();
+        fields.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
+        fields.ColumnDefinitions.Add(new() { Width = new(180) });
+        fields.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        fields.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        fields.Children.Add(controls.Model);
+        fields.Children.Add(controls.Reasoning);
+        void ArrangeFields(double width)
+        {
+            bool stacked = width < 540;
+            fields.ColumnSpacing = stacked ? 0 : 12;
+            fields.RowSpacing = stacked ? 8 : 0;
+            Grid.SetColumnSpan(controls.Model, stacked ? 2 : 1);
+            Grid.SetColumnSpan(controls.Reasoning, stacked ? 2 : 1);
+            Grid.SetColumn(controls.Reasoning, stacked ? 0 : 1);
+            Grid.SetRow(controls.Reasoning, stacked ? 1 : 0);
+        }
+        ArrangeFields(0);
+        fields.SizeChanged += (_, args) => ArrangeFields(args.NewSize.Width);
+        section.Children.Add(fields);
         section.Children.Add(controls.Restore);
         content.Children.Add(section);
 
@@ -68,7 +115,7 @@ public sealed partial class LexnipApplication
 
     void RenderModelSettings()
     {
-        if (definitionModels is null || translationModels is null || modelCatalogStatus is null || renderingModelSettings) return;
+        if (definitionModels is null || translationModels is null || renderingModelSettings) return;
         renderingModelSettings = true;
         try
         {
@@ -76,6 +123,14 @@ public sealed partial class LexnipApplication
             var translation = GetModelPickerState(true);
             RenderModelSection(definitionModels, definition);
             RenderModelSection(translationModels, translation);
+            var providerName = providerChoice.Provider == "ChatGPT" ? "ChatGPT" : "Gemini";
+            modelHeading.Text = $"Models for {providerName}";
+            AutomationProperties.SetName(modelSettings, modelHeading.Text);
+            var definitionLabel = definition.Models.First(option => option.Value == definition.Preference.Model).Label;
+            var translationLabel = translation.Models.First(option => option.Value == translation.Preference.Model).Label;
+            modelSummary.Text = definitionLabel == translationLabel
+                ? definitionLabel + " for both actions"
+                : $"Word definition: {definitionLabel}\nSentence translation: {translationLabel}";
             var status = definition.Status ?? translation.Status;
             modelCatalogStatus.Text = status ?? "";
             modelCatalogStatus.Visibility = string.IsNullOrEmpty(status) ? Visibility.Collapsed : Visibility.Visible;
