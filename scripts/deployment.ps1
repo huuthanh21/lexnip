@@ -1,4 +1,7 @@
 # Shared by the portable launcher and the installed-bundle installer. No SDK is required.
+# A Windows PowerShell child can inherit PowerShell 7's module search path.
+Import-Module (Join-Path $PSHOME 'Modules/Microsoft.PowerShell.Security/Microsoft.PowerShell.Security.psd1')
+
 function Read-LexnipMsixManifest([string]$Path) {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $archive = [IO.Compression.ZipFile]::OpenRead($Path)

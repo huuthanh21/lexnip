@@ -5,6 +5,12 @@ internal static class Program
     [STAThread]
     static int Main(string[] args)
     {
+        if (args.Length > 0 && args[0] == AgentChecks.GameFreezeFixtureCommand)
+            return AgentChecks.RunGameFreezeFixture(args);
+        if (args.Length > 0 && args[0] == AgentChecks.GameFreezeOwnerCommand)
+            return AgentChecks.RunGameFreezeTestOwner(args);
+        if (args.Length > 0 && args[0] == Platform.GameFreeze.Command)
+            return Platform.GameFreeze.Run(args);
         if (args.Length > 0 && args[0] == Platform.GamepadFocusHandoff.Command)
             return Platform.GamepadFocusHandoff.Run(args);
         if (args.Contains("--ocr-checks")) return AgentChecks.RunOcrOnlyAsync().GetAwaiter().GetResult();

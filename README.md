@@ -28,6 +28,10 @@ Connect one Xbox controller. Enable **Gamepad shortcut** in Settings and keep **
 
 Press the shortcut in a windowed game. Lexnip opens selection mode only if Windows grants it foreground focus. Move the separate gamepad pointer with the left stick, use **A** to choose a word or press an overlay button, and use the right stick to scroll the panel under the pointer. **B** closes the definition and keeps the selection. Press **B** again to exit selection mode. Lexnip returns focus after you release the controls. The mouse shortcut still opens the focus-free overlay.
 
+### Freeze game during lookup
+
+Enable **Freeze game during lookup** in Settings to suspend the foreground app during a mouse or controller lookup. It is off by default and applies across apps, without a per-game list. Use it for offline games. Lexnip captures the subtitle first, then suspends the app without opening its pause menu. End the lookup to resume. With a controller, close selection mode and release the controls. Switching apps also releases the freeze. If Windows does not allow the suspension, lookup still works without it.
+
 ## Develop
 
 Double-click **Run.cmd**, or run `Run.ps1`. This builds and runs **Lexnip Dev** with Debug configuration. `Run.ps1 -NoBuild` reuses the build and opens existing Settings on a second launch. A normal rebuild gracefully closes the previous dev instance; installed Lexnip keeps running.
@@ -55,7 +59,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-deployment.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File Run.ps1 -NoBuild -SettingsSmoke
 ```
 
-The 203 app assertions and 174 connection assertions use controlled fixtures and isolated synthetic credentials. They cover per-action model routing, account-specific catalogs, cached lists, and provider rejection without fallback. Google checks also exercise PKCE/state, code exchange, encrypted storage, renewal, independent requests, SSE streaming, cancellation and safe failures. Deployment checks use isolated files and mocked package registration, without installing or starting an app. Settings smoke verifies package identity, repeated launch, saved provider, startup state, tray/window/Quit behavior without inference or consent. Run desktop checks sequentially; they open native fixture windows. The optional `Run.ps1 -Smoke` performs four real requests against the app's own text fixture using the selected provider's allowance.
+The 207 app assertions and 174 connection assertions use controlled fixtures and isolated synthetic credentials. They cover per-action model routing, account-specific catalogs, cached lists, and provider rejection without fallback. Google checks also exercise PKCE/state, code exchange, encrypted storage, renewal, independent requests, SSE streaming, cancellation and safe failures. Deployment checks use isolated files and mocked package registration, without installing or starting an app. Settings smoke verifies package identity, repeated launch, saved provider, startup state, tray/window/Quit behavior without inference or consent. Run desktop checks sequentially; they open native fixture windows. The optional `Run.ps1 -Smoke` performs four real requests against the app's own text fixture using the selected provider's allowance.
 
 ## Source and data
 

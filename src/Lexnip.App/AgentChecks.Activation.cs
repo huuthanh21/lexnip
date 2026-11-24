@@ -7,6 +7,7 @@ internal static partial class AgentChecks
     internal static async Task<int> RunActivationOnlyAsync()
     {
         await RunActivationChecksAsync();
+        RunGameFreezeWorkerChecks();
         File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "activation-checks.txt"),
             $"PASS {count} activation assertions\n" + string.Join("\n", assertions) + "\n");
         return 0;
@@ -24,7 +25,13 @@ internal static partial class AgentChecks
             direct.X + 120, direct.Y + 20))])], monitor.Width, monitor.Height, 0, 0, 0);
         var capture = new ActivationCapture();
         using var controller = new LookupController(capture, new TestProvider());
-        using var overlay = new DefinitionOverlay(controller);
+        nint simulatedForeground = 0;
+        var freeze = new ActivationFreeze();
+        using var overlay = new DefinitionOverlay(controller)
+        {
+            FreezeForeground = () => simulatedForeground,
+            StartGameFreeze = freeze.Start
+        };
         overlay.Start(installHooks: false);
         var failures = new List<string>();
         int preparedPaints = 0;
@@ -141,6 +148,35 @@ internal static partial class AgentChecks
             overlay.InvokeOnThread(() => SendMessage(overlay.Hwnd, DefinitionOverlay.StateMessage, 0, 0));
         }
         overlay.InvokeOnThread(() => overlay.BackgroundPainted = null);
+        Check(capture.FrameCaptured is null && freeze.Starts == 0, "mouse lookup does not request suspension by default");
+        simulatedForeground = sourceWindow!.Hwnd;
+        overlay.SetFreezeGameDuringLookup(true);
+
+        capture.Result = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        SendMessage(overlay.Hwnd, DefinitionOverlay.ActivateMessage, direct.X, direct.Y);
+        var onFrameCaptured = capture.FrameCaptured;
+        Check(onFrameCaptured is not null && freeze.Starts == 0, "opted-in mouse lookup waits for raw capture before requesting suspension");
+        onFrameCaptured!();
+        var target = await freeze.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Check(target == (simulatedForeground, simulatedForeground), "mouse lookup suspends only the captured foreground window");
+        capture.Result.SetResult(snapshot);
+        await WaitUntilAsync(() => !controller.State.IsLoading, TimeSpan.FromSeconds(5), "frozen lookup frame");
+        overlay.InvokeOnThread(() => SendMessage(overlay.Hwnd, DefinitionOverlay.StateMessage, 0, 0));
+        Check(!IsWindowVisible(overlay.Hwnd), "lookup stays hidden while the suspension outcome is pending");
+        freeze.Settled = true;
+        await WaitUntilAsync(() => IsWindowVisible(overlay.Hwnd), TimeSpan.FromSeconds(5), "frozen lookup reveal");
+        SendMessage(overlay.Hwnd, DefinitionOverlay.DismissMessage, 0, 0);
+        await freeze.Released.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Check(!controller.State.IsOpen, "mouse dismissal releases the freeze lease");
+
+        capture.Result = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        SendMessage(overlay.Hwnd, DefinitionOverlay.ActivateMessage, direct.X, direct.Y);
+        onFrameCaptured = capture.FrameCaptured;
+        SendMessage(overlay.Hwnd, DefinitionOverlay.DismissMessage, 0, 0);
+        onFrameCaptured!();
+        capture.Result.SetResult(snapshot);
+        overlay.InvokeOnThread(() => Check(freeze.Starts == 1, "late raw capture cannot freeze after dismissal"));
+        overlay.SetFreezeGameDuringLookup(false);
         overlay.InvokeOnThread(() => { DestroyWindow(coveringWindow); sourceWindow!.Dispose(); });
         Check(preparedPaints >= 4, "each activation paints its first frame before revealing it");
         Check(failures.Count == 0, "activation never presents an empty or stale frame during capture/OCR: " + string.Join("; ", failures));
@@ -176,8 +212,32 @@ internal static partial class AgentChecks
     sealed class ActivationCapture : IMonitorCapture
     {
         internal TaskCompletionSource<OcrSnapshot> Result = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal Action? FrameCaptured;
         public Task<OcrSnapshot> CaptureAsync(Point cursor, CancellationToken ct) => Result.Task;
+        public Task<OcrSnapshot> CaptureAsync(Point cursor, CancellationToken ct, Action? onFrameCaptured)
+        {
+            FrameCaptured = onFrameCaptured;
+            return Result.Task;
+        }
     }
+
+    sealed class ActivationFreeze : IGameFreeze
+    {
+        internal int Starts;
+        internal volatile bool Settled;
+        internal readonly TaskCompletionSource<(nint, nint)> Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal readonly TaskCompletionSource Released = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public bool IsSettled => Settled;
+        public bool IsReleased => Released.Task.IsCompleted;
+        public void Dispose() => Released.TrySetResult();
+        internal IGameFreeze Start(nint source, nint foreground)
+        {
+            Starts++;
+            Started.TrySetResult((source, foreground));
+            return this;
+        }
+    }
+
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern bool GetLayeredWindowAttributes(nint hwnd, out uint key, out byte alpha, out uint flags);
 }

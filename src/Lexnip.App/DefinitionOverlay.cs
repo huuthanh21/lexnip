@@ -104,6 +104,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
         finally
         {
             router.Active = false;
+            ReleaseGameFreeze();
             StopGamepadInput();
             CloseGamepadFocusWindow();
             var mouseRemoved = mouseHook == 0 || UnhookWindowsHookEx(mouseHook);
@@ -147,6 +148,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
         {
             bool active = router.Active;
             bool inputAvailable = GamepadOwnsFocus() ||
+                (!freezeEnding && gameFreeze is { IsReleased: false } && GetForegroundWindow() == sourceWindow) ||
                 !GetCursorPos(out var cursor) || OwnsInput(cursor);
             bool consume = router.Escape((uint)wp is 0x100 or 0x104, (uint)wp is 0x101 or 0x105, inputAvailable);
             if (active && !router.Active) PostMessage(Hwnd, DismissMessage, 0, 0);
@@ -170,8 +172,11 @@ internal sealed partial class DefinitionOverlay : IDisposable
                     if (gamepadPhase != GamepadPhase.Idle) return 0;
                     var point = new Point((int)wp, (int)lp);
                     ShowWindow(hwnd, 0);
-                    PrepareActivation(point, MonitorBounds(point), GetAncestor(WindowFromPoint(point), 2));
-                    _ = controller.ActivateAsync(Cursor);
+                    var source = GetAncestor(WindowFromPoint(point), 2);
+                    // Refreshing the same frozen window keeps the scene at the same point.
+                    if (source != sourceWindow || source != FreezeForeground()) ReleaseGameFreeze();
+                    PrepareActivation(point, MonitorBounds(point), source);
+                    _ = controller.ActivateAsync(Cursor, onFrameCaptured: RequestMouseFreeze());
                     return 0;
                 case ClickMessage:
                     if (gamepadPhase == GamepadPhase.Idle) HandleClick(new((int)wp, (int)lp));
@@ -190,6 +195,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
                     router.Active = ViewState.IsOpen;
                     PresentState(hwnd); return 0;
                 case GamepadCapturedMessage: RequestGamepadFocus(wp); return 0;
+                case MouseCapturedMessage: OnMouseFrameCaptured(wp); return 0;
                 case HideMessage: captureHidden = true; ShowWindow(hwnd, 0); return 0;
                 case RestoreMessage:
                     captureHidden = false;
@@ -211,6 +217,8 @@ internal sealed partial class DefinitionOverlay : IDisposable
                             InvalidateRect(hwnd, 0, false); return 0;
                         case GamepadTimer:
                             TickGamepad(); return 0;
+                        case GameFreezeTimer:
+                            TickGameFreeze(); return 0;
                     }
                     break;
                 case 0x0020: // WM_SETCURSOR, client area
@@ -242,7 +250,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
         catch (Exception error)
         {
             if (gamepadPhase != GamepadPhase.Idle) EndGamepadLookup(restoreFocus: false);
-            else { controller.Dismiss(); ShowWindow(hwnd, 0); }
+            else { ReleaseGameFreeze(); controller.Dismiss(); ShowWindow(hwnd, 0); }
             AppEvidence.Write("overlay-dispatch-failure", error.GetType().Name);
         }
         return DefWindowProc(hwnd, msg, wp, lp);
@@ -271,7 +279,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
         UpdateLoadingAnimation(hwnd, !captureHidden && ViewState.IsOpen && hasFrame);
         if (!ViewState.IsOpen)
         {
-            if (!RequestGamepadDismiss()) ShowWindow(hwnd, 0);
+            if (!RequestGamepadDismiss()) { ReleaseGameFreeze(); ShowWindow(hwnd, 0); }
             return;
         }
         if (gamepadPhase != GamepadPhase.Idle && ViewState is { Error: not null, Context: null })
@@ -279,8 +287,9 @@ internal sealed partial class DefinitionOverlay : IDisposable
             RequestGamepadDismiss();
             return;
         }
+        if (ViewState is { Error: not null, Context: null }) ReleaseGameFreeze();
         if (captureHidden || !hasFrame) { ShowWindow(hwnd, 0); return; }
-        if (!GamepadCanPresent()) return;
+        if (!GamepadCanPresent() || !GameFreezeCanPresent()) return;
         if (!IsWindowVisible(hwnd))
         {
             // A hidden HWND cannot be painted reliably. Keep the layered window
@@ -338,7 +347,9 @@ internal sealed partial class DefinitionOverlay : IDisposable
         TranslationClick(local, ref handled); if (handled) return;
         if (ViewState.Error is not null && RetryBounds.Contains(local))
         {
-            _ = controller.RetryAsync(allowRecapture: gamepadPhase == GamepadPhase.Idle);
+            bool allowRecapture = gamepadPhase == GamepadPhase.Idle;
+            _ = controller.RetryAsync(allowRecapture,
+                onFrameCaptured: allowRecapture && ViewState.Context is null ? RequestMouseFreeze() : null);
             return;
         }
         if (!Panel.Contains(local)) controller.Dismiss();

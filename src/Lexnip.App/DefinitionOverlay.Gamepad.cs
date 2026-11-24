@@ -99,6 +99,7 @@ internal sealed partial class DefinitionOverlay
                 gamepadPhase = GamepadPhase.Active;
                 lastGamepadTick = now;
                 AppEvidence.Write("gamepad-focus", "result=acquired");
+                if (controller.State is { IsOpen: true, Error: null }) TryFreezeGame(gamepadSource, gamepadFocusWindow);
                 PresentState(Hwnd);
             }
             else if ((!ownsFocus && foreground != 0 && foreground != gamepadSource &&
@@ -143,7 +144,7 @@ internal sealed partial class DefinitionOverlay
             else if (actions.Moved) InvalidateRect(Hwnd, 0, false);
             return;
         }
-        if (captureHidden || !ViewState.IsOpen) return;
+        if (captureHidden || !ViewState.IsOpen || !IsWindowVisible(Hwnd)) return;
         if (actions.Click) HandleClick(new(Monitor.Left + hover.X, Monitor.Top + hover.Y));
         if (actions.Scroll != 0) ScrollAt(actions.Scroll, hover);
         if (actions.Moved) InvalidateRect(Hwnd, 0, false);
@@ -153,6 +154,7 @@ internal sealed partial class DefinitionOverlay
     {
         var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
         if (!GetMonitorInfo(MonitorFromWindow(foreground, 2), ref info)) return;
+        ReleaseGameFreeze();
         gamepadPhase = GamepadPhase.Capturing;
         gamepadSource = foreground;
         gamepadSlot = slot;
@@ -217,6 +219,7 @@ internal sealed partial class DefinitionOverlay
         if (GamepadOwnsFocus())
         {
             gamepadPhase = GamepadPhase.Releasing;
+            if (gameFreeze is { IsSettled: false }) ReleaseGameFreeze();
             StopGamepadFocusHandoff();
             DismissGamepadOverlay();
             return true;
@@ -227,6 +230,15 @@ internal sealed partial class DefinitionOverlay
 
     void EndGamepadLookup(bool restoreFocus)
     {
+        ReleaseGameFreeze();
+        // A suspended window cannot process the focus handoff. Keep Lexnip focused
+        // until the helper has resumed the source, without blocking the overlay thread.
+        if (restoreFocus && GamepadOwnsFocus() && gameFreeze is { IsReleased: false })
+        {
+            gamepadPhase = GamepadPhase.Releasing;
+            DismissGamepadOverlay();
+            return;
+        }
         var source = gamepadSource;
         gamepadPhase = GamepadPhase.Idle;
         gamepadNavigation = null;

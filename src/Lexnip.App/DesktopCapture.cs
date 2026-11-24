@@ -15,7 +15,9 @@ internal sealed class DesktopCapture : IMonitorCapture
         await gate.WaitAsync();
         gate.Release();
     }
-    public Task<OcrSnapshot> CaptureAsync(Point cursor, CancellationToken ct) => CaptureAsync(cursor, cursor, ct, null);
+    public Task<OcrSnapshot> CaptureAsync(Point cursor, CancellationToken ct) => CaptureAsync(cursor, ct, null);
+    public Task<OcrSnapshot> CaptureAsync(Point cursor, CancellationToken ct, Action? onFrameCaptured) =>
+        CaptureAsync(cursor, cursor, ct, onFrameCaptured);
     public Task<OcrSnapshot> CaptureSelectionAsync(Point monitorPoint, CancellationToken ct, Action? onFrameCaptured) =>
         CaptureAsync(monitorPoint, null, ct, onFrameCaptured);
     async Task<OcrSnapshot> CaptureAsync(Point monitorPoint, Point? cursor, CancellationToken ct, Action? onFrameCaptured)

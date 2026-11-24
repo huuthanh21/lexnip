@@ -1,5 +1,6 @@
 param([string]$ExternalLocation, [switch]$TrustCertificate, [switch]$PrepareOnly, [switch]$Development)
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'deployment.ps1')
 $identityDir = Join-Path $env:USERPROFILE $(if ($Development) { '.lexnip-dev/tooling/identity' } else { '.lexnip/tooling/identity' })
 New-Item -ItemType Directory -Force -Path $identityDir | Out-Null
 # Migrate our own non-secret registration metadata out of inherited AppData
@@ -29,7 +30,6 @@ if (-not $PrepareOnly) { throw 'Use Run.ps1 for development or Install.ps1 for d
 $cached = Join-Path $identityDir 'registered.msix'
 $oldMsix = Join-Path $identityDir 'Lexnip.msix'
 if ($existing -and -not (Test-Path -LiteralPath $cached) -and (Test-Path -LiteralPath $oldMsix)) {
-    . (Join-Path $PSScriptRoot 'deployment.ps1')
     $oldManifest = Read-LexnipMsixManifest $oldMsix
     if ($oldManifest.Package.Identity.Name -eq $existing.Name -and $oldManifest.Package.Identity.Version -eq $existing.Version.ToString()) {
         Copy-Item -LiteralPath $oldMsix -Destination $cached

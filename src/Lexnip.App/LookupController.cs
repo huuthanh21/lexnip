@@ -8,6 +8,7 @@ namespace Lexnip.App;
 internal interface IMonitorCapture
 {
     Task<OcrSnapshot> CaptureAsync(Point cursor, CancellationToken ct);
+    Task<OcrSnapshot> CaptureAsync(Point cursor, CancellationToken ct, Action? onFrameCaptured) => CaptureAsync(cursor, ct);
     Task<OcrSnapshot> CaptureSelectionAsync(Point monitorPoint, CancellationToken ct, Action? onFrameCaptured) => CaptureAsync(monitorPoint, ct);
 }
 internal interface IDefinitionProvider
@@ -50,7 +51,7 @@ internal sealed partial class LookupController(IMonitorCapture capture, IDefinit
     {
         try
         {
-            var snapshot = selectionOnly ? await capture.CaptureSelectionAsync(cursor, ct, onFrameCaptured) : await capture.CaptureAsync(cursor, ct);
+            var snapshot = selectionOnly ? await capture.CaptureSelectionAsync(cursor, ct, onFrameCaptured) : await capture.CaptureAsync(cursor, ct, onFrameCaptured);
             var target = selectionOnly ? null : snapshot.LookupTargets.FirstOrDefault(w => w.Bounds.Contains(cursor) &&
                 IsLookupTarget(w.Text));
             lock (sync)
@@ -94,13 +95,13 @@ internal sealed partial class LookupController(IMonitorCapture capture, IDefinit
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (Exception error) { Failure(request, error); }
     }
-    internal Task RetryAsync(bool allowRecapture = true)
+    internal Task RetryAsync(bool allowRecapture = true, Action? onFrameCaptured = null)
     {
         lock (sync)
         {
             if (!state.IsOpen) return Task.CompletedTask;
             if (state.Context is null)
-                return allowRecapture ? ActivateAsync(lastCursor, selectionOnly: state.Mode == LookupMode.Selection) : Task.CompletedTask;
+                return allowRecapture ? ActivateAsync(lastCursor, selectionOnly: state.Mode == LookupMode.Selection, onFrameCaptured) : Task.CompletedTask;
             Cancel(); lifetime = new(); clock = Stopwatch.StartNew();
             Publish(state with { Generation = ++generation, IsLoading = true, Error = null, Meaning = "", Definition = null, FirstMeaningMs = null, IsTranslationLoading = false });
             return DefineAsync(generation, lifetime.Token);

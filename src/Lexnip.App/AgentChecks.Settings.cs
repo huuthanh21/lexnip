@@ -17,6 +17,16 @@ internal static partial class AgentChecks
             var binding = new ActivationShortcut(3, false, true, true);
             new ShortcutSettings(path).Save(binding);
             Check(new ShortcutSettings(path).Load() == binding, "shortcut persists through fresh settings instance");
+            var freezePath = Path.Combine(directory, "game-freeze.json");
+            var freeze = new GameFreezeSettings(freezePath);
+            Check(!freeze.Load(), "freezing the foreground app is off by default");
+            freeze.Save(true);
+            Check(new GameFreezeSettings(freezePath).Load() && new ShortcutSettings(path).Load() == binding,
+                "the global freeze option persists independently of activation shortcuts");
+            freeze.Save(false);
+            Check(!new GameFreezeSettings(freezePath).Load(), "turning off the freeze option persists");
+            File.WriteAllText(freezePath, "{broken");
+            Check(!freeze.Load(), "unreadable freeze settings do not opt the user in");
             var providerPath = Path.Combine(directory, "provider.json");
             var providers = new ProviderSettings(providerPath);
             Check(providers.Load().Provider == "Antigravity", "fresh profiles use Gemini for definitions and translation");

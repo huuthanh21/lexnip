@@ -52,6 +52,7 @@ function Reset-Registration([string]$Bundle) {
     $script:removes = 0; $script:adds.Clear(); $script:failLocation = $null; $script:failCacheCommit = $false
 }
 try {
+    Check ((Get-Module Microsoft.PowerShell.Security).Path -eq (Join-Path $PSHOME 'Modules/Microsoft.PowerShell.Security/Microsoft.PowerShell.Security.psd1')) 'signature checks use the security module from the current PowerShell installation'
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $old = Join-Path $fixture 'old'; $new = Join-Path $fixture 'new'
     Write-Bundle $old; Write-Bundle $new
