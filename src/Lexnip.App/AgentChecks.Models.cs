@@ -107,7 +107,7 @@ internal static partial class AgentChecks
         catch (ConnectionFailure failure) { translationError = failure.Message; }
         Check(handler.Routes.SequenceEqual([("gpt-6.1-terra", "balanced"), ("gpt-6.2-sol", "deep")]) &&
             definitionError?.Contains("Word definition in Lexnip Settings", StringComparison.Ordinal) == true &&
-            translationError?.Contains("Sentence translation in Lexnip Settings", StringComparison.Ordinal) == true,
+            translationError?.Contains("Context translation in Lexnip Settings", StringComparison.Ordinal) == true,
             "each action sends its exact model and reasoning and a rejection points to Settings without fallback");
     }
 

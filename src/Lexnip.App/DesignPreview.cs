@@ -17,7 +17,7 @@ internal sealed class PreviewCapture : IMonitorCapture
 internal sealed class PreviewDefinition : IDefinitionProvider
 {
     public Task<InferenceResult> DefineAsync(LookupSample sample, Action<string> delta, CancellationToken ct) => Task.FromResult(new InferenceResult("", 0, 0, null,
-        Definition: new WordDefinition("serendipity", "serendipity", "noun", "The chance discovery of something pleasant or valuable when you were looking for something else.", [], ["good fortune", "happy accident"], "ˌser.ənˈdɪp.ə.ti", "C1")));
+        Definition: new WordDefinition("serendipity", "serendipity", "noun", "The chance discovery of something pleasant or valuable when you were looking for something else.", [], ["good fortune", "happy accident"], "ˌser.ənˈdɪp.ə.ti", "C1", "sự tình cờ gặp điều tốt đẹp")));
 }
 internal sealed class PreviewTranslation : ITranslationProvider
 {

@@ -77,8 +77,8 @@ internal static partial class AgentChecks
 
             var stream = new DefinitionStream();
             var result = await connection.DefineAsync(sample, chunk => stream.Append(chunk));
-            Check(result.Definition is { Word: "volition", Headword: "volition" } && stream.Definition == result.Definition.Definition,
-                "Google SSE streams meaning and validates seven definition fields with the original lookup target");
+            Check(result.Definition is { Word: "volition", Headword: "volition", VietnameseMeaning: "ý chí" } && stream.Definition == result.Definition.Definition,
+                "Google SSE streams meaning and validates definition fields with the original lookup target");
             using var definitionRequest = JsonDocument.Parse(fixture.Bodies[^1]);
             var request = definitionRequest.RootElement.GetProperty("request");
             Check(request.GetProperty("systemInstruction").GetProperty("parts")[0].GetProperty("text").GetString()!.Contains("dictionary entry") &&
@@ -94,7 +94,8 @@ internal static partial class AgentChecks
                 definitionSchema.GetProperty("required").EnumerateArray().Select(field => field.GetString()).SequenceEqual(
                     definitionSchema.GetProperty("properties").EnumerateObject().Select(field => field.Name)) &&
                 definitionSchema.GetProperty("required").EnumerateArray().Select(field => field.GetString()).SequenceEqual(
-                    new[] { "headword", "partOfSpeech", "definition", "usageLabels", "synonyms", "ipa", "cefrLevel" }) &&
+                    new[] { "headword", "partOfSpeech", "definition", "usageLabels", "synonyms", "ipa", "cefrLevel", "vietnameseMeaning" }) &&
+                definitionSchema.GetProperty("properties").GetProperty("vietnameseMeaning").GetProperty("type").GetString() == "string" &&
                 !definitionSchema.GetProperty("additionalProperties").GetBoolean() &&
                 !request.GetProperty("systemInstruction").GetProperty("parts")[0].GetProperty("text").GetString()!.Contains("\"properties\""),
                 "Google definitions use a native response schema instead of schema instructions in the prompt");
@@ -267,7 +268,7 @@ internal static partial class AgentChecks
             if (trigger == "tool") return Sse("data: {\"candidates\":[{\"content\":{\"parts\":[{\"functionCall\":{}}]}}]}\n\n");
             var output = definition ? JsonSerializer.Serialize(new { headword = trigger == "invalid" ? null : trigger, partOfSpeech = "noun",
                 definition = "The ability to choose by one's own will.",
-                usageLabels = new[] { "formal" }, synonyms = new[] { "will" }, ipa = "vəˈlɪʃən", cefrLevel = "C1" }) : TranslationOutput ?? JsonSerializer.Serialize(new { translation = "Tiếng Việt: " + trigger });
+                usageLabels = new[] { "formal" }, synonyms = new[] { "will" }, ipa = "vəˈlɪʃən", cefrLevel = "C1", vietnameseMeaning = "ý chí" }) : TranslationOutput ?? JsonSerializer.Serialize(new { translation = "Tiếng Việt: " + trigger });
             var chunks = trigger == "empty" ? "" : Frame(output[..(output.Length / 2)]) + Frame(output[(output.Length / 2)..]);
             if (trigger != "truncated") chunks += "data: {\"response\":{\"candidates\":[{\"finishReason\":\"STOP\"}]}}\n\ndata: [DONE]\n\n";
             return Sse(chunks);

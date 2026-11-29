@@ -159,7 +159,21 @@ internal static partial class AgentChecks
             Check(handler.Input == DefinitionFormat.Prompt + "\nWord:\n" + sample.Word + "\n\nContext:\n" + sample.Context,
                 "ChatGPT definition sends the lookup target and complete context as plain text");
             Check(result.Definition is not null && result.CompletedMs >= result.FirstTextMs, "stream through completed structured definition with missing MIME header");
-            Check(DefinitionFormat.Parse(result.Text, "volition").PartOfSpeech == "noun", "validate definition fields");
+            Check(DefinitionFormat.Parse(result.Text, "volition").PartOfSpeech == "noun" && result.Definition!.VietnameseMeaning == "ý chí",
+                "validate definition fields and Vietnamese meaning from ChatGPT");
+            foreach (var value in new[] { "null", "42", "{}", "[]", "true", "\"   \"" })
+                Check(DefinitionFormat.Parse(DefinitionJson.Replace("\"ý chí\"", value), "volition").VietnameseMeaning is null,
+                    $"unusable Vietnamese meaning {value} falls back to null");
+            Check(DefinitionFormat.Parse(DefinitionJson.Replace(",\"vietnameseMeaning\":\"ý chí\"", ""), "volition").VietnameseMeaning is null,
+                "missing Vietnamese meaning falls back to null");
+            Check(DefinitionFormat.Parse(DefinitionJson.Replace("\"ý chí\"", "\"  ý chí  \""), "volition").VietnameseMeaning == "ý chí",
+                "Vietnamese meaning is trimmed");
+            Reject(() => DefinitionFormat.Parse(DefinitionJson[..^1] + ",\"vietnameseMeaning\":null}", "volition"),
+                "reject duplicate Vietnamese meaning");
+            Reject(() => DefinitionFormat.Parse(DefinitionJson.Replace("\"vietnameseMeaning\":\"ý chí\"", "\"headword\":\"other\""), "volition"),
+                "reject duplicate English field when Vietnamese meaning is missing");
+            Reject(() => DefinitionFormat.Parse(DefinitionJson.Replace("\"vietnameseMeaning\":\"ý chí\"", "\"extra\":true"), "volition"),
+                "reject unknown field when Vietnamese meaning is missing");
             foreach (var (word, headword) in new[] { ("running", "run"), ("children", "child"), ("went", "go"),
                 ("news", "news"), ("interesting", "interesting") })
             {
@@ -292,7 +306,7 @@ internal static partial class AgentChecks
     };
     private static string Event(string type, string fields = "") => "data: {\"type\":\"" + type + "\"" + fields + "}\n\n";
     private static string Delta(string text) => Event("response.output_text.delta", ",\"delta\":" + JsonSerializer.Serialize(text));
-    private const string DefinitionJson = """{"headword":"volition","partOfSpeech":"noun","definition":"The ability to choose and act by your own will, rather than being forced.","usageLabels":["formal"],"synonyms":["will","choice"],"ipa":"vəˈlɪʃən","cefrLevel":"C1"}""";
+    private const string DefinitionJson = """{"headword":"volition","partOfSpeech":"noun","definition":"The ability to choose and act by your own will, rather than being forced.","usageLabels":["formal"],"synonyms":["will","choice"],"ipa":"vəˈlɪʃən","cefrLevel":"C1","vietnameseMeaning":"ý chí"}""";
 
     private sealed class FixtureHandler : HttpMessageHandler
     {
@@ -365,7 +379,8 @@ internal static partial class AgentChecks
                 SafeDefinitionSchema &= format.GetProperty("type").GetString() == "json_schema" &&
                     format.GetProperty("strict").GetBoolean() && !schema.GetProperty("additionalProperties").GetBoolean() &&
                     schema.GetProperty("required").EnumerateArray().Select(field => field.GetString()).SequenceEqual(
-                        new[] { "headword", "partOfSpeech", "definition", "usageLabels", "synonyms", "ipa", "cefrLevel" }) &&
+                        new[] { "headword", "partOfSpeech", "definition", "usageLabels", "synonyms", "ipa", "cefrLevel", "vietnameseMeaning" }) &&
+                    schema.GetProperty("properties").GetProperty("vietnameseMeaning").GetProperty("type").GetString() == "string" &&
                     schema.GetProperty("properties").GetProperty("headword").GetProperty("type").GetString() == "string" &&
                     schema.GetProperty("properties").EnumerateObject().Select(field => field.Name).SequenceEqual(
                         schema.GetProperty("required").EnumerateArray().Select(field => field.GetString())) &&

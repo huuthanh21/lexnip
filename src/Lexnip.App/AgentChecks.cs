@@ -152,7 +152,7 @@ internal static partial class AgentChecks
         public Task<InferenceResult> DefineAsync(LookupSample sample, Action<string> delta, CancellationToken ct)
         {
             Samples.Add(sample); delta("{\"definition\":\"A person who investigates crimes.\"");
-            return Task.FromResult(new InferenceResult("", 10, 15, null, Definition: new WordDefinition(sample.Word, headword ?? sample.Word, "noun", "A person who investigates crimes.", [], ["investigator"], null, "B2")));
+            return Task.FromResult(new InferenceResult("", 10, 15, null, Definition: new WordDefinition(sample.Word, headword ?? sample.Word, "noun", "A person who investigates crimes.", [], ["investigator"], null, "B2", "thám tử")));
         }
     }
 }

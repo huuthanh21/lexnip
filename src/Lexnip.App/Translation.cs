@@ -95,6 +95,7 @@ internal sealed partial class LookupController
 
 internal sealed partial class DefinitionOverlay
 {
+    const string TranslateContextLabel = "Translate context";
     internal Rect TranslationBounds => Layout.Translation;
     internal Rect TranslationRetryBounds => Layout.TranslationRetry;
 
@@ -116,7 +117,7 @@ internal sealed partial class DefinitionOverlay
             var area = TranslationBounds;
             if (area.Contains(hover)) textRenderer.Rounded(dc, area, palette.Card, null, (float)(4 * Scale));
             var label = new Rect(area.Left + Px(4), area.Top, area.Right - Px(36), area.Bottom);
-            Text(dc, label, "Translation", 14, 400, palette.Text, 0x4 | 0x20);
+            Text(dc, label, TranslateContextLabel, 14, 400, palette.Text, 0x4 | 0x20);
             var icon = new Rect(area.Right - Px(28), area.Top, area.Right - Px(12), area.Bottom);
             textRenderer.Draw(dc, icon, "\uE794", (float)(16 * Scale), 400, palette.Text, 0x1 | 0x4 | 0x20, symbol: true);
             return;
@@ -125,7 +126,7 @@ internal sealed partial class DefinitionOverlay
         if (ViewState.TranslationError is not null) ButtonBox(dc, TranslationRetryBounds, "Retry translation", true);
     }
 
-    List<TextRun> TranslationRuns() => [new("Vietnamese", 12, 400, palette.Secondary, 6),
+    List<TextRun> TranslationRuns() => [new("Context translation", 12, 400, palette.Secondary, 6),
         new(ViewState.IsTranslationLoading ? "Translating…" : ViewState.TranslationError ?? ViewState.Translation!, 14, 400, ViewState.TranslationError is null ? palette.Text : palette.Error,
             Highlight: ViewState.IsTranslationLoading || ViewState.TranslationError is not null ? null : ViewState.TranslationHighlight)];
 

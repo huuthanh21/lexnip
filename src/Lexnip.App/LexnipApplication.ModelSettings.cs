@@ -35,7 +35,7 @@ public sealed partial class LexnipApplication
         modelCatalogStatus = SettingsDesign.Text("", secondary: true);
         content.Children.Add(modelCatalogStatus);
         definitionModels = AddModelSection(content, "Word definition", translation: false);
-        translationModels = AddModelSection(content, "Sentence translation", translation: true);
+        translationModels = AddModelSection(content, "Context translation", translation: true);
         modelFeedback = new InfoBar { IsOpen = false, IsClosable = true, Severity = InfoBarSeverity.Error };
         content.Children.Add(modelFeedback);
 
@@ -130,7 +130,7 @@ public sealed partial class LexnipApplication
             var translationLabel = translation.Models.First(option => option.Value == translation.Preference.Model).Label;
             modelSummary.Text = definitionLabel == translationLabel
                 ? definitionLabel + " for both actions"
-                : $"Word definition: {definitionLabel}\nSentence translation: {translationLabel}";
+                : $"Word definition: {definitionLabel}\nContext translation: {translationLabel}";
             var status = definition.Status ?? translation.Status;
             modelCatalogStatus.Text = status ?? "";
             modelCatalogStatus.Visibility = string.IsNullOrEmpty(status) ? Visibility.Collapsed : Visibility.Visible;

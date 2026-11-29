@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace Lexnip.Connection;
 
 public sealed record WordDefinition(string Word, string Headword, string PartOfSpeech, string Definition,
-    string[] UsageLabels, string[] Synonyms, string? Ipa, string? CefrLevel)
+    string[] UsageLabels, string[] Synonyms, string? Ipa, string? CefrLevel, string? VietnameseMeaning = null)
 {
     public string DisplayText()
     {
@@ -19,11 +19,15 @@ public sealed record WordDefinition(string Word, string Headword, string PartOfS
 
 internal static class DefinitionFormat
 {
+    static readonly string[] Fields =
+        ["headword", "partOfSpeech", "definition", "usageLabels", "synonyms", "ipa", "cefrLevel", "vietnameseMeaning"];
+
     internal const string Prompt =
-        "Create a learner's dictionary entry for the target word based on its specific sense in the context sentence. " +
+        "Create a learner's dictionary entry for the target word based on its specific sense in the provided context. " +
         "Identify the dictionary headword (lemma) for this sense, keeping lexicalized forms (e.g., 'news', 'interesting' as an adjective) intact. " +
         "All output fields must describe the headword in this contextual sense, not the inflected surface word:\n" +
         "- definition: 1-2 clear sentences defining the sense generally. Do not reference or retell the context sentence.\n" +
+        "- vietnameseMeaning: One short Vietnamese word or phrase for exactly the same contextual sense as the definition. If no natural equivalent exists, give a short Vietnamese explanation.\n" +
         "- usageLabels: Up to two register or style labels (e.g., figurative, formal, informal, technical) if applicable, otherwise [].\n" +
         "- synonyms: Up to three dictionary-form synonyms matching this exact sense and part of speech, otherwise [].\n" +
         "- ipa: Standard IPA pronunciation without slashes, otherwise null when uncertain.\n" +
@@ -42,7 +46,6 @@ internal static class DefinitionFormat
 
     internal static object Schema(bool gemini = false)
     {
-        var fields = new[] { "headword", "partOfSpeech", "definition", "usageLabels", "synonyms", "ipa", "cefrLevel" };
         var schema = new Dictionary<string, object>
         {
             ["type"] = "object",
@@ -56,12 +59,13 @@ internal static class DefinitionFormat
                 // Gemini's responseSchema uses nullable rather than a JSON Schema type union.
                 ["ipa"] = gemini ? new { type = "string", nullable = true } : (object)new { type = new[] { "string", "null" } },
                 ["cefrLevel"] = gemini ? new { type = "string", nullable = true, @enum = new[] { "A1", "A2", "B1", "B2", "C1", "C2" } }
-                    : (object)new { type = new[] { "string", "null" }, @enum = new object?[] { "A1", "A2", "B1", "B2", "C1", "C2", null } }
+                    : (object)new { type = new[] { "string", "null" }, @enum = new object?[] { "A1", "A2", "B1", "B2", "C1", "C2", null } },
+                ["vietnameseMeaning"] = new { type = "string" }
             },
-            ["required"] = fields,
+            ["required"] = Fields,
             ["additionalProperties"] = false
         };
-        if (gemini) schema["propertyOrdering"] = fields;
+        if (gemini) schema["propertyOrdering"] = Fields;
         return schema;
     }
 
@@ -71,8 +75,10 @@ internal static class DefinitionFormat
         {
             using var document = JsonDocument.Parse(json);
             var root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object || root.EnumerateObject().Count() != 7)
-                throw new JsonException();
+            if (root.ValueKind != JsonValueKind.Object) throw new JsonException();
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var property in root.EnumerateObject())
+                if (!Fields.Contains(property.Name) || !names.Add(property.Name)) throw new JsonException();
             string Required(string name)
             {
                 var value = root.GetProperty(name).GetString();
@@ -88,8 +94,11 @@ internal static class DefinitionFormat
             var level = Optional("cefrLevel");
             if (level is not null && !new[] { "A1", "A2", "B1", "B2", "C1", "C2" }.Contains(level))
                 throw new JsonException();
+            var vietnamese = root.TryGetProperty("vietnameseMeaning", out var meaning) && meaning.ValueKind == JsonValueKind.String
+                ? meaning.GetString()?.Trim() : null;
             return new(expectedWord, Required("headword"), Required("partOfSpeech"), Required("definition"),
-                List("usageLabels", 2), List("synonyms", 3), Optional("ipa"), level);
+                List("usageLabels", 2), List("synonyms", 3), Optional("ipa"), level,
+                string.IsNullOrWhiteSpace(vietnamese) ? null : vietnamese);
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or KeyNotFoundException)
         {

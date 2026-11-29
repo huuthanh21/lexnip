@@ -11,7 +11,7 @@ internal sealed partial class DefinitionOverlay
     internal sealed record HeaderLayout(int Height, HeaderItem[] Items);
     internal sealed record PositionedRun(TextRun Run, Rect Bounds, Rect Card = default);
     internal sealed record ScrollLayout(Rect Viewport, PositionedRun[] Runs, int Offset, int Overflow,
-        Rect Up, Rect Down, Rect Context);
+        Rect Up, Rect Down, Rect Context, Rect VietnameseMeaning);
 
     // Fixed panels let native fixtures exercise clipping without changing production placement.
     internal void LayoutPanel(Rect? fixedPanel = null)
@@ -60,7 +60,7 @@ internal sealed partial class DefinitionOverlay
             int height = Math.Min(Px(expandedTranslation ? TranslationPreferredHeight(panel.Width) : 36), available / 2);
             translation = new(panel.Left + Px(24), bottom - height, panel.Right - Px(24), bottom);
             if (!expandedTranslation)
-                translation.Right = Math.Min(translation.Right, translation.Left + textRenderer.Width("Translation", (float)(14 * Scale), 400) + Px(40));
+                translation.Right = Math.Min(translation.Right, translation.Left + textRenderer.Width(TranslateContextLabel, (float)(14 * Scale), 400) + Px(40));
             translationRetry = new(Math.Max(panel.Left + panel.Width / 2 + Px(8), panel.Right - Px(180)), retry.Top, panel.Right - Px(20), retry.Bottom);
         }
         int contentBottom = ViewState.Context is not null ? translation.Top + (expandedTranslation ? Px(12) : 0) :
@@ -83,6 +83,7 @@ internal sealed partial class DefinitionOverlay
         var up = new Rect(area.Right - controls, area.Top + pad, area.Right - Px(4), area.Top + pad + Px(32));
         var down = new Rect(up.Left, area.Bottom - pad - Px(32), up.Right, area.Bottom - pad);
         var context = default(Rect);
+        var vietnameseMeaning = default(Rect);
         var positioned = new List<PositionedRun>();
         int y = viewport.Top - offset;
         for (int i = 0; i < runs.Count; i++)
@@ -90,18 +91,23 @@ internal sealed partial class DefinitionOverlay
             var run = runs[i];
             var bounds = new Rect(viewport.Left, y, viewport.Right, y + heights[i]);
             var card = default(Rect);
-            if (run.Expander)
+            if (run.IsExpander)
             {
                 bounds.Right = overflow > 0 ? viewport.Right : area.Right - pad;
-                card = new(bounds.Left, bounds.Top, bounds.Right,
-                    bounds.Bottom + (ContextExpanded && i + 1 < heights.Count ? heights[i + 1] : 0));
-                context = new(bounds.Left, Math.Max(bounds.Top, viewport.Top), bounds.Right, Math.Min(bounds.Bottom, viewport.Bottom));
+                bool expanded = i + 1 < runs.Count && runs[i + 1].SectionBody && runs[i + 1].Section == run.Section;
+                card = new(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom + (expanded ? heights[i + 1] : 0));
+                var visible = new Rect(bounds.Left, Math.Max(bounds.Top, viewport.Top), bounds.Right, Math.Min(bounds.Bottom, viewport.Bottom));
+                if (visible.Height > 0)
+                {
+                    if (run.Section == DefinitionSection.Context) context = visible;
+                    else vietnameseMeaning = visible;
+                }
             }
-            else if (run.ContextText)
+            else if (run.SectionBody)
                 bounds = new(viewport.Left + Px(16), y + Px(16), viewport.Right - Px(16), y + heights[i] - Px(16));
             positioned.Add(new(run, bounds, card));
             y += heights[i] + (int)(run.Gap * Scale);
         }
-        return new(viewport, positioned.ToArray(), offset, overflow, up, down, context);
+        return new(viewport, positioned.ToArray(), offset, overflow, up, down, context, vietnameseMeaning);
     }
 }

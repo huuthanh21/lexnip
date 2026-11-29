@@ -16,7 +16,7 @@ Lexnip explains what an English word means where it appears. A lookup succeeds w
 
 ## Positioning
 
-Lexnip is a contextual word lookup, not a screen translator. It recognizes text locally, ties the lookup target to its exact occurrence, and sends the word and its captured context to the selected provider. The definition overlay appears next to the word and keeps it highlighted. Sentence translation is a separate action and leaves the English definition and source available.
+Lexnip is a contextual word lookup, not a screen translator. It recognizes text locally, ties the lookup target to its exact occurrence, and sends the word and its captured context to the selected provider. The definition overlay appears next to the word and keeps it highlighted. The same lookup returns the English definition and a Vietnamese word translation. Context translation is a separate action and leaves the English definition and source available.
 
 ## Operating Context
 
@@ -44,7 +44,7 @@ The product name is Lexnip. The shipped icon appears in the executable, title ba
 
 1. Explain the word in the sense the learner just encountered.
 2. Keep the learner in the source application. Do not make them copy text or switch windows to look up a word.
-3. Explain in English first. Offer Vietnamese when the learner asks for help with the passage.
+3. Explain in English first. Let the learner reveal the Vietnamese word translation without sending another request, or request help with the full passage.
 4. Capture on explicit activation. Keep the captured text stable until the learner asks for a fresh lookup.
 
 ## Accessibility & Inclusion

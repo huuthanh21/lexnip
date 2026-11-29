@@ -75,9 +75,9 @@ internal static partial class AgentChecks
             overlay.LayoutPanel();
             InvalidateRect(overlay.Hwnd, 0, false); UpdateWindow(overlay.Hwnd);
             var loadingPanel = overlay.Panel;
-            Check(overlay.IsDefinitionLoading && overlay.ContextBounds.Width == 0 && overlay.TranslationBounds.Width == 0 &&
-                overlay.ContentOverflow == 0 && overlay.TranslationOverflow == 0,
-                "definition loading shows a skeleton with no Context, translation or scroll targets");
+            Check(overlay.IsDefinitionLoading && overlay.VietnameseMeaningBounds.Width == 0 && overlay.ContextBounds.Width == 0 &&
+                overlay.TranslationBounds.Width == 0 && overlay.ContentOverflow == 0 && overlay.TranslationOverflow == 0,
+                "the streamed English definition has no Vietnamese meaning, Context, translation or scroll targets before completion");
             overlay.ViewState = overlay.ViewState with { Meaning = new string('x', 4000) };
             overlay.LayoutPanel();
             Check(overlay.Panel.Height == loadingPanel.Height,
@@ -94,6 +94,32 @@ internal static partial class AgentChecks
         });
         Check(!overlay.ContextExpanded && overlay.ContextBounds.Height > 0, "source context starts hidden behind the Context expander");
         int collapsedHeight = overlay.Panel.Height;
+        overlay.InvokeOnThread(() =>
+        {
+            var completed = overlay.ViewState;
+            bool HasMeaning(string text) => overlay.Layout.Content!.Runs.Any(item => item.Run.Value == text);
+            void ToggleMeaning()
+            {
+                var row = overlay.VietnameseMeaningBounds;
+                SendMessage(overlay.Hwnd, DefinitionOverlay.ClickMessage, overlay.Monitor.Left + row.Left + 20, overlay.Monitor.Top + row.Top + 12);
+            }
+            var initial = overlay.VietnameseMeaningBounds;
+            Check(!overlay.VietnameseMeaningExpanded && initial.Height > 0 && initial.Bottom < overlay.ContextBounds.Top && !HasMeaning("thám tử"),
+                "completed lookup places the collapsed Vietnamese meaning above Context");
+            ToggleMeaning();
+            Check(overlay.VietnameseMeaningExpanded && HasMeaning("thám tử") && !overlay.ContextExpanded &&
+                overlay.Panel.Height > collapsedHeight && ReferenceEquals(controller.State, completed),
+                "native click reveals the Vietnamese word translation without changing lookup or context translation state");
+            overlay.ViewState = completed with { Definition = completed.Definition! with { VietnameseMeaning = null } };
+            overlay.LayoutPanel();
+            Check(HasMeaning("Vietnamese meaning unavailable") && HasMeaning(completed.Definition!.Definition),
+                "unavailable Vietnamese meaning preserves the displayed English definition");
+            overlay.ViewState = completed;
+            overlay.LayoutPanel();
+            ToggleMeaning();
+            Check(!overlay.VietnameseMeaningExpanded && !HasMeaning("thám tử") && overlay.Panel.Height == collapsedHeight,
+                "closing Vietnamese meaning restores the compact definition");
+        });
         var context = overlay.ContextBounds;
         SendMessage(overlay.Hwnd, DefinitionOverlay.ClickMessage, overlay.Monitor.Left + context.Left + 20, overlay.Monitor.Top + context.Top + 12);
         await Task.Delay(220); // Allow the user-triggered Context reveal to finish.
@@ -165,6 +191,11 @@ internal static partial class AgentChecks
         SendMessage(overlay.Hwnd, 0x000F, 0, 0);
         SendMessage(overlay.Hwnd, DefinitionOverlay.ClickMessage, overlay.Monitor.Left + overlay.Panel.Right - 34, overlay.Monitor.Top + overlay.Panel.Top + 30);
         Check(controller.State.IsOpen, "clicking the former close button area leaves the definition open");
+        overlay.InvokeOnThread(() =>
+        {
+            var row = overlay.VietnameseMeaningBounds;
+            SendMessage(overlay.Hwnd, DefinitionOverlay.ClickMessage, overlay.Monitor.Left + row.Left + 20, overlay.Monitor.Top + row.Top + 12);
+        });
         await controller.ActivateAsync(new(900, 700));
         overlay.InvokeOnThread(() => { SendMessage(overlay.Hwnd, DefinitionOverlay.StateMessage, 0, 0); InvalidateRect(overlay.Hwnd, 0, false); UpdateWindow(overlay.Hwnd); });
         Check(overlay.ViewState.Mode == LookupMode.Selection && overlay.ViewState.Context is null && overlay.Panel.Width == 0,
@@ -179,7 +210,8 @@ internal static partial class AgentChecks
         SendMessage(overlay.Hwnd, DefinitionOverlay.ClickMessage, overlay.Monitor.Left + 40, overlay.Monitor.Top + 30);
         await WaitUntilAsync(() => controller.State.Context is not null, TimeSpan.FromSeconds(5), "selection without popper");
         overlay.InvokeOnThread(() => { SendMessage(overlay.Hwnd, DefinitionOverlay.StateMessage, 0, 0); InvalidateRect(overlay.Hwnd, 0, false); UpdateWindow(overlay.Hwnd); });
-        Check(overlay.Panel.Width > 0 && !overlay.ContextExpanded, "selecting a grouped word opens its definition with Context collapsed");
+        Check(overlay.Panel.Width > 0 && !overlay.ContextExpanded && !overlay.VietnameseMeaningExpanded,
+            "selecting a grouped word opens its definition with both disclosures collapsed");
 
         capture.Snapshot = new OcrSnapshot([
             new([new("detective", new(300, 50, 460, 80))]),

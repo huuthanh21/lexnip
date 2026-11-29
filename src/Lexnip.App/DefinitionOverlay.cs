@@ -25,7 +25,8 @@ internal sealed partial class DefinitionOverlay : IDisposable
     internal Rect Panel => Layout.Panel;
     internal Rect RetryBounds => Layout.Retry;
     internal Rect ContextBounds => Layout.Content?.Context ?? default;
-    internal bool ContextExpanded;
+    internal Rect VietnameseMeaningBounds => Layout.Content?.VietnameseMeaning ?? default;
+    internal bool ContextExpanded, VietnameseMeaningExpanded;
     double contextReveal = 1;
     long contextAnimationStart;
     const nuint ContextTimer = 41, LoadingTimer = 42, GamepadTimer = 43;
@@ -190,7 +191,14 @@ internal sealed partial class DefinitionOverlay : IDisposable
                     while (updates.TryDequeue(out var update)) { ViewState = update; changed = true; }
                     if (!changed) return 0;
                     if (ViewState.Mode != LookupMode.Selection) ResetSelectionBackdrop();
-                    if (scrollGeneration != ViewState.Generation) { ContentOffset = TranslationOffset = 0; ContextExpanded = false; contextReveal = 1; KillTimer(hwnd, ContextTimer); scrollGeneration = ViewState.Generation; }
+                    if (scrollGeneration != ViewState.Generation)
+                    {
+                        ContentOffset = TranslationOffset = 0;
+                        ContextExpanded = VietnameseMeaningExpanded = false;
+                        contextReveal = 1;
+                        KillTimer(hwnd, ContextTimer);
+                        scrollGeneration = ViewState.Generation;
+                    }
                     LayoutPanel();
                     router.Active = ViewState.IsOpen;
                     PresentState(hwnd); return 0;
@@ -308,6 +316,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
     }
     int HoverControl(Point point)
     {
+        if (VietnameseMeaningBounds.Contains(point)) return 10;
         if (ContextBounds.Contains(point)) return 2;
         if (ViewState.Error is not null && RetryBounds.Contains(point)) return 3;
         if (ViewState.Context is not null && ViewState.Translation is null && !ViewState.IsTranslationLoading && ViewState.TranslationError is null && TranslationBounds.Contains(point)) return 4;
@@ -329,6 +338,11 @@ internal sealed partial class DefinitionOverlay : IDisposable
         {
             if (!Panel.Contains(local)) controller.Dismiss();
             return;
+        }
+        if (VietnameseMeaningBounds.Contains(local))
+        {
+            VietnameseMeaningExpanded = !VietnameseMeaningExpanded;
+            LayoutPanel(); InvalidateRect(Hwnd, 0, false); return;
         }
         if (ContextBounds.Contains(local))
         {
@@ -429,7 +443,14 @@ internal sealed partial class DefinitionOverlay : IDisposable
             textRenderer.Draw(dc, area, label, (float)(12 * Scale), 400, palette.Text, 0x1 | 0x4 | 0x20, symbol: true);
         else Text(dc, area, label, 14, 400, accent ? palette.OnAccent : palette.Text, 0x1 | 0x4 | 0x20);
     }
-    internal sealed record TextRun(string Value, double Size, int Weight, uint Color, double Gap = 10, bool Expander = false, bool ContextText = false, int ItalicStart = -1, Lexnip.Connection.TranslationHighlight? Highlight = null);
+    internal enum DefinitionSection { None, VietnameseMeaning, Context }
+    internal sealed record TextRun(string Value, double Size, int Weight, uint Color, double Gap = 10,
+        DefinitionSection Section = DefinitionSection.None, bool SectionBody = false, int ItalicStart = -1,
+        Lexnip.Connection.TranslationHighlight? Highlight = null)
+    {
+        internal bool IsExpander => Section != DefinitionSection.None && !SectionBody;
+        internal bool IsContextText => Section == DefinitionSection.Context && SectionBody;
+    }
     List<TextRun> DefinitionRuns()
     {
         var runs = new List<TextRun>();
@@ -438,11 +459,18 @@ internal sealed partial class DefinitionOverlay : IDisposable
         else
         {
             if (ViewState.Definition is { } definition)
+            {
                 runs.Add(new(definition.Definition, 16, 400, palette.Text));
-            if (ViewState.Definition?.Synonyms is { Length: > 0 } synonyms)
-                runs.Add(new("Synonyms: " + string.Join(", ", synonyms), 14, 400, palette.Secondary, ItalicStart: 10));
-            runs.Add(new("Context", 13, 600, palette.Secondary, 0, Expander: true));
-            if (ContextExpanded) runs.Add(new(ViewState.Context.Text, 14, 400, palette.Secondary, 0, ContextText: true));
+                if (definition.Synonyms is { Length: > 0 } synonyms)
+                    runs.Add(new("Synonyms: " + string.Join(", ", synonyms), 14, 400, palette.Secondary, ItalicStart: 10));
+                runs.Add(new("Vietnamese meaning", 13, 600, palette.Secondary, VietnameseMeaningExpanded ? 0 : 8, DefinitionSection.VietnameseMeaning));
+                if (VietnameseMeaningExpanded)
+                    runs.Add(new(definition.VietnameseMeaning ?? "Vietnamese meaning unavailable", 16, 400, palette.Text, 8,
+                        DefinitionSection.VietnameseMeaning, SectionBody: true));
+            }
+            runs.Add(new("Context", 13, 600, palette.Secondary, 0, DefinitionSection.Context));
+            if (ContextExpanded)
+                runs.Add(new(ViewState.Context.Text, 14, 400, palette.Secondary, 0, DefinitionSection.Context, SectionBody: true));
         }
         if (ViewState.Error is not null) runs.Add(new(ViewState.Error, 14, 400, palette.Error));
         return runs;
@@ -458,9 +486,10 @@ internal sealed partial class DefinitionOverlay : IDisposable
         var heights = new List<int>();
         foreach (var run in runs)
         {
-            int height = run.Expander ? Px(44) : textRenderer.Measure(run.Value, (float)(run.Size * Scale), run.Weight,
-                Math.Max(1, width - (run.ContextText ? Px(32) : 0)), run.ContextText) + (run.ContextText ? Px(32) : 0);
-            heights.Add(run.ContextText ? (int)Math.Ceiling(height * contextReveal) : height);
+            int padding = run.SectionBody ? 2 * Px(16) : 0;
+            int height = run.IsExpander ? Px(44) : textRenderer.Measure(run.Value, (float)(run.Size * Scale), run.Weight,
+                Math.Max(1, width - padding), run.IsContextText) + padding;
+            heights.Add(run.IsContextText ? (int)Math.Ceiling(height * contextReveal) : height);
         }
         return heights;
     }
@@ -475,20 +504,21 @@ internal sealed partial class DefinitionOverlay : IDisposable
             {
                 var run = positioned.Run;
                 var bounds = positioned.Bounds;
-                if (run.Expander)
+                if (run.IsExpander)
                 {
                     // The header spans the row; scroll buttons stay outside the text viewport.
                     RestoreDC(dc, saved); saved = SaveDC(dc);
                     IntersectClipRect(dc, bounds.Left, viewport.Top, bounds.Right, viewport.Bottom);
                     // Both tones share the rounded geometry; only the header reacts to hover.
+                    bool expanded = positioned.Card.Bottom > bounds.Bottom;
                     textRenderer.Rounded(dc, positioned.Card, bounds.Contains(hover) ? palette.ContextHover : palette.Card,
-                        palette.Stroke, (float)(4 * Scale), ContextExpanded ? palette.ContextBody : null, bounds.Height);
-                    Text(dc, new(bounds.Left + Px(16), bounds.Top, bounds.Right - Px(40), bounds.Bottom), "Context", 13, 600, palette.Secondary, 0x20 | 0x4);
-                    textRenderer.Draw(dc, new(bounds.Right - Px(36), bounds.Top, bounds.Right - Px(12), bounds.Bottom), ContextExpanded ? "\uE70E" : "\uE70D", (float)(10 * Scale), 400, palette.Text, 0x1 | 0x4 | 0x20, symbol: true);
+                        palette.Stroke, (float)(4 * Scale), expanded ? palette.ContextBody : null, bounds.Height);
+                    Text(dc, new(bounds.Left + Px(16), bounds.Top, bounds.Right - Px(40), bounds.Bottom), run.Value, run.Size, run.Weight, run.Color, 0x20 | 0x4);
+                    textRenderer.Draw(dc, new(bounds.Right - Px(36), bounds.Top, bounds.Right - Px(12), bounds.Bottom), expanded ? "\uE70E" : "\uE70D", (float)(10 * Scale), 400, palette.Text, 0x1 | 0x4 | 0x20, symbol: true);
                     RestoreDC(dc, saved); saved = SaveDC(dc);
                     IntersectClipRect(dc, viewport.Left, viewport.Top, viewport.Right, viewport.Bottom);
                 }
-                else if (run.ContextText && ViewState.Context is { } context)
+                else if (run.IsContextText && ViewState.Context is { } context)
                     textRenderer.Draw(dc, bounds, run.Value,
                         (float)(run.Size * Scale), run.Weight, run.Color, 0x10, highlightStart: context.TargetStart,
                         highlightWord: context.Word, italic: true);

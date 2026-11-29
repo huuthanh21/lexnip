@@ -79,7 +79,7 @@ internal sealed class LanguageProvider(ChatGptConnection chatGpt, AntigravityCon
             "unsupported_model" or "unsupported_reasoning_effort" || failure.Category == "inference" && failure.Status is 400 or 404 or 422 ||
             settings.Get(translation) != new ModelPreference() && (failure.Status == 403 || failure.Code is "antigravity_permission" or "antigravity_stream_error"))
         {
-            var action = translation ? "Sentence translation" : "Word definition";
+            var action = translation ? "Context translation" : "Word definition";
             throw new ConnectionFailure(failure.Category, failure.Code,
                 $"The provider rejected this request. Check the model and reasoning for {action} in Lexnip Settings.",
                 failure.Status, failure.RequestId, failure.BodyShape);

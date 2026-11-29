@@ -16,12 +16,16 @@ _Avoid_: Query, keyword
 The surrounding text that helps establish the lookup target's meaning.
 
 **Word definition**:
-An explanation of the lookup target's meaning in its context.
-_Avoid_: Translation (when referring to an English explanation of an English word)
+An English explanation of the lookup target's meaning in its context.
+_Avoid_: Translation
 
-**Sentence translation**:
-A rendering of the source sentence's meaning in another language, used to help understand the context.
-_Avoid_: Word definition, screen translation
+**Word translation**:
+A short Vietnamese equivalent or explanation for the same contextual sense as the word definition.
+_Avoid_: Word definition, context translation
+
+**Context translation**:
+A Vietnamese rendering of the full captured text associated with a lookup target.
+_Avoid_: Sentence translation, word translation, screen translation
 
 **Selection mode**:
 An interaction in which the learner chooses a lookup target from recognized on-screen text.
@@ -34,4 +38,4 @@ A lookup initiated with the cursor already over the lookup target.
 The pointer controlled by the gamepad for choosing a lookup target and interacting with the definition overlay. It is separate from the mouse cursor.
 
 **Definition overlay**:
-The on-screen presentation of a lookup target's definition and any requested sentence translation.
+The on-screen presentation of a lookup target's word definition, word translation, and any requested context translation.
