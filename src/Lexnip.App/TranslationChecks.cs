@@ -214,13 +214,13 @@ internal static partial class AgentChecks
             var paragraphDefinition = new TestProvider();
             using var paragraphLookup = new LookupController(new TranslationCapture(paragraph), paragraphDefinition)
                 { TranslationProvider = paragraphTranslation };
-            await paragraphLookup.ActivateAsync(direct ? new(80, 20) : new(450, 100));
+            await paragraphLookup.ActivateAsync(direct ? new(80, 20) : new(450, 100), sourceApplication: new("FactoryGameSteam.exe", "Satisfactory"));
             if (!direct) await paragraphLookup.SelectAsync(new(80, 20));
             var paragraphRequest = paragraphLookup.TranslateAsync(); await paragraphTranslation.Started.Task;
-            var expected = new LookupSample("detective", "The detective waited. Rain fell.");
+            var expected = new LookupSample("detective", "The detective waited. Rain fell.") { SourceApplication = new("FactoryGameSteam.exe", "Satisfactory") };
             Check(paragraphLookup.State.Context?.Text == expected.Context &&
                 paragraphDefinition.Samples.Single() == expected && paragraphTranslation.Samples.Single() == (expected with { TargetStart = 4 }),
-                $"{(direct ? "direct" : "selection")} lookup displays, defines and translates the full activation group while excluding unrelated text");
+                $"{(direct ? "direct" : "selection")} lookup displays the full activation group and passes the executable and window title separately to both requests");
             paragraphTranslation.Succeed("Thám tử chờ đợi. Mưa rơi."); await paragraphRequest;
         }
     }

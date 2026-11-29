@@ -164,7 +164,8 @@ internal sealed partial class DefinitionOverlay
         PrepareActivation(new(info.Monitor.Left + pointer.X, info.Monitor.Top + pointer.Y), info.Monitor, foreground);
         var capture = ++gamepadCapture;
         _ = controller.ActivateAsync(Cursor, selectionOnly: true,
-            onFrameCaptured: () => PostMessage(Hwnd, GamepadCapturedMessage, capture, 0));
+            onFrameCaptured: () => PostMessage(Hwnd, GamepadCapturedMessage, capture, 0),
+            sourceApplication: CaptureSourceApplication(foreground));
     }
 
     bool GamepadCanPresent() => gamepadPhase is GamepadPhase.Idle or GamepadPhase.Active;

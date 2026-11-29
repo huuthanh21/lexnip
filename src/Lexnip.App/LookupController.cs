@@ -20,6 +20,7 @@ internal sealed partial record LookupState(long Generation, LookupMode Mode, boo
     CapturedWord? SelectedTarget = null)
 {
     internal bool IsOpen => Mode != LookupMode.Closed;
+    internal LookupApplication? SourceApplication { get; init; }
 }
 
 // One request lifetime owns the capture, definition and translation.
@@ -36,14 +37,15 @@ internal sealed partial class LookupController(IMonitorCapture capture, IDefinit
     internal LookupState State { get { lock (sync) return state; } }
     internal event Action<LookupState>? Changed;
     internal static bool IsLookupTarget(string text) => OcrSnapshot.IsLookupTarget(text);
-    internal Task ActivateAsync(Point cursor, bool selectionOnly = false, Action? onFrameCaptured = null)
+    internal Task ActivateAsync(Point cursor, bool selectionOnly = false, Action? onFrameCaptured = null, LookupApplication? sourceApplication = null)
     {
         lock (sync)
         {
             if (disposed) return Task.CompletedTask;
             Cancel(); lastCursor = cursor; clock = Stopwatch.StartNew();
             lifetime = new();
-            Publish(new(++generation, selectionOnly ? LookupMode.Selection : LookupMode.Direct, IsLoading: true));
+            Publish(new(++generation, selectionOnly ? LookupMode.Selection : LookupMode.Direct, IsLoading: true)
+                { SourceApplication = sourceApplication });
             return CaptureAsync(generation, cursor, selectionOnly, lifetime.Token, onFrameCaptured);
         }
     }
@@ -68,12 +70,12 @@ internal sealed partial class LookupController(IMonitorCapture capture, IDefinit
     }
     async Task DefineAsync(long request, CancellationToken ct)
     {
-        LookupContext context;
-        lock (sync) { if (!Current(request)) return; context = state.Context!; }
+        LookupSample sample;
+        lock (sync) { if (!Current(request)) return; sample = state.Context!.Sample with { SourceApplication = state.SourceApplication }; }
         var stream = new DefinitionStream();
         try
         {
-            var result = await provider.DefineAsync(context.Sample, chunk =>
+            var result = await provider.DefineAsync(sample, chunk =>
             {
                 lock (sync)
                 {
@@ -101,7 +103,7 @@ internal sealed partial class LookupController(IMonitorCapture capture, IDefinit
         {
             if (!state.IsOpen) return Task.CompletedTask;
             if (state.Context is null)
-                return allowRecapture ? ActivateAsync(lastCursor, selectionOnly: state.Mode == LookupMode.Selection, onFrameCaptured) : Task.CompletedTask;
+                return allowRecapture ? ActivateAsync(lastCursor, selectionOnly: state.Mode == LookupMode.Selection, onFrameCaptured, state.SourceApplication) : Task.CompletedTask;
             Cancel(); lifetime = new(); clock = Stopwatch.StartNew();
             Publish(state with { Generation = ++generation, IsLoading = true, Error = null, Meaning = "", Definition = null, FirstMeaningMs = null, IsTranslationLoading = false });
             return DefineAsync(generation, lifetime.Token);

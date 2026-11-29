@@ -1,8 +1,8 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
-using System.Text;
 using Microsoft.Win32.SafeHandles;
+using static Lexnip.App.Platform.Native;
 
 namespace Lexnip.App.Platform;
 
@@ -15,7 +15,7 @@ internal interface IGameFreeze : IDisposable
 internal sealed class GameFreeze : IGameFreeze
 {
     internal const string Command = "--game-freeze-worker";
-    private const uint Query = 0x1000, SuspendResume = 0x0800, Synchronize = 0x00100000;
+    private const uint Query = ProcessQueryLimitedInformation, SuspendResume = 0x0800, Synchronize = 0x00100000;
     private const int StartupMilliseconds = 2000;
     private readonly object gate = new();
     private readonly EventWaitHandle release;
@@ -167,10 +167,7 @@ internal sealed class GameFreeze : IGameFreeze
         if (!ProcessIdToSessionId(pid, out var session) || !ProcessIdToSessionId((uint)Environment.ProcessId, out var ownSession) || session != ownSession ||
             !GetProcessTimes(process, out var created, out _, out _, out _)) return false;
         creation = ((long)created.High << 32) | created.Low;
-        var path = new StringBuilder(32768);
-        var size = path.Capacity;
-        if (!QueryFullProcessImageName(process, 0, path, ref size)) return false;
-        var image = path.ToString();
+        if (ProcessImagePath(process) is not { } image) return false;
         var name = Path.GetFileName(image);
         var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows).TrimEnd('\\') + "\\";
         return !image.StartsWith(windows, StringComparison.OrdinalIgnoreCase) &&
@@ -180,12 +177,8 @@ internal sealed class GameFreeze : IGameFreeze
     }
 
     [StructLayout(LayoutKind.Sequential)] private struct FileTime { internal uint Low, High; }
-    [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
-    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, out uint pid);
-    [DllImport("kernel32.dll", SetLastError = true)] private static extern SafeProcessHandle OpenProcess(uint access, bool inherit, uint pid);
     [DllImport("kernel32.dll")] private static extern bool ProcessIdToSessionId(uint pid, out uint session);
     [DllImport("kernel32.dll")] private static extern bool GetProcessTimes(SafeProcessHandle process, out FileTime creation, out FileTime exit, out FileTime kernel, out FileTime user);
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern bool QueryFullProcessImageName(SafeProcessHandle process, uint flags, StringBuilder path, ref int size);
     [DllImport("kernel32.dll")] private static extern uint WaitForSingleObject(SafeProcessHandle handle, uint milliseconds);
     [DllImport("kernel32.dll")] private static extern uint WaitForMultipleObjects(uint count, nint[] handles, bool waitAll, uint milliseconds);
     [DllImport("ntdll.dll")] private static extern int NtSuspendProcess(SafeProcessHandle process);

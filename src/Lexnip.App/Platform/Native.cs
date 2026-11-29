@@ -1,9 +1,12 @@
 using System.Runtime.InteropServices;
+using System.Text;
+using Microsoft.Win32.SafeHandles;
 
 namespace Lexnip.App.Platform;
 
 internal static class Native
 {
+    internal const uint ProcessQueryLimitedInformation = 0x1000;
     internal const int ProcessPowerThrottling = 4;
     internal const uint ExecutionSpeedThrottling = 1;
     [StructLayout(LayoutKind.Sequential)]
@@ -12,6 +15,23 @@ internal static class Native
         internal uint Version, ControlMask, StateMask;
     }
     [DllImport("kernel32.dll")] internal static extern nint GetCurrentProcess();
+    [DllImport("kernel32.dll", SetLastError = true)] internal static extern SafeProcessHandle OpenProcess(uint access, bool inherit, uint pid);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern bool QueryFullProcessImageName(SafeProcessHandle process, uint flags, StringBuilder path, ref int size);
+
+    internal static string? ProcessImagePath(SafeProcessHandle process)
+    {
+        var path = new StringBuilder(32768);
+        var size = path.Capacity;
+        return QueryFullProcessImageName(process, 0, path, ref size) ? path.ToString() : null;
+    }
+
+    internal static string? WindowExecutableName(nint window)
+    {
+        if (window == 0 || GetWindowThreadProcessId(window, out var pid) == 0) return null;
+        using var process = OpenProcess(ProcessQueryLimitedInformation, false, pid);
+        return process.IsInvalid ? null : Path.GetFileName(ProcessImagePath(process));
+    }
+
     [DllImport("kernel32.dll", SetLastError = true)] internal static extern bool GetProcessInformation(
         nint process, int informationClass, ref PowerThrottlingState state, uint size);
     [DllImport("kernel32.dll", SetLastError = true)] internal static extern bool SetProcessInformation(
@@ -50,7 +70,7 @@ internal static class Native
     }
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] internal static extern ushort RegisterClassEx(ref WindowClass wc);
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] internal static extern nint CreateWindowEx(uint ex, string cls, string title, uint style, int x, int y, int width, int height, nint parent, nint menu, nint instance, nint param);
-    [DllImport("user32.dll")] internal static extern nint DefWindowProc(nint hwnd, uint msg, nint wp, nint lp);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] internal static extern nint DefWindowProc(nint hwnd, uint msg, nint wp, nint lp);
     [DllImport("user32.dll")] internal static extern bool DestroyWindow(nint hwnd);
     [DllImport("user32.dll")] internal static extern bool IsWindow(nint hwnd);
     [DllImport("user32.dll")] internal static extern bool IsWindowVisible(nint hwnd);
@@ -87,6 +107,15 @@ internal static class Native
     [DllImport("user32.dll")] internal static extern nint GetDC(nint hwnd);
     [DllImport("user32.dll")] internal static extern int ReleaseDC(nint hwnd, nint dc);
     [DllImport("user32.dll")] internal static extern bool GetWindowRect(nint hwnd, out Rect rect);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(nint hwnd, StringBuilder text, int maxCount);
+    internal static string? WindowTitle(nint window)
+    {
+        if (window == 0) return null;
+        var text = new StringBuilder(1024);
+        if (GetWindowText(window, text, text.Capacity) == 0) return null;
+        var title = text.ToString().Trim();
+        return title.Length == 0 ? null : title;
+    }
     [DllImport("user32.dll")] internal static extern nint GetForegroundWindow();
     [DllImport("user32.dll")] internal static extern bool SetForegroundWindow(nint hwnd);
     [DllImport("user32.dll")] internal static extern uint GetWindowThreadProcessId(nint hwnd, out uint processId);

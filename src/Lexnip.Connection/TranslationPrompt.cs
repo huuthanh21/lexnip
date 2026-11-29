@@ -5,16 +5,18 @@ namespace Lexnip.Connection;
 internal static class TranslationPrompt
 {
     internal const string Instruction =
-        "Translate into natural Vietnamese. Wrap the translated equivalent of the <lookup> word in <lookup>...</lookup>.\n";
+        "Translate the source text into natural Vietnamese. Wrap the translated equivalent of the <lookup> word in <lookup>...</lookup>.\n" +
+        LookupApplication.PromptGuidance;
     internal static string Source(LookupSample sample)
     {
         int start = sample.TargetStart;
         if (start < 0 || start > sample.Context.Length - sample.Word.Length ||
             !sample.Context.AsSpan(start, sample.Word.Length).Equals(sample.Word, StringComparison.OrdinalIgnoreCase))
             start = sample.Context.IndexOf(sample.Word, StringComparison.OrdinalIgnoreCase);
-        return start < 0 ? sample.Context : sample.Context.Insert(start + sample.Word.Length, "</lookup>").Insert(start, "<lookup>");
+        var text = start < 0 ? sample.Context : sample.Context.Insert(start + sample.Word.Length, "</lookup>").Insert(start, "<lookup>");
+        return sample.SourceApplication?.PromptInput + "Source:\n" + text;
     }
-    internal static string Create(LookupSample sample) => Instruction + "\nSource:\n" + Source(sample);
+    internal static string Create(LookupSample sample) => Instruction + "\n" + Source(sample);
     internal static object Schema => new
     {
         type = "object", properties = new { translation = new { type = "string" } },

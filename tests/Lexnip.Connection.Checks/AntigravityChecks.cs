@@ -76,7 +76,9 @@ internal static partial class AgentChecks
             Check(unknown.Model == "gemini-future-custom" && unknown.ReasoningEffort == "unlisted", "Google does not map or validate native IDs using a model policy");
 
             var stream = new DefinitionStream();
-            var result = await connection.DefineAsync(sample, chunk => stream.Append(chunk));
+            var gameSample = sample with { SourceApplication = new("FactoryGameSteam.exe", "Satisfactory") };
+            const string application = "Source application: {\"Executable\":\"FactoryGameSteam.exe\",\"WindowTitle\":\"Satisfactory\"}\n\n";
+            var result = await connection.DefineAsync(gameSample, chunk => stream.Append(chunk));
             Check(result.Definition is { Word: "volition", Headword: "volition", VietnameseMeaning: "ý chí" } && stream.Definition == result.Definition.Definition,
                 "Google SSE streams meaning and validates definition fields with the original lookup target");
             using var definitionRequest = JsonDocument.Parse(fixture.Bodies[^1]);
@@ -86,8 +88,8 @@ internal static partial class AgentChecks
                 "Google requests contain only Lexnip system instruction and current source with no tools");
             var session = request.GetProperty("sessionId").GetString();
             Check(request.GetProperty("contents")[0].GetProperty("parts")[0].GetProperty("text").GetString() ==
-                "Word:\n" + sample.Word + "\n\nContext:\n" + sample.Context,
-                "Google definition sends the lookup target and complete context as plain text");
+                application + "Word:\n" + sample.Word + "\n\nContext:\n" + sample.Context,
+                "Google definition sends the executable and window title separately from the target and complete context");
             var definitionGeneration = request.GetProperty("generationConfig");
             var definitionSchema = definitionGeneration.GetProperty("responseSchema");
             Check(definitionGeneration.GetProperty("responseMimeType").GetString() == "application/json" &&
@@ -116,13 +118,14 @@ internal static partial class AgentChecks
                 definitionProperties.GetProperty("synonyms").GetProperty("maxItems").GetInt32() == 3,
                 "Google definition schema preserves nullable estimates, field order and list limits");
             const string translationContext = "Only this source.\nKeep \"this\" sentence, too. [Sighs] {literal}";
-            var translated = await connection.TranslateAsync(sample with { Context = translationContext });
+            var translated = await connection.TranslateAsync(gameSample with { Context = translationContext });
             Check(translated.Text == "Tiếng Việt: " + translationContext && translated.Model == AntigravityConnection.Model,
                 "Google translation uses selected Gemini and exact source");
             using var translationRequest = JsonDocument.Parse(fixture.Bodies[^1]);
             var translationBody = translationRequest.RootElement.GetProperty("request");
-            Check(translationBody.GetProperty("contents")[0].GetProperty("parts")[0].GetProperty("text").GetString() == TranslationPrompt.Source(sample with { Context = translationContext }),
-                "Google translation sends the complete captured context and selected word");
+            Check(translationBody.GetProperty("contents")[0].GetProperty("parts")[0].GetProperty("text").GetString() ==
+                application + "Source:\n" + translationContext,
+                "Google translation sends the executable and window title separately from the complete captured context");
             var generation = translationBody.GetProperty("generationConfig");
             var translationSchema = generation.GetProperty("responseSchema");
             Check(generation.GetProperty("maxOutputTokens").GetInt32() == 1024 &&
@@ -143,8 +146,8 @@ internal static partial class AgentChecks
             var highlighted = await connection.TranslateAsync(new("cat", "A cat watches a jumping cat.", 24));
             Check(highlighted.Text == "Một con mèo nhìn một con mèo đang nhảy." && highlighted.TranslationHighlight == new TranslationHighlight(21, "con mèo"),
                 "Google preserves the exact repeated Vietnamese phrase selected by the provider");
-            Check(TranslationPrompt.Source(new("cat", "A cat watches a jumping cat.", 24)) == "A cat watches a jumping <lookup>cat</lookup>.",
-                "translation source tags only the selected repeated English occurrence");
+            Check(TranslationPrompt.Source(new("cat", "A cat watches a jumping cat.", 24)) == "Source:\nA cat watches a jumping <lookup>cat</lookup>.",
+                "translation omits unavailable application metadata and tags only the selected repeated occurrence");
             foreach (var text in new[] { "[Thở dài]", "{giữ nguyên dấu ngoặc}", "\"Lời thoại\"", "Dòng một.\nDòng hai." })
             {
                 fixture.TranslationOutput = JsonSerializer.Serialize(new { translation = text });
@@ -259,7 +262,8 @@ internal static partial class AgentChecks
             using var document = JsonDocument.Parse(body);
             var source = document.RootElement.GetProperty("request").GetProperty("contents")[0].GetProperty("parts")[0].GetProperty("text").GetString()!;
             var definition = document.RootElement.GetProperty("request").GetProperty("systemInstruction").GetProperty("parts")[0].GetProperty("text").GetString()!.Contains("dictionary entry");
-            var trigger = definition ? source["Word:\n".Length..source.IndexOf("\n\nContext:\n", StringComparison.Ordinal)] : source;
+            var trigger = definition ? source[(source.IndexOf("Word:\n", StringComparison.Ordinal) + "Word:\n".Length)..source.IndexOf("\n\nContext:\n", StringComparison.Ordinal)] :
+                source[(source.IndexOf("Source:\n", StringComparison.Ordinal) + "Source:\n".Length)..];
             if (trigger == "stall") { await Task.Delay(30000, ct); }
             if (trigger == "limit") return Json("secret-quota", HttpStatusCode.TooManyRequests);
             if (trigger == "denied") return Json("secret-identity", HttpStatusCode.Forbidden);

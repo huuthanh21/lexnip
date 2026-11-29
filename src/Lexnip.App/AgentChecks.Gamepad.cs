@@ -14,20 +14,22 @@ internal static partial class AgentChecks
         using var lookup = new LookupController(capture, provider);
         bool frameReady = false;
         await lookup.ActivateAsync(point, selectionOnly: true, onFrameCaptured: () =>
-            frameReady = lookup.State is { Mode: LookupMode.Selection, IsLoading: true, Snapshot: null });
+            frameReady = lookup.State is { Mode: LookupMode.Selection, IsLoading: true, Snapshot: null }, sourceApplication: new("witcher2.exe", "The Witcher 2"));
         Check(frameReady && capture.SelectionCount == 1 && capture.DirectCount == 0 &&
             lookup.State.Mode == LookupMode.Selection && lookup.State.Context is null,
             "gamepad activation reports its frozen frame before OCR results and always enters selection");
         var definition = lookup.SelectAsync(point);
         await provider.Started.Task;
         Check(lookup.CloseSelectionDefinition() && provider.Cancellation.IsCancellationRequested &&
-            ReferenceEquals(lookup.State.Snapshot, snapshot) && lookup.State.SelectedTarget is null && lookup.State.Context is null,
-            "gamepad Back cancels a pending definition and keeps the frozen selection without its old target");
+            ReferenceEquals(lookup.State.Snapshot, snapshot) && lookup.State.SelectedTarget is null && lookup.State.Context is null &&
+            lookup.State.SourceApplication == new Lexnip.Connection.LookupApplication("witcher2.exe", "The Witcher 2"),
+            "gamepad Back clears the pending target and keeps the frozen snapshot and source application");
         provider.Finish("harbor"); await definition;
         Check(lookup.State.Definition is null && lookup.State.Meaning.Length == 0 && !lookup.CloseSelectionDefinition() && capture.SelectionCount == 1,
             "late definition cannot reopen selection content and a second Back finds no definition to close");
         lookup.Dismiss();
-        Check(!lookup.State.IsOpen && lookup.State.Snapshot is null, "exiting gamepad selection releases the snapshot");
+        Check(!lookup.State.IsOpen && lookup.State.Snapshot is null && lookup.State.SourceApplication is null,
+            "exiting gamepad selection releases the snapshot and source application");
 
         var navigation = new GamepadNavigation(new(-150, 0, 50, 200));
         Check(navigation.Pointer.X == 100 && navigation.Pointer.Y == 100, "gamepad pointer starts at the center in monitor coordinates");

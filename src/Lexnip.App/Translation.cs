@@ -29,29 +29,29 @@ internal sealed partial class LookupController
 
     Task StartTranslationAsync()
     {
-        LookupContext context;
+        LookupSample sample;
         ITranslationProvider provider;
         long lookupGeneration, request;
         CancellationToken token;
         lock (sync)
         {
             if (!state.IsOpen || state.Context is null || state.IsTranslationLoading) return Task.CompletedTask;
-            context = state.Context;
+            sample = state.Context.Sample with { TargetStart = state.Context.TargetStart, SourceApplication = state.SourceApplication };
             provider = TranslationProvider ?? throw new InvalidOperationException("Translation is not configured.");
             translationCancellation?.Cancel(); translationCancellation?.Dispose();
             translationCancellation = new(); token = translationCancellation.Token;
             lookupGeneration = generation; request = ++translationRequest;
             Publish(state with { IsTranslationLoading = true, TranslationError = null });
         }
-        return CompleteTranslationAsync(provider, context, lookupGeneration, request, token);
+        return CompleteTranslationAsync(provider, sample, lookupGeneration, request, token);
     }
 
-    async Task CompleteTranslationAsync(ITranslationProvider provider, LookupContext context, long lookupGeneration, long request, CancellationToken ct)
+    async Task CompleteTranslationAsync(ITranslationProvider provider, LookupSample sample, long lookupGeneration, long request, CancellationToken ct)
     {
         var timer = Stopwatch.StartNew();
         try
         {
-            var result = await provider.TranslateAsync(context.Sample with { TargetStart = context.TargetStart }, ct);
+            var result = await provider.TranslateAsync(sample, ct);
             var translation = result.Text.Trim();
             if (translation.Length == 0) throw new ConnectionFailure("inference", "empty_translation", "The provider returned no translation. Retry.");
             lock (sync)

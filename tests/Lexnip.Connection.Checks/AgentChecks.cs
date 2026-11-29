@@ -155,9 +155,11 @@ internal static partial class AgentChecks
             await RejectAsync(() => connection.SelectModelAsync("model-fixture", reasoningEffort: "wrong"), "unsupported_reasoning_effort", "selection rejects effort absent from catalog");
             await connection.SelectModelAsync("model-fixture", reasoningEffort: "novel");
             await connection.SelectModelAsync("model-fixture");
-            var result = await connection.DefineAsync(sample);
-            Check(handler.Input == DefinitionFormat.Prompt + "\nWord:\n" + sample.Word + "\n\nContext:\n" + sample.Context,
-                "ChatGPT definition sends the lookup target and complete context as plain text");
+            var gameSample = sample with { SourceApplication = new("FactoryGameSteam.exe", "Satisfactory") };
+            const string application = "Source application: {\"Executable\":\"FactoryGameSteam.exe\",\"WindowTitle\":\"Satisfactory\"}\n\n";
+            var result = await connection.DefineAsync(gameSample);
+            Check(handler.Input == DefinitionFormat.Prompt + "\n" + application + "Word:\n" + sample.Word + "\n\nContext:\n" + sample.Context,
+                "ChatGPT definition sends the executable and window title separately from the target and complete context");
             Check(result.Definition is not null && result.CompletedMs >= result.FirstTextMs, "stream through completed structured definition with missing MIME header");
             Check(DefinitionFormat.Parse(result.Text, "volition").PartOfSpeech == "noun" && result.Definition!.VietnameseMeaning == "ý chí",
                 "validate definition fields and Vietnamese meaning from ChatGPT");
@@ -190,9 +192,10 @@ internal static partial class AgentChecks
             Reject(() => DefinitionFormat.Parse(DefinitionJson.Replace("\"headword\":\"volition\"", "\"headword\":null"), "volition"),
                 "reject null headword");
             Check(handler.Inferences == 1, "definition never triggers translation");
-            var translated = await connection.TranslateAsync(sample);
-            Check(handler.Input == TranslationPrompt.Create(sample),
-                "ChatGPT translation sends the complete captured context and selected word");
+            var translated = await connection.TranslateAsync(gameSample);
+            Check(handler.Input == TranslationPrompt.Instruction + "\n" + application + "Source:\n" +
+                sample.Context.Replace("volition", "<lookup>volition</lookup>"),
+                "ChatGPT translation sends the executable and window title separately from the marked context");
             Check(translated.Text.Contains("ý chí") && translated.TranslationHighlight == new TranslationHighlight(5, "ý chí") && handler.Inferences == 2,
                 "separate clicked translation returns UTF-8 text and its Vietnamese target");
             var selectedState = store.Load();

@@ -72,8 +72,10 @@ internal static partial class AgentChecks
                 capture.Result.SetResult(snapshot);
                 await WaitUntilAsync(() => !controller.State.IsLoading, TimeSpan.FromSeconds(5), "activation frame");
                 overlay.InvokeOnThread(() => SendMessage(overlay.Hwnd, DefinitionOverlay.StateMessage, 0, 0));
-                Check(IsWindowVisible(overlay.Hwnd) && overlay.ViewState.Mode == mode,
-                    $"{mode}/{refresh}: completed activation becomes visible in the requested mode");
+                Check(IsWindowVisible(overlay.Hwnd) && overlay.ViewState.Mode == mode &&
+                    overlay.ViewState.SourceApplication is { WindowTitle: "Lexnip own-process live fixture" } source &&
+                    source.Executable == Path.GetFileName(Environment.ProcessPath),
+                    $"{mode}/{refresh}: activation presents the requested mode with the captured window's executable basename and title");
                 Check(GetWindowDisplayAffinity(overlay.Hwnd, out var affinity) && affinity == 0,
                     $"{mode}/{refresh}: visible overlay allows Windows screenshots");
                 overlay.InvokeOnThread(() =>

@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Lexnip.Connection;
 using static Lexnip.App.Platform.Native;
 namespace Lexnip.App;
 
@@ -163,6 +164,12 @@ internal sealed partial class DefinitionOverlay : IDisposable
         var target = GetAncestor(WindowFromPoint(point), 2); // GA_ROOT
         return target == Hwnd || (sourceWindow != 0 && target == sourceWindow);
     }
+    static LookupApplication? CaptureSourceApplication(nint window)
+    {
+        var executable = WindowExecutableName(window);
+        var title = WindowTitle(window);
+        return executable is null && title is null ? null : new(executable, title);
+    }
     nint WndProc(nint hwnd, uint msg, nint wp, nint lp)
     {
         try
@@ -177,7 +184,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
                     // Refreshing the same frozen window keeps the scene at the same point.
                     if (source != sourceWindow || source != FreezeForeground()) ReleaseGameFreeze();
                     PrepareActivation(point, MonitorBounds(point), source);
-                    _ = controller.ActivateAsync(Cursor, onFrameCaptured: RequestMouseFreeze());
+                    _ = controller.ActivateAsync(Cursor, onFrameCaptured: RequestMouseFreeze(), sourceApplication: CaptureSourceApplication(source));
                     return 0;
                 case ClickMessage:
                     if (gamepadPhase == GamepadPhase.Idle) HandleClick(new((int)wp, (int)lp));
