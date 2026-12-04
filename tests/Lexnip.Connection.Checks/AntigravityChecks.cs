@@ -45,7 +45,7 @@ internal static partial class AgentChecks
             var catalog = await connection.ModelCatalogAsync();
             Check(catalog.AccountKey == await connection.ModelCatalogAccountAsync() && !catalog.AccountKey.Contains("fixture") &&
                 catalog.Models.Select(m => m.Slug).SequenceEqual(new[] { "gemini-3.8-flash", "gemini-2.5-pro" }) && fixture.CatalogRequestValid &&
-                catalog.Models[0].DefaultModelSlug == AntigravityConnection.Model && catalog.Models[0].DefaultReasoning is null &&
+                catalog.Models[0].DefaultModelSlug == AntigravityConnection.LegacyFlashLow && catalog.Models[0].DefaultReasoning is null &&
                 catalog.Models[0].ReasoningOptions!.Select(x => (x.Effort, x.ModelSlug!)).SequenceEqual(new[] {
                     ("low", "gemini-3.8-flash-low"), ("high", "gemini-3.8-flash-high") }),
                 "Google catalog groups corroborated variants, retains exact IDs and filters non-text entries");
@@ -63,11 +63,19 @@ internal static partial class AgentChecks
                 Check(variant.Model == "gemini-3.8-flash-high" && variant.ReasoningEffort == "high" &&
                     variantBody.RootElement.GetProperty("model").GetString() == variant.Model &&
                     !variantBody.RootElement.GetProperty("request").GetProperty("generationConfig").TryGetProperty("thinkingConfig", out _), "Google sends the selected native model ID unchanged");
-            var defaultWire = await connection.TranslateAsync(sample, model: AntigravityConnection.Model, reasoningEffort: "low");
-            using (var defaultBody = JsonDocument.Parse(fixture.Bodies[^1]))
-                Check(defaultWire.Model == AntigravityConnection.Model &&
-                    defaultBody.RootElement.GetProperty("request").GetProperty("generationConfig").GetProperty("thinkingConfig").GetProperty("thinkingBudget").GetInt32() == 0,
-                    "Google explicitly selected default wire model preserves disabled thinking");
+            var tiered = await connection.TranslateAsync(sample, model: AntigravityConnection.Model, reasoningEffort: "high");
+            using (var tieredBody = JsonDocument.Parse(fixture.Bodies[^1]))
+            {
+                var tieredGeneration = tieredBody.RootElement.GetProperty("request").GetProperty("generationConfig");
+                Check(tiered.Model == "gemini-3.8-flash-tiered" && tiered.ReasoningEffort == "high" &&
+                    tieredGeneration.GetProperty("thinkingConfig").GetProperty("thinkingLevel").GetString() == "HIGH" &&
+                    tieredGeneration.GetProperty("maxOutputTokens").GetInt32() == 8192,
+                    "Tiered Flash sends the selected thinking level and leaves room for reasoning tokens");
+            }
+            await connection.TranslateAsync(sample, model: AntigravityConnection.LegacyFlashLow);
+            using (var legacyBody = JsonDocument.Parse(fixture.Bodies[^1]))
+                Check(legacyBody.RootElement.GetProperty("request").GetProperty("generationConfig").GetProperty("thinkingConfig").GetProperty("thinkingBudget").GetInt32() == 0,
+                    "an explicitly selected legacy Flash Low model keeps its original thinking configuration");
             var native = await connection.TranslateAsync(sample, model: "gemini-2.5-pro");
             using (var nativeBody = JsonDocument.Parse(fixture.Bodies[^1]))
                 Check(native.Model == "gemini-2.5-pro" && native.ReasoningEffort is null &&
@@ -101,10 +109,10 @@ internal static partial class AgentChecks
                 !definitionSchema.GetProperty("additionalProperties").GetBoolean() &&
                 !request.GetProperty("systemInstruction").GetProperty("parts")[0].GetProperty("text").GetString()!.Contains("\"properties\""),
                 "Google definitions use a native response schema instead of schema instructions in the prompt");
-            Check(definitionGeneration.GetProperty("maxOutputTokens").GetInt32() == 512 &&
-                definitionGeneration.GetProperty("thinkingConfig").GetProperty("thinkingBudget").GetInt32() == 0 &&
+            Check(result.Model == "gemini-3.8-flash-tiered" && result.ReasoningEffort == "low" &&
+                definitionGeneration.GetProperty("thinkingConfig").GetProperty("thinkingLevel").GetString() == "LOW" &&
                 !definitionGeneration.GetProperty("thinkingConfig").GetProperty("includeThoughts").GetBoolean(),
-                "Google definitions cap output at 512 tokens with thinking disabled");
+                "Google definitions default to Tiered Flash with Low reasoning and no thought output");
             var definitionProperties = definitionSchema.GetProperty("properties");
             Check(definitionSchema.GetProperty("propertyOrdering").EnumerateArray().Select(field => field.GetString()).SequenceEqual(
                     definitionSchema.GetProperty("required").EnumerateArray().Select(field => field.GetString())) &&
@@ -128,10 +136,10 @@ internal static partial class AgentChecks
                 "Google translation sends the executable and window title separately from the complete captured context");
             var generation = translationBody.GetProperty("generationConfig");
             var translationSchema = generation.GetProperty("responseSchema");
-            Check(generation.GetProperty("maxOutputTokens").GetInt32() == 1024 &&
-                generation.GetProperty("thinkingConfig").GetProperty("thinkingBudget").GetInt32() == 0 &&
+            Check(translated.ReasoningEffort == "low" &&
+                generation.GetProperty("thinkingConfig").GetProperty("thinkingLevel").GetString() == "LOW" &&
                 !generation.GetProperty("thinkingConfig").GetProperty("includeThoughts").GetBoolean(),
-                "Google translations cap output at 1024 tokens with thinking disabled");
+                "Google translations default to Low reasoning without thought output");
             Check(generation.GetProperty("responseMimeType").GetString() == "application/json" &&
                 translationSchema.GetProperty("type").GetString() == "object" &&
                 translationSchema.GetProperty("properties").EnumerateObject().Single().Name == "translation" &&

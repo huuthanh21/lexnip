@@ -10,7 +10,11 @@ namespace Lexnip.Connection;
 public sealed partial class AntigravityConnection : IDisposable
 {
     public const string FlashModel = "gemini-3.8-flash";
-    public const string Model = FlashModel + "-low";
+    internal const string LegacyFlashLow = FlashModel + "-low";
+    public const string Model = FlashModel + "-tiered";
+    internal const string DefaultReasoning = "low";
+    internal static readonly AvailableModel TieredFlash = new(Model, "Gemini 3.8 Flash Tiered", DefaultReasoning,
+        [new("low"), new("medium"), new("high")]);
     internal const string DefaultEndpoint = "https://daily-cloudcode-pa.googleapis.com";
     internal static readonly string[] Endpoints = [DefaultEndpoint, "https://daily-cloudcode-pa.sandbox.googleapis.com", "https://cloudcode-pa.googleapis.com"];
     readonly AntigravityStore store;
@@ -118,12 +122,13 @@ public sealed partial class AntigravityConnection : IDisposable
     async Task<InferenceResult> InferAsync(string instruction, string source, Action<string>? delta, CancellationToken ct, object responseSchema, int maxOutputTokens, string? model, string? reasoningEffort)
     {
         var wireModel = model ?? Model;
+        if (wireModel == Model) reasoningEffort ??= DefaultReasoning;
         var timer = Stopwatch.StartNew();
         using var operation = Operation(ct);
         try
         {
             var account = await CredentialsAsync(operation.Token).ConfigureAwait(false);
-            using var request = ApiRequest(account.Endpoint, "streamGenerateContent?alt=sse", account.AccessToken, BuildRequest(account.Project, instruction, source, responseSchema, maxOutputTokens, wireModel, wireModel == Model));
+            using var request = ApiRequest(account.Endpoint, "streamGenerateContent?alt=sse", account.AccessToken, BuildRequest(account.Project, instruction, source, responseSchema, maxOutputTokens, wireModel, reasoningEffort));
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, operation.Token).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode) throw HttpFailure(response.StatusCode);
             using var stream = await response.Content.ReadAsStreamAsync(operation.Token).ConfigureAwait(false);
@@ -137,11 +142,13 @@ public sealed partial class AntigravityConnection : IDisposable
         { throw Failure("antigravity_invalid_response", "Antigravity returned an unexpected response. Retry the request."); }
     }
 
-    internal static object BuildRequest(string project, string instruction, string source, object responseSchema, int maxOutputTokens, string model = Model, bool disableThinking = true)
+    internal static object BuildRequest(string project, string instruction, string source, object responseSchema, int maxOutputTokens, string model, string? reasoningEffort)
     {
         var trajectory = Guid.NewGuid().ToString();
-        var generationConfig = new Dictionary<string, object> { ["maxOutputTokens"] = maxOutputTokens, ["responseMimeType"] = "application/json", ["responseSchema"] = responseSchema };
-        if (disableThinking) generationConfig["thinkingConfig"] = new { includeThoughts = false, thinkingBudget = 0 };
+        // Tiered Flash counts reasoning against the output budget even when it hides thoughts.
+        var generationConfig = new Dictionary<string, object> { ["maxOutputTokens"] = model == Model ? 8192 : maxOutputTokens, ["responseMimeType"] = "application/json", ["responseSchema"] = responseSchema };
+        if (model == Model) generationConfig["thinkingConfig"] = new { includeThoughts = false, thinkingLevel = (reasoningEffort ?? DefaultReasoning).ToUpperInvariant() };
+        else if (model == LegacyFlashLow) generationConfig["thinkingConfig"] = new { includeThoughts = false, thinkingBudget = 0 };
         return new
         {
             project, model, requestType = "agent", userAgent = "antigravity",

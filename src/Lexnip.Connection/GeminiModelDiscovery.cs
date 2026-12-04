@@ -36,7 +36,7 @@ internal static class GeminiModelDiscovery
             var native = models.FirstOrDefault(m => m.Slug == stem);
             if (native is not null && !string.Equals(native.DisplayName.Trim(), variants[0].Name, StringComparison.OrdinalIgnoreCase)) continue;
             if (variants.Any(v => members.ContainsKey(v.Model.Slug)) || (native is not null && members.ContainsKey(native.Slug))) continue;
-            var defaultSlug = native?.Slug ?? variants.FirstOrDefault(v => v.Model.Slug == AntigravityConnection.Model).Model?.Slug ?? variants[0].Model.Slug;
+            var defaultSlug = native?.Slug ?? variants.FirstOrDefault(v => v.Model.Slug == AntigravityConnection.LegacyFlashLow).Model?.Slug ?? variants[0].Model.Slug;
             groups.Add(stem, new(stem, native?.DisplayName ?? variants[0].Name, null,
                 variants.Select(v => new ModelReasoningOption(v.Effort, v.Model.Slug)).ToArray(), defaultSlug));
             foreach (var variant in variants) members.Add(variant.Model.Slug, stem);

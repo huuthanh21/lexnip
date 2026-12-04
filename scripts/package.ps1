@@ -33,8 +33,8 @@ try {
     }
     [ordered]@{ application = 'Lexnip'; version = '1.1.0'; channel = $channel; revision = $revision; builtAt = [DateTimeOffset]::Now.ToString('O');
         packageName = $(if ($Development) { 'Lexnip.Dev' } else { 'Lexnip.Prototype' }); packageVersion = '0.3.0.2';
-        executable = $(if ($Development) { 'Lexnip.Dev.exe' } else { 'Lexnip.exe' }); defaultProvider = 'Antigravity'; definitionModel = 'gemini-3.8-flash-low';
-        providerTransport = 'DirectOAuth'; definitionEffort = 'low'; translationModel = 'gemini-3.8-flash-low'; translationEffort = 'low';
+        executable = $(if ($Development) { 'Lexnip.Dev.exe' } else { 'Lexnip.exe' }); defaultProvider = 'Antigravity'; definitionModel = 'gemini-3.8-flash-tiered';
+        providerTransport = 'DirectOAuth'; definitionEffort = 'low'; translationModel = 'gemini-3.8-flash-tiered'; translationEffort = 'low';
         chatGptDefinitionModel = 'gpt-6-luna'; chatGptTranslationModel = 'gpt-6.1-sol' } |
         ConvertTo-Json | Set-Content -LiteralPath (Join-Path $OutputDirectory 'build-info.json') -Encoding UTF8
     Write-Host "Prepared runtime bundle: $OutputDirectory"
