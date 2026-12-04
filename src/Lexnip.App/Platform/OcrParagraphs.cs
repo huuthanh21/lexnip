@@ -84,9 +84,15 @@ internal static class OcrParagraphs
                     // Search the same spatial column rather than the preceding OCR result.
                     // Vertical overlap is a separate row/column, never a wrapped continuation.
                     if (gap < -height * .25 || gap > height * .85 ||
-                        Math.Abs(a.Left - b.Left) > height * 3 ||
                         Math.Min(a.Right, b.Right) <= Math.Max(a.Left, b.Left)) continue;
-                    double distance = Math.Abs(gap) + Math.Abs(a.Left - b.Left) * .1;
+                    double leftOffset = Math.Abs(a.Left - b.Left);
+                    if (leftOffset > height * 3)
+                    {
+                        // A centered subtitle can wrap with a large inset. Keep smaller centered labels separate.
+                        double centerOffset = Math.Abs((a.Left + a.Right) / 2d - (b.Left + b.Right) / 2d);
+                        if (centerOffset > height * .5 || Math.Min(a.Height, b.Height) < height * .75) continue;
+                    }
+                    double distance = Math.Abs(gap) + leftOffset * .1;
                     if (distance < nearest) { nearest = distance; previous = candidate; }
                 }
             if (previous < 0)

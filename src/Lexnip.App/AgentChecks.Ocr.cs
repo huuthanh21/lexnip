@@ -67,6 +67,7 @@ internal static partial class AgentChecks
     {
         RunTensorChecks();
         RunExecutionPolicyChecks();
+        RunCenteredContextChecks();
         Check(MonitorOcr.ImageSize(new(0, 0, 2560, 1440), 10000) == (5120, 2880) &&
             MonitorOcr.ImageSize(new(0, 0, 1440, 2560), 10000) == (2880, 5120),
             "OCR enlarges landscape and portrait captures to twice their native dimensions");
@@ -84,5 +85,24 @@ internal static partial class AgentChecks
         var whole = OcrSnapshot.Map(new Windows.Foundation.Rect(0, 0, capped.Width, capped.Height), monitor, capped.Width, capped.Height);
         Check(whole.Left == monitor.Left && whole.Top == monitor.Top && whole.Right == monitor.Right && whole.Bottom == monitor.Bottom,
             "capped OCR coordinates cover the original monitor without changing selection geometry");
+    }
+
+    static void RunCenteredContextChecks()
+    {
+        var line = new CapturedLine([new("The whims and vigor of a", new(145, 550, 1235, 604)),
+            new("duchess,", new(1245, 550, 1375, 604)), new("but she was just a", new(1390, 550, 1715, 604))]);
+        var tail = new CapturedLine([new("sorceress with no memory...", new(695, 605, 1165, 655))]);
+        var snapshot = new OcrSnapshot([line, tail], 1796, 751, 0, 0, 0);
+        var context = snapshot.Context(line.Words[1]);
+        Check(snapshot.Groups is [{ Lines.Length: 2 }] &&
+            context.Text == "The whims and vigor of a duchess, but she was just a sorceress with no memory..." &&
+            context.TargetStart == "The whims and vigor of a ".Length,
+            "Context includes a short centered subtitle continuation and preserves the selected occurrence");
+
+        var insetColumn = new CapturedLine([new("Unrelated", new(1100, 605, 1500, 655))]);
+        var smallerLabel = new CapturedLine([new("Unrelated", new(810, 605, 1050, 630))]);
+        Check(OcrParagraphs.Create([line, insetColumn]).Length == 2 &&
+            OcrParagraphs.Create([line, smallerLabel]).Length == 2,
+            "centered continuation grouping excludes misaligned text and smaller centered labels");
     }
 }
