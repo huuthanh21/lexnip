@@ -29,7 +29,7 @@ Lexnip is a contextual word lookup, not a screen translator. It recognizes text 
 
 - OCR runs on the device. Lexnip does not save screenshots or lookup history. The selected provider receives the text needed for the request, not the screenshot.
 - Gemini is the default provider. ChatGPT is selectable. Each uses a separate account connection rather than a separately billed API key. Gemini uses an unofficial Google integration. Provider outages, limits, and account eligibility can prevent results. Lexnip offers Retry and does not switch providers automatically.
-- The current distribution is a personal Windows installation with local development signing. Public distribution is undecided and would require production signing.
+- The Windows setup EXE installs for the current user and does not require package identity. Local source installations and Lexnip Dev use development signing.
 
 ## Brand Commitments
 

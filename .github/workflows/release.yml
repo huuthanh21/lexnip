@@ -1,0 +1,48 @@
+name: Windows release
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Build Windows setup
+        shell: powershell
+        run: |
+          $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME }
+          ./scripts/build-installer.ps1 -Tag $tag
+
+      - name: Check install and uninstall
+        shell: powershell
+        run: |
+          $setup = Get-Item dist/installers/Lexnip-*-win-x64-Setup.exe
+          ./scripts/check-installer.ps1 -Setup $setup.FullName
+
+      - name: Upload preview installer
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v7
+        with:
+          name: Lexnip-win-x64-Setup
+          path: dist/installers/Lexnip-*-win-x64-Setup.exe
+          if-no-files-found: error
+
+      - name: Create draft GitHub release
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $setup = Get-Item dist/installers/Lexnip-*-win-x64-Setup.exe
+          gh release create $env:GITHUB_REF_NAME $setup.FullName --verify-tag --generate-notes --draft
+          if ($LASTEXITCODE -ne 0) { throw 'GitHub release creation failed.' }

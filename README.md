@@ -1,79 +1,46 @@
 # Lexnip
 
-Lexnip is a Windows tray app for understanding English words on screen. It recognizes text locally and returns an English definition and a Vietnamese word meaning for the sense in the captured context. Mouse lookups keep the foreground application focused.
+![Lexnip icon](src/Lexnip.App/Assets/logo.targetsize-64.png)
 
-V1 is complete and accepted. Source is maintained on `main` in the private [huuthanh21/lexnip](https://github.com/huuthanh21/lexnip) repository. See the [V1 release record](docs/v1-release.md).
+Look up English words in Windows games and apps without retyping them. Lexnip recognizes on-screen text locally and shows an English definition and a Vietnamese meaning for the word in context. You can also ask for a Vietnamese translation of the surrounding text.
 
-## Install and use
+## Get Lexnip
 
-Double-click **Install.cmd** to build and install Lexnip for your Windows account, or update the installed copy. Launch **Lexnip** from Start. It opens Settings and adds its tray icon. Closing Settings returns to the tray, and Quit exits. Launching it again opens Settings on the existing instance.
+Lexnip targets Windows 10 version 2004 or later and Windows 11 on x64. Use a windowed or borderless game.
 
-The complete self-contained app is installed at `%LOCALAPPDATA%\Programs\Lexnip`, independently of the repository. Installation creates a Start menu shortcut and an entry in Windows Settings → Apps → Installed apps. Enable **Start Lexnip when I sign in** in Lexnip Settings if desired; startup is off by default. Uninstall through Installed apps or root `Uninstall.ps1`; settings and the protected ChatGPT connection are preserved.
+1. Download `Lexnip-<version>-win-x64-Setup.exe` from [Releases](https://github.com/huuthanh21/lexnip/releases).
+2. Run Setup, then open **Lexnip** from Start.
 
-- **Ctrl + mouse Forward** over a word: direct lookup.
-- Activate away from a word: selection mode; click a highlighted word.
-- Activate again: capture fresh text.
-- **Esc**: dismiss the overlay.
-- **Vietnamese meaning**: open the word meaning in the definition overlay without another request.
-- **Translate context**: request a Vietnamese translation of the full captured source.
+Setup is unsigned, so Windows can show a SmartScreen warning. No build tools, development certificate, or Windows OCR language pack are required. See [installation and updates](docs/installation.md#setup-exe) or [build from source](CONTRIBUTING.md#build-and-run).
 
-Word lookups and context translations send the executable name and title of the window where you start the lookup, when available. For a lookup in Satisfactory, Lexnip sends `FactoryGameSteam.exe` and `Satisfactory`. Lexnip asks the provider to use these as hints for terminology and tone. Lexnip does not send the full executable path.
+## Use Lexnip
 
-Change the shortcut and choose your provider in Settings. Gemini through direct Antigravity OAuth is the default; ChatGPT remains an alternative. Each provider has separate model and reasoning settings for word definitions and context translation. Settings offers Low, Medium, and High for Gemini 3.8 Flash Tiered and discovers other reasoning choices with the model list. It shows Automatic when it cannot identify any choices. The app is intended for windowed or borderless applications, including the verified Disco Elysium setup.
+1. Open Lexnip and sign in under **Settings → Accounts**. Choose Gemini or ChatGPT as your provider. Gemini uses an unofficial Google Antigravity integration. Provider access depends on your account and can change.
+2. Point at an English word and press **Ctrl + mouse Forward**. To choose a word after capture, press the same shortcut away from text and click a highlighted word. Mouse lookup keeps the original app focused.
+3. Open **Vietnamese meaning** for the word meaning already returned with the definition. Choose **Translate context** to send a separate request. Press **Esc** to dismiss or use the shortcut again to capture fresh text.
 
-OCR runs locally through bundled PP-OCRv6 models and needs no Windows English OCR language pack. On a fresh machine, build first, explicitly trust the generated public development certificate with `Install.ps1 -TrustCertificate` in an elevated PowerShell, then install and connect your chosen provider. In Settings → Accounts, click **Sign in** beside Gemini, then complete browser consent. Both accounts can stay signed in; choosing Gemini or ChatGPT above Accounts takes effect immediately. The Antigravity connection is unofficial and adapts [pi-antigravity](https://github.com/Rahularya01/pi-antigravity)'s internal protocol and Google desktop OAuth registration; no CLI or API key is required. See the [source review](docs/research/antigravity-oauth-provider.md) for its authentication and support boundaries. The ChatGPT option uses official Sign in with ChatGPT. This personal installation uses local development signing; public distribution needs production signing. No account connection is included in a build.
+Closing Settings keeps Lexnip in the system tray. Use **Quit** in the tray menu to exit. You can change the shortcut, provider and model in Settings.
 
-See [installation details](docs/installation.md) for layout, migration, rollback, and certificate setup.
+### Gamepad lookup
 
-### Xbox gamepad lookup
+Connect one Xbox controller and turn on **Gamepad shortcut** in Settings. You can bind one button or two held together. The Xbox Guide button needs [Microsoft GameInput](https://learn.microsoft.com/en-us/gaming/gdk/docs/features/common/input/overviews/input-nuget) and can conflict with shortcuts in Game Bar or Steam.
 
-Connect one Xbox controller. Enable **Gamepad shortcut** in Settings and keep **Guide** selected for the Xbox button. Guide detection requires the installed [Microsoft GameInput runtime](https://learn.microsoft.com/en-us/gaming/gdk/docs/features/common/input/overviews/input-nuget). If Guide opens Game Bar or Steam, disable the conflicting controller shortcut. You can instead bind one ordinary button or two held together. Pick controls that do nothing in the game before Lexnip takes focus.
+Use the left stick to point, **A** to select, and the right stick to scroll. Press **B** to return to selection, then **B** again to close it. Gamepad lookup opens only if Windows grants Lexnip focus. Lexnip returns focus when you release the controls.
 
-Press the shortcut in a windowed game. Lexnip opens selection mode only if Windows grants it foreground focus. Move the separate gamepad pointer with the left stick, use **A** to choose a word or press an overlay button, and use the right stick to scroll the panel under the pointer. **B** closes the definition and keeps the selection. Press **B** again to exit selection mode. Lexnip returns focus after you release the controls. The mouse shortcut still opens the focus-free overlay.
+**Freeze game during lookup** is optional and intended for offline games. Lexnip captures the text before it suspends the foreground app and resumes the app when the lookup ends or you switch apps. If Windows denies suspension, lookup still works.
 
-### Freeze game during lookup
+## Privacy
 
-Enable **Freeze game during lookup** in Settings to suspend the foreground app during a mouse or controller lookup. It is off by default and applies across apps, without a per-game list. Use it for offline games. Lexnip captures the subtitle first, then suspends the app without opening its pause menu. End the lookup to resume. With a controller, close selection mode and release the controls. Switching apps also releases the freeze. If Windows does not allow the suspension, lookup still works without it.
+Lexnip does not send screenshots or save lookup history. It sends the selected text and surrounding context, plus the source app's executable name and window title when available, to the selected provider. See [what Lexnip sends and stores](docs/privacy.md).
 
-## Develop
+## Development
 
-Double-click **Run.cmd**, or run `Run.ps1`. This builds and runs **Lexnip Dev** with Debug configuration. `Run.ps1 -NoBuild` reuses the build and opens existing Settings on a second launch. A normal rebuild gracefully closes the previous dev instance; installed Lexnip keeps running.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for local development, regression checks, releases, and bug reports.
 
-Development output lives in `dist/Lexnip.Dev`. Its executable, package identity, singleton, registration metadata, settings, and protected provider connections are separate from daily use. Its fresh shortcut is **Ctrl + Shift + Forward**. Both Google and ChatGPT require their own dev sign-in. It has no login startup task. For a fresh machine's dev identity, use `Run.ps1 -TrustCertificate` in elevated PowerShell after building.
+- [`src/Lexnip.App`](src/Lexnip.App): Windows tray, Settings, overlay, input, capture, and OCR.
+- [`src/Lexnip.Connection`](src/Lexnip.Connection): provider connections, account storage, and response validation.
+- [`tests`](tests): isolated connection checks and OCR fixtures.
 
-## Build
+## License
 
-Build the release bundle without installing it:
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File Build.ps1
-```
-
-`Build.ps1 -Development` builds the dev bundle. Building requires Windows x64; the script installs the pinned .NET 10.0.401 SDK locally if absent and restores dependencies. Completed builds replace their own distribution folder; failed builds preserve the existing build. An installed copy can keep running during a build.
-
-Release output in `dist/Lexnip` includes its own `Install.cmd` and can be copied as a complete folder to install on another machine. `Install.ps1 -NoBuild` installs that existing bundle; `-NoLaunch` installs without starting the app. Installation gracefully exits a running release copy before replacing files. The original V1 build must be quit through its tray for the first migration.
-
-## Check
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File Build.ps1 -Development -AgentChecks
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-connection.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-deployment.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File Run.ps1 -NoBuild -SettingsSmoke
-```
-
-The 215 app assertions and 186 connection assertions use controlled fixtures and isolated synthetic credentials. They cover per-action model routing, account-specific catalogs, cached lists, and provider rejection without fallback. Google checks also exercise PKCE/state, code exchange, encrypted storage, renewal, independent requests, SSE streaming, cancellation and safe failures. Deployment checks use isolated files and mocked package registration, without installing or starting an app. Settings smoke verifies package identity, repeated launch, saved provider, startup state, tray/window/Quit behavior without inference or consent. Run desktop checks sequentially; they open native fixture windows. The optional `Run.ps1 -Smoke` performs four real requests against the app's own text fixture using the selected provider's allowance.
-
-## Source and data
-
-- `src/Lexnip.App`: WinUI shell, native overlay/input, OCR, settings, and signed identity manifest.
-- `src/Lexnip.Connection`: protected ChatGPT and Google connections, direct provider requests and response validation.
-- `tests/Lexnip.Connection.Checks`: isolated connection regression checks.
-- `scripts`: tooling, packaging, and diagnostics.
-- `docs`: architecture decisions, release record, and repository conventions.
-
-Provider grants are protected with Windows DPAPI and owner-only ACLs at `%USERPROFILE%\.lexnip\connection`; Google uses its own `antigravity/antigravity.dpapi` file. Shortcuts live in `settings.json`. The provider, model and reasoning choices live in `provider.json`. Gemini defaults to `gemini-3.8-flash-tiered` with Low reasoning for both actions. Settings also offers Medium and High. Lexnip disables thought output. ChatGPT defaults to GPT-6-Luna for definitions and GPT-6.1-Sol for translations. It uses the available reasoning metadata or leaves reasoning to the provider. Lexnip refreshes the catalogs for connected accounts at startup and after sign-in or reconnect. If a refresh fails, Settings shows the last list for that account when available. Each Gemini request supplies Lexnip's own system instruction and the current lookup's text and application metadata, without conversation history or tools. This controls the client prompt; server-side instructions remain unknown. Both providers get a structured definition schema. Lexnip validates completed replies locally. Lexnip does not save lookup history or screenshots. Diagnostics contain timing, counts, models, and safe failure categories. Google sign-in uses PKCE and loopback port 51121; optional `LEXNIP_ANTIGRAVITY_CLIENT_ID` and `LEXNIP_ANTIGRAVITY_CLIENT_SECRET` overrides require an OAuth client eligible for these internal scopes and endpoints.
-
-Runtime logs are at `%USERPROFILE%\.lexnip\logs\lexnip-diagnostics.log`. Development uses `%USERPROFILE%\.lexnip-dev` for its separate settings, connection, logs, and tooling. Explicit diagnostic reports remain in their build's app directory.
-
-`dist`, compiler intermediates, logs, and credentials are excluded from Git. Retired prototypes, implementation notes, and original verification evidence are recoverable from Git history and local backups outside this workspace.
+Lexnip's own code is under the [MIT License](LICENSE). Third-party components retain their own licenses. See the [OCR asset and runtime notices](src/Lexnip.App/Assets/Ocr/NOTICE.txt).

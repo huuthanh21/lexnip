@@ -31,7 +31,8 @@ try {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'uninstall-package.ps1') -Destination (Join-Path $OutputDirectory 'Uninstall.ps1')
         Copy-Item -LiteralPath (Join-Path $repoRoot 'Install.cmd') -Destination $OutputDirectory
     }
-    [ordered]@{ application = 'Lexnip'; version = '1.1.0'; channel = $channel; revision = $revision; builtAt = [DateTimeOffset]::Now.ToString('O');
+    $version = (Select-Xml -LiteralPath 'src/Lexnip.App/Lexnip.App.csproj' -XPath '/Project/PropertyGroup/Version').Node.InnerText
+    [ordered]@{ application = 'Lexnip'; version = $version; channel = $channel; revision = $revision; builtAt = [DateTimeOffset]::Now.ToString('O');
         packageName = $(if ($Development) { 'Lexnip.Dev' } else { 'Lexnip.Prototype' }); packageVersion = '0.3.0.2';
         executable = $(if ($Development) { 'Lexnip.Dev.exe' } else { 'Lexnip.exe' }); defaultProvider = 'Antigravity'; definitionModel = 'gemini-3.8-flash-tiered';
         providerTransport = 'DirectOAuth'; definitionEffort = 'low'; translationModel = 'gemini-3.8-flash-tiered'; translationEffort = 'low';

@@ -1,6 +1,6 @@
 # Lexnip V1
 
-V1 was accepted on October 11, 2026. The user's final verdict was: "It works fine. I'll give it a pass". This was overall acceptance of the handed-off app; separate per-step observations or extra display configurations were not supplied.
+V1 was accepted on October 11, 2026. Acceptance covered the app as delivered. It did not cover separate display configurations.
 
 The release provides contextual English word definitions, snapshot selection, explicitly requested Vietnamese sentence translation, configurable mouse/modifier activation, tray settings, dedicated secure ChatGPT connection, and complete Quit cleanup. The verified game setup is windowed/borderless Disco Elysium. Exclusive fullscreen and automatic startup remain outside V1's scope. Recognition quality depends on visible text; provider latency and availability vary.
 
@@ -20,10 +20,6 @@ The maintained V1 app was rebuilt on October 11, 2026. All 76 integrated asserti
 
 Normal launch through both `Run.cmd` and `dist/Lexnip/app/Lexnip.exe` was verified: each opened Settings through its own tray and exited successfully through Quit, removing the tray. The package signature is valid, its original OCR identity is retained, and the decrypted secure connection contents were unchanged across these checks. These cleanup checks required no new consent or real inference requests.
 
-Generated check reports and compiler intermediates were moved to the external cleanup backup. The portable distribution remains runnable in `dist/Lexnip`. Future builds regenerate intermediates; normal use can create diagnostic logs.
+## Source reference
 
-## Evidence and recovery
-
-V1 acceptance and the original implementation history remain in Git. Original source/build evidence and retired prototypes are also backed up outside the workspace in `C:\Repos\lexnip-backups`. A verified original build is preserved there; commit attribution was subsequently rewritten to `huuthanh21 <ththanh.work@gmail.com>` as requested. The original accepted source identifier `b2b703b8cf6f77d66696e5e701fb4bf9ad14ea4e` corresponds to `42bfc7505a79db11ea5441b6fa3469e5a3f74ecf` in the published history.
-
-The completed `.scratch/initial-design` tracker was removed as the final cleanup step after app verification. Maintained user instructions are in the root README; architecture vocabulary and provider decisions remain in `GLOSSARY.md` and `docs/adr/`.
+The [accepted V1 source](https://github.com/huuthanh21/lexnip/commit/42bfc7505a79db11ea5441b6fa3469e5a3f74ecf) remains in Git. See the [README](../README.md) for current usage and [architecture decisions](adr/) for provider history.

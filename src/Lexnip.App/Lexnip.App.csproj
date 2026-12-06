@@ -20,6 +20,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationManifest Condition="'$(LexnipChannel)' == 'Installer'">app.installer.manifest</ApplicationManifest>
     <ApplicationIcon>Assets/Lexnip.ico</ApplicationIcon>
     <!-- Sparse identity on App SDK 1.8 requires this default resource index name. -->
     <ProjectPriFileName>resources.pri</ProjectPriFileName>

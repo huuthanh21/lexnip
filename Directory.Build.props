@@ -3,9 +3,14 @@
     <LexnipChannel Condition="'$(LexnipChannel)' == ''">Release</LexnipChannel>
     <DefaultItemExcludes>$(DefaultItemExcludes);**/obj/**;**/bin/**</DefaultItemExcludes>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(LexnipChannel)' == 'Development' Or '$(LexnipChannel)' == 'Installer'">
+    <BaseOutputPath>bin/$(LexnipChannel)/</BaseOutputPath>
+    <BaseIntermediateOutputPath>obj/$(LexnipChannel)/</BaseIntermediateOutputPath>
+  </PropertyGroup>
   <PropertyGroup Condition="'$(LexnipChannel)' == 'Development'">
-    <BaseOutputPath>bin/Development/</BaseOutputPath>
-    <BaseIntermediateOutputPath>obj/Development/</BaseIntermediateOutputPath>
     <DefineConstants>$(DefineConstants);LEXNIP_DEV</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(LexnipChannel)' == 'Installer'">
+    <DefineConstants>$(DefineConstants);LEXNIP_INSTALLER</DefineConstants>
   </PropertyGroup>
 </Project>

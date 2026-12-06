@@ -42,6 +42,7 @@ public sealed partial class LexnipApplication
             if (Tray is not { Added: true } || Capture is null || Overlay is null) throw new InvalidOperationException("Tray startup failed.");
             if (!IsWindowVisible(Capture.ShellHwnd)) throw new InvalidOperationException("Manual startup did not show Settings.");
             report += "PASS manual startup creates native tray icon and shows Settings.\n";
+#if !LEXNIP_INSTALLER
             var expectedPackage = AppProfile.DefaultShift ? "Lexnip.Dev" : "Lexnip.Prototype";
             if (Windows.ApplicationModel.Package.Current.Id.Name != expectedPackage)
                 throw new InvalidOperationException("The running app has the wrong OCR package identity.");
@@ -51,6 +52,7 @@ public sealed partial class LexnipApplication
             if (startupToggle is null || startupToggle.IsOn != (task.State is Windows.ApplicationModel.StartupTaskState.Enabled or Windows.ApplicationModel.StartupTaskState.EnabledByPolicy))
                 throw new InvalidOperationException("Startup toggle does not reflect Windows state.");
             report += "PASS startup toggle reflects Windows startup-task state without changing it.\n";
+#endif
 #endif
             Shell!.AppWindow.Hide();
             using (var startup = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!, "--startup") { UseShellExecute = false, CreateNoWindow = true })!)

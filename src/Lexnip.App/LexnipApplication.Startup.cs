@@ -5,7 +5,7 @@ namespace Lexnip.App;
 
 public sealed partial class LexnipApplication
 {
-#if LEXNIP_DEV
+#if LEXNIP_DEV || LEXNIP_INSTALLER
     void InitializeStartup(StackPanel panel) { }
     Task RefreshStartupAsync() => Task.CompletedTask;
 #else
