@@ -1,8 +1,16 @@
+<img src="src/Lexnip.App/Assets/logo.targetsize-96.png" alt="" width="72" height="72" align="right">
+
 # Lexnip
 
-![Lexnip icon](src/Lexnip.App/Assets/logo.targetsize-64.png)
+**Look up English words without leaving your game.**
 
-Look up English words in Windows games and apps without retyping them. Lexnip recognizes on-screen text locally and shows an English definition and a Vietnamese meaning for the word in context. You can also ask for a Vietnamese translation of the surrounding text.
+Point at a word in a Windows game or app. Lexnip reads the text on your device and shows an English definition and a Vietnamese meaning in context.
+
+**[Windows downloads](https://github.com/huuthanh21/lexnip/releases)** · [How to use Lexnip](#use-lexnip) · [Build from source](CONTRIBUTING.md#build-and-run)
+
+![Lexnip highlights "eyrie" in dialogue from The Battle for Wesnoth and shows its English definition and Vietnamese meaning.](docs/images/lookup.webp)
+
+*Game screenshot: [The Battle for Wesnoth](docs/images/README.md), with the Lexnip overlay added.*
 
 ## Get Lexnip
 
@@ -17,9 +25,15 @@ Setup is unsigned, so Windows can show a SmartScreen warning. No build tools, de
 
 1. Open Lexnip and sign in under **Settings → Accounts**. Choose Gemini or ChatGPT as your provider. Gemini uses an unofficial Google Antigravity integration. Provider access depends on your account and can change.
 2. Point at an English word and press **Ctrl + mouse Forward**. To choose a word after capture, press the same shortcut away from text and click a highlighted word. Mouse lookup keeps the original app focused.
-3. Open **Vietnamese meaning** for the word meaning already returned with the definition. Choose **Translate context** to send a separate request. Press **Esc** to dismiss or use the shortcut again to capture fresh text.
+3. Open **Vietnamese meaning** to see the word meaning Lexnip already retrieved. Press **Esc** to dismiss the lookup, or use the shortcut again to capture fresh text.
 
 Closing Settings keeps Lexnip in the system tray. Use **Quit** in the tray menu to exit. You can change the shortcut, provider and model in Settings.
+
+### Translate the surrounding text
+
+Select **Translate context** to request a Vietnamese translation of the whole passage. Lexnip keeps the English definition and the original passage visible.
+
+![The original English dialogue and its Vietnamese translation, with "eyrie" and "tổ" highlighted.](docs/images/context-translation.webp)
 
 ### Gamepad lookup
 
