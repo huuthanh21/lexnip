@@ -47,9 +47,9 @@ internal sealed class ProviderSettings(string? path = null)
 }
 
 // Account connections outlive provider selection. The controller dismisses before switching.
-internal sealed class LanguageProvider(ChatGptConnection chatGpt, AntigravityConnection? gemini = null) : IDefinitionProvider, ITranslationProvider, IDisposable
+internal sealed class LanguageProvider(ChatGptConnection chatGpt, AntigravityCli? gemini = null) : IDefinitionProvider, ITranslationProvider, IDisposable
 {
-    readonly AntigravityConnection antigravity = gemini ?? new();
+    readonly AntigravityCli antigravity = gemini ?? new(AppProfile.DataDirectory);
     ProviderChoice choice = new();
     IReadOnlyList<AvailableModel> geminiModels = [], chatGptModels = [];
     internal void Configure(ProviderChoice value) => Volatile.Write(ref choice, value);

@@ -37,6 +37,8 @@ internal static partial class AgentChecks
         try
         {
             await RunAntigravityChecksAsync();
+            RunAntigravityCliCatalogChecks();
+            await RunAntigravityCliResultChecksAsync();
             var oauth = new OAuthAttempt("urn:uuid:" + Guid.NewGuid(), "http://127.0.0.1:12345/auth/callback", null);
             var query = OAuthAttempt.ParseQuery(new Uri(oauth.AuthorizationUrl()).Query);
             Check(query["client_id"] == "dynamic_agent_client" && query["agent_name_hint"] == "Lexnip", "dedicated initial registration");

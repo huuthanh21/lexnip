@@ -18,8 +18,8 @@ internal static partial class AgentChecks
         var gemini = (saved with { Provider = "Antigravity" }).With(true, new(Reasoning: "medium"));
         storage.Save(gemini);
         var restored = storage.Load();
-        Check(restored == gemini && ModelSelection.Resolve(restored, false, []) == ("gemini-3.8-flash-tiered", "low") &&
-            ModelSelection.Resolve(restored, true, []) == ("gemini-3.8-flash-tiered", "medium") &&
+        Check(restored == gemini && ModelSelection.Resolve(restored, false, []) == ("gemini-helium-low", "low") &&
+            ModelSelection.Resolve(restored, true, []) == ("gemini-helium-low", "low") &&
             ModelSelection.Resolve(restored with { Provider = "ChatGPT" }, false, []) == ("gpt-6.1-terra", "balanced") &&
             ModelSelection.Resolve(restored with { Provider = "ChatGPT" }, true, []) == ("gpt-6.1-sol", null),
             "model and reasoning choices persist independently across both actions and both providers");
@@ -31,19 +31,19 @@ internal static partial class AgentChecks
         Check(ModelSelection.Picker(chatSettings, false, chatReady).Reasoning.Select(option => option.Label).SequenceEqual(["Fast (Default)", "Balanced"]) &&
             ModelSelection.Picker(chatSettings, true, chatReady).Reasoning.Select(option => option.Label).SequenceEqual(["Deep (Default)", "Maximum"]),
             "Terra and Sol expose distinct reasoning choices supplied by their catalog rather than a model table");
-        var ready = new ModelCatalogSnapshot([new("gemini-3.8-flash-tiered", "gemini-3.8-flash-tiered"),
-            new(AntigravityConnection.FlashModel, "Gemini 3.8 Flash", ReasoningOptions:
-                [new("low", AntigravityConnection.LegacyFlashLow), new("high", "gemini-3.8-flash-high")], DefaultModelSlug: AntigravityConnection.LegacyFlashLow),
+        var ready = new ModelCatalogSnapshot([new("gemini-helium", "Gemini Helium", ReasoningOptions:
+                [new("low", "gemini-helium-low"), new("medium", "gemini-helium-medium"), new("high", "gemini-helium-high"), new("xhigh", "gemini-helium-xhigh")], DefaultModelSlug: "gemini-helium-low"),
+            new("gemini-4-hydrogen", "Gemini 4 Hydrogen", ReasoningOptions: [new("low", "gemini-4-hydrogen-low"), new("high", "gemini-4-hydrogen-high")], DefaultModelSlug: "gemini-4-hydrogen-low"),
             new("gemini-future", "Gemini Future"), new("gemini-sample", "Gemini Sample", ReasoningOptions:
                 [new("fast", "gemini-sample-native-a"), new("deep", "gemini-sample-native-b")], DefaultModelSlug: "gemini-sample-native-a")], ModelCatalogStatus.Ready);
-        var tiered = ModelSelection.Picker(restored, true, ready);
-        Check(tiered.Models[0].Label == "Gemini 3.8 Flash Tiered (Default)" &&
-            tiered.Reasoning.Select(option => option.Label).SequenceEqual(["Low (Default)", "Medium", "High"]) &&
-            ModelSelection.Resolve(restored.With(true, new(Reasoning: "high", GeminiModelSlug: "gemini-3.8-flash-high")), true, ready.Models)
-                == ("gemini-3.8-flash-tiered", "high"),
-            "Tiered Flash exposes thinking levels and upgrades old effort-only choices without using the old wire ID");
-        var picker = ModelSelection.Picker(restored.With(true, new(AntigravityConnection.FlashModel, "medium")), true, ready);
-        Check(picker.Models.Select(option => option.Label).SequenceEqual(["Gemini 3.8 Flash Tiered (Default)", "Gemini 3.8 Flash", "Gemini Future", "Gemini Sample"]) &&
+        var helium = ModelSelection.Picker(restored, true, ready);
+        Check(helium.Models[0].Label == "Gemini Helium (Default)" &&
+            helium.Reasoning.Select(option => option.Label).SequenceEqual(["Low (Default)", "Medium", "High", "Xhigh"]) &&
+            ModelSelection.Resolve(restored.With(true, new(Reasoning: "high", GeminiModelSlug: "gemini-3.8-flash-tiered")), true, ready.Models)
+                == ("gemini-helium-high", "high"),
+            "Helium exposes listed thinking levels and routes effort-only choices through the new default");
+        var picker = ModelSelection.Picker(restored.With(true, new("gemini-4-hydrogen", "medium")), true, ready);
+        Check(picker.Models.Select(option => option.Label).SequenceEqual(["Gemini Helium (Default)", "Gemini 4 Hydrogen", "Gemini Future", "Gemini Sample"]) &&
             picker.Reasoning.Select(option => option.Label).SequenceEqual(["Low (Default)", "High", "Medium (Not in list)"]),
             "the model selector uses listed Gemini variants and retains a saved effort missing from the catalog");
         var newPreference = ModelSelection.RememberRoute(restored, true, new("gemini-sample", "deep"), ready.Models);

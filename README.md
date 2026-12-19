@@ -23,7 +23,7 @@ Setup is unsigned, so Windows can show a SmartScreen warning. No build tools, de
 
 ## Use Lexnip
 
-1. Open Lexnip and sign in under **Settings → Accounts**. Choose Gemini or ChatGPT as your provider. Gemini uses an unofficial Google Antigravity integration. Provider access depends on your account and can change.
+1. Open Lexnip and sign in under **Settings → Accounts**. Choose Gemini or ChatGPT as your provider. Gemini uses the [Antigravity CLI](https://antigravity.google/docs/cli/) and defaults to Helium Low. Install `agy` and sign in to Antigravity to use Gemini. Provider access depends on your account and can change.
 2. Point at an English word and press **Ctrl + mouse Forward**. To choose a word after capture, press the same shortcut away from text and click a highlighted word. Mouse lookup keeps the original app focused.
 3. Open **Vietnamese meaning** to see the word meaning Lexnip already retrieved. Press **Esc** to dismiss the lookup, or use the shortcut again to capture fresh text.
 
@@ -45,7 +45,7 @@ Use the left stick to point, **A** to select, and the right stick to scroll. Pre
 
 ## Privacy
 
-Lexnip does not send screenshots or save lookup history. It sends the selected text and surrounding context, plus the source app's executable name and window title when available, to the selected provider. See [what Lexnip sends and stores](docs/privacy.md).
+Lexnip does not send screenshots. It sends the selected text and surrounding context, plus the source app's executable name and window title when available, to the selected provider. If you use Gemini, the Antigravity CLI stores the conversation locally. See [what Lexnip sends and stores](docs/privacy.md).
 
 ## Development
 

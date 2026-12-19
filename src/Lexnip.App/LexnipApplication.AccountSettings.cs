@@ -56,20 +56,23 @@ public sealed partial class LexnipApplication
 
     void UpdateAccountActions(AccountControls account)
     {
-        account.SignIn.Content = account.Connected ? "Reconnect" : "Sign in";
+        var gemini = account == geminiAccount;
+        account.SignIn.Content = gemini ? (account.Connected ? "Refresh" : "Connect") : (account.Connected ? "Reconnect" : "Sign in");
+        account.SignOut.Content = gemini ? "Disconnect" : "Sign out";
         account.SignIn.IsEnabled = !AccountChangesDisabled && !account.Busy;
         account.SignOut.IsEnabled = !AccountChangesDisabled && !account.Busy && account.CanSignOut;
         account.SignOut.Visibility = account.CanSignOut ? Visibility.Visible : Visibility.Collapsed;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(account.SignIn,
-            (account.Connected ? "Reconnect " : "Sign in to ") + account.Name);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(account.SignOut, "Sign out of " + account.Name);
+            $"{account.SignIn.Content} {account.Name}");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(account.SignOut, $"{account.SignOut.Content} {account.Name}");
     }
 
     async Task ChangeAccountAsync(AccountControls account, bool signOut)
     {
         if (account.Busy || quitting || AccountChangesDisabled) return;
         account.Busy = true; account.Revision++; UpdateAccountActions(account);
-        account.Status.Text = signOut ? "Signing out…" : "Complete sign-in in your browser…";
+        account.Status.Text = account == geminiAccount ? (signOut ? "Disconnecting…" : "Checking Antigravity sign-in…") :
+            signOut ? "Signing out…" : "Complete sign-in in your browser…";
         string? failure = null;
         try
         {
@@ -134,13 +137,18 @@ public sealed partial class LexnipApplication
             if (quitting || account.Busy || revision != account.Revision) return;
             account.Connected = connected; account.CanSignOut = canSignOut;
             account.Status.Text = connected ? string.IsNullOrWhiteSpace(email) ? "Connected" : "Connected\n" + email : "Not connected";
+            if (account == geminiAccount)
+                account.Status.Text += connected ? "\nAntigravity saves lookup history." : "\nSign in with agy login, then select Connect.";
             UpdateAccountActions(account);
         }
         catch (OperationCanceledException) { }
-        catch (Exception)
+        catch (Exception error)
         {
             if (!quitting && !account.Busy && revision == account.Revision)
-            { account.Status.Text = "Could not check the connection. Try signing in again."; UpdateAccountActions(account); }
+            {
+                account.Status.Text = error is ConnectionFailure failure ? failure.Message : "Could not check the connection. Try again.";
+                UpdateAccountActions(account);
+            }
         }
     }
 }

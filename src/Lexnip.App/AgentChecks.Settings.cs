@@ -49,26 +49,17 @@ internal static partial class AgentChecks
             using var connection = new ChatGptConnection(http, store.DirectoryPath);
             Check((await connection.ModelsAsync()).Single().Slug == "gpt-6-luna", "isolated synthetic connection can request authenticated models");
             var geminiDirectory = Path.Combine(directory, "gemini");
-            var geminiStore = new AntigravityStore(geminiDirectory);
-            var geminiGrant = new AntigravityAccount("synthetic-google-access", "synthetic-google-refresh", DateTimeOffset.UtcNow.AddHours(1),
-                "fixture-project", AntigravityConnection.DefaultEndpoint, "fixture@example.test", "fixture-client", "fixture-secret");
-            geminiStore.Save(geminiGrant);
-            using (var language = new LanguageProvider(connection, new AntigravityConnection(new SettingsHttp(), geminiDirectory)))
+            using (var language = new LanguageProvider(connection, new AntigravityCli(geminiDirectory)))
             {
-                foreach (var choice in new[] { new ProviderChoice("ChatGPT"), new ProviderChoice("Antigravity"), new ProviderChoice("ChatGPT") })
-                {
-                    language.Configure(choice);
-                    if (!(await language.StatusAsync(CancellationToken.None)).Connected)
-                        throw new InvalidOperationException("Switching providers lost the Gemini connection.");
-                    await language.WarmAsync(CancellationToken.None);
-                }
-                Check(geminiStore.Load() == geminiGrant && (await connection.StatusAsync()).Accounts.Single() is { Renewable: true, PlanEnabled: true },
-                    "switching either provider preserves both authenticated accounts and keeps Gemini available while ChatGPT is selected");
+                language.Configure(new("ChatGPT"));
                 await language.SignOutAsync(CancellationToken.None);
-                Check(!(await language.StatusAsync(CancellationToken.None)).Connected &&
-                    (await connection.StatusAsync()).Accounts.Single() is { Renewable: true, PlanEnabled: true },
-                    "Gemini can sign out while ChatGPT is selected without clearing the ChatGPT connection");
+                language.Configure(new("Antigravity"));
+                language.Configure(new("ChatGPT"));
+                Check((await connection.StatusAsync()).Accounts.Single() is { Renewable: true, PlanEnabled: true },
+                    "disconnecting Gemini and switching providers does not clear the ChatGPT connection");
             }
+            using (var disconnected = new AntigravityCli(geminiDirectory))
+                Check(!(await disconnected.StatusAsync()).Connected, "the Gemini disconnect persists in the local Lexnip profile");
             await connection.SignOutAsync();
             var signedOut = await connection.StatusAsync();
             Check(signedOut.HostId == state.HostId && signedOut.ActiveClientId == account.ClientId && signedOut.Accounts.Single() is { Renewable: false, PlanEnabled: false, Model: "gpt-6-luna" }, "signout removes usable grant while preserving host registration and model");

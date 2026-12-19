@@ -10,11 +10,14 @@ internal sealed record ModelPickerState(ModelPreference Preference, IReadOnlyLis
 internal static class ModelSelection
 {
     const string Flash = AntigravityConnection.FlashModel;
-    static string DefaultModel(string provider, bool translation) => provider == "Antigravity" ? AntigravityConnection.Model :
+    const string Helium = "gemini-helium";
+    static readonly AvailableModel HeliumFallback = new(Helium, "Gemini Helium", "low", [new("low", AntigravityCli.Model)], AntigravityCli.Model);
+    static string DefaultModel(string provider, bool translation) => provider == "Antigravity" ? Helium :
         translation ? "gpt-6.1-sol" : "gpt-6-luna";
     static string KnownName(string id) => id switch
     {
-        AntigravityConnection.Model => AntigravityConnection.TieredFlash.DisplayName,
+        Helium => HeliumFallback.DisplayName,
+        AntigravityConnection.Model => "Gemini 3.8 Flash Tiered",
         Flash => "Gemini 3.8 Flash",
         AntigravityConnection.LegacyFlashLow => "Gemini 3.8 Flash Low",
         "gpt-6-luna" => "GPT-6-Luna",
@@ -32,7 +35,7 @@ internal static class ModelSelection
     }
 
     static AvailableModel? FindModel(string id, IReadOnlyList<AvailableModel> models) =>
-        id == AntigravityConnection.Model ? AntigravityConnection.TieredFlash : models.FirstOrDefault(entry => entry.Slug == id);
+        models.FirstOrDefault(entry => entry.Slug == id) ?? (id == Helium ? HeliumFallback : null);
 
     internal static (string Id, string? Effort) Resolve(ProviderChoice settings, bool translation, IReadOnlyList<AvailableModel> models)
     {
@@ -41,16 +44,15 @@ internal static class ModelSelection
         var model = FindModel(id, models);
         var requested = Configured(preference.Reasoning);
         var effort = requested ?? DefaultReasoning(settings.Provider, model);
-        if (settings.Provider != "Antigravity" || id == AntigravityConnection.Model) return (id, effort);
+        if (settings.Provider != "Antigravity") return (id, effort);
 
-        if (requested is not null)
-        {
-            var variant = model?.ReasoningOptions?.FirstOrDefault(option => option.Effort == requested)?.ModelSlug;
-            // Older settings stored the Flash effort separately, before they stored its exact model ID.
-            var legacyVariant = id == Flash && requested.All(char.IsAsciiLetterOrDigit) ? $"{Flash}-{requested}" : null;
-            return (variant ?? preference.GeminiModelSlug ?? legacyVariant ?? id, effort);
-        }
-        return (model?.DefaultModelSlug ?? preference.GeminiModelSlug ?? (id == Flash ? AntigravityConnection.LegacyFlashLow : id), effort);
+        // Older defaults remembered a direct OAuth route without an explicit model selection.
+        var savedRoute = preference.Model is null && preference.GeminiModelSlug == AntigravityConnection.Model
+            ? null : preference.GeminiModelSlug;
+        var variant = model?.ReasoningOptions?.FirstOrDefault(option => option.Effort == effort)?.ModelSlug;
+        if (variant is not null) return (variant, effort);
+        if (requested is not null && savedRoute is not null) return (savedRoute, effort);
+        return (model?.DefaultModelSlug ?? savedRoute ?? id, DefaultReasoning(settings.Provider, model));
     }
 
     internal static ModelPreference RememberRoute(ProviderChoice settings, bool translation, ModelPreference preference,
@@ -71,7 +73,7 @@ internal static class ModelSelection
         var defaultModel = DefaultModel(settings.Provider, translation);
         var labels = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var model in catalog.Models)
-            labels.TryAdd(model.Slug, model.Slug == AntigravityConnection.Model ? KnownName(model.Slug) : Configured(model.DisplayName) ?? KnownName(model.Slug));
+            labels.TryAdd(model.Slug, Configured(model.DisplayName) ?? KnownName(model.Slug));
 
         var modelOptions = new List<ModelPickerOption> { new(null, $"{labels.GetValueOrDefault(defaultModel) ?? KnownName(defaultModel)} (Default)") };
         foreach (var (id, label) in labels)

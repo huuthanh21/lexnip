@@ -10,7 +10,7 @@ From the checkout:
 powershell -NoProfile -ExecutionPolicy Bypass -File Run.ps1
 ```
 
-`Run.ps1` builds and launches Lexnip Dev. It keeps its settings and sign-ins separate from installed Lexnip. Its default shortcut is **Ctrl + Shift + mouse Forward**. Use `Run.ps1 -NoBuild` to reuse `dist/Lexnip.Dev`.
+`Run.ps1` builds and launches Lexnip Dev. It keeps its settings and ChatGPT sign-in separate from installed Lexnip. Both channels use the Antigravity CLI's sign-in for Gemini. The dev shortcut defaults to **Ctrl + Shift + mouse Forward**. Use `Run.ps1 -NoBuild` to reuse `dist/Lexnip.Dev`.
 
 To build and install the daily-use app locally:
 
