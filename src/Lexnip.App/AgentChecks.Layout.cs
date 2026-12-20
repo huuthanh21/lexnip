@@ -75,7 +75,7 @@ internal static partial class AgentChecks
             overlay.LayoutPanel();
             InvalidateRect(overlay.Hwnd, 0, false); UpdateWindow(overlay.Hwnd);
             var loadingPanel = overlay.Panel;
-            Check(overlay.IsDefinitionLoading && overlay.VietnameseMeaningBounds.Width == 0 && overlay.ContextBounds.Width == 0 &&
+            Check(overlay.IsDefinitionLoading && overlay.VietnameseMeaningBounds.Width == 0 && overlay.UsageBounds.Width == 0 && overlay.ContextBounds.Width == 0 &&
                 overlay.TranslationBounds.Width == 0 && overlay.ContentOverflow == 0 && overlay.TranslationOverflow == 0,
                 "the streamed English definition has no Vietnamese meaning, Context, translation or scroll targets before completion");
             overlay.ViewState = overlay.ViewState with { Meaning = new string('x', 4000) };
@@ -119,6 +119,41 @@ internal static partial class AgentChecks
             ToggleMeaning();
             Check(!overlay.VietnameseMeaningExpanded && !HasMeaning("thám tử") && overlay.Panel.Height == collapsedHeight,
                 "closing Vietnamese meaning restores the compact definition");
+
+            const string note = "Detective usually refers to crime work. Investigator is broader and can apply to insurance or research.";
+            const string example = "Detectives interviewed a witness whose sister was a detective.";
+            Check(overlay.UsageBounds.Width == 0, "definitions without usage content have no usage row");
+            overlay.ViewState = completed with { Definition = completed.Definition! with { Word = "detectives", UsageNote = note, Examples = [example] } };
+            overlay.LayoutPanel();
+            DefinitionOverlay.PositionedRun[] UsageBody() => overlay.Layout.Content!.Runs.Where(item =>
+                item.Run.Section == DefinitionOverlay.DefinitionSection.Usage && item.Run.SectionBody).ToArray();
+            void ToggleUsage()
+            {
+                var row = overlay.UsageBounds;
+                SendMessage(overlay.Hwnd, DefinitionOverlay.ClickMessage, overlay.Monitor.Left + row.Left + 20, overlay.Monitor.Top + row.Top + 12);
+            }
+            Check(!overlay.UsageExpanded && overlay.UsageBounds.Top > overlay.VietnameseMeaningBounds.Bottom &&
+                overlay.UsageBounds.Bottom < overlay.ContextBounds.Top && UsageBody().Length == 0,
+                "usage and examples start collapsed between Vietnamese meaning and Context");
+            ToggleUsage();
+            var body = UsageBody();
+            Check(overlay.UsageExpanded && !overlay.ContextExpanded && !overlay.VietnameseMeaningExpanded &&
+                ReferenceEquals(controller.State, completed), "native click reveals usage and examples without changing the lookup");
+            Check(body.Select(item => item.Run.Value).SequenceEqual(["When to use it", note, "Example sentences", example]) &&
+                body[0].Run.Weight > body[1].Run.Weight && body[2].Run.Weight > body[3].Run.Weight &&
+                body[2].Bounds.Top - body[1].Bounds.Bottom > body[3].Bounds.Top - body[2].Bounds.Bottom &&
+                overlay.Layout.Content!.Runs.Single(item => item.Run.Section == DefinitionOverlay.DefinitionSection.Usage && item.Run.IsExpander)
+                    .Card.Bottom > body[3].Bounds.Bottom,
+                "usage and examples have separate headings and spacing inside one expandable row");
+            Check(body[3].Run.BoldRanges?.Select(range => body[3].Run.Value.Substring((int)range.StartPosition, (int)range.Length))
+                .SequenceEqual(["Detectives", "detective"]) == true && body[1].Run.BoldRanges is null,
+                "only the whole headword and lookup form are bold in example sentences");
+            Check(!body[2].Run.Bullet && body[3].Run.Bullet && body[3].Bounds.Left > body[2].Bounds.Left &&
+                body[3].Bounds.Right == body[2].Bounds.Right, "example sentences reserve a bullet gutter for wrapped lines");
+            ToggleUsage();
+            Check(!overlay.UsageExpanded && UsageBody().Length == 0, "closing the usage row hides the note and examples");
+            overlay.ViewState = completed;
+            overlay.LayoutPanel();
         });
         var context = overlay.ContextBounds;
         SendMessage(overlay.Hwnd, DefinitionOverlay.ClickMessage, overlay.Monitor.Left + context.Left + 20, overlay.Monitor.Top + context.Top + 12);

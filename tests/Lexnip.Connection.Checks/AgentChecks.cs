@@ -165,6 +165,16 @@ internal static partial class AgentChecks
             Check(result.Definition is not null && result.CompletedMs >= result.FirstTextMs, "stream through completed structured definition with missing MIME header");
             Check(DefinitionFormat.Parse(result.Text, "volition").PartOfSpeech == "noun" && result.Definition!.VietnameseMeaning == "ý chí",
                 "validate definition fields and Vietnamese meaning from ChatGPT");
+            Check(result.Definition!.UsageNote == "Volition is more formal than choice." &&
+                result.Definition.Examples is ["She left of her own volition.", "He signed the agreement of his own volition."],
+                "ChatGPT definitions keep the usage comparison and both examples");
+            var withoutUsage = DefinitionFormat.Parse(DefinitionJson.Replace("\"Volition is more formal than choice.\"", "null")
+                .Replace("[\"She left of her own volition.\",\"He signed the agreement of his own volition.\"]", "[]"), "volition");
+            Check(withoutUsage.UsageNote is null && withoutUsage.Examples is [], "definitions may omit usage content");
+            Reject(() => DefinitionFormat.Parse(DefinitionJson.Replace("\"She left of her own volition.\"", "42"), "volition"),
+                "reject non-text examples");
+            Reject(() => DefinitionFormat.Parse(DefinitionJson.Replace("\"She left of her own volition.\"", "\"One.\",\"Two.\""), "volition"),
+                "reject more than two examples");
             foreach (var value in new[] { "null", "42", "{}", "[]", "true", "\"   \"" })
                 Check(DefinitionFormat.Parse(DefinitionJson.Replace("\"ý chí\"", value), "volition").VietnameseMeaning is null,
                     $"unusable Vietnamese meaning {value} falls back to null");
@@ -311,7 +321,7 @@ internal static partial class AgentChecks
     };
     private static string Event(string type, string fields = "") => "data: {\"type\":\"" + type + "\"" + fields + "}\n\n";
     private static string Delta(string text) => Event("response.output_text.delta", ",\"delta\":" + JsonSerializer.Serialize(text));
-    private const string DefinitionJson = """{"headword":"volition","partOfSpeech":"noun","definition":"The ability to choose and act by your own will, rather than being forced.","usageLabels":["formal"],"synonyms":["will","choice"],"ipa":"vəˈlɪʃən","cefrLevel":"C1","vietnameseMeaning":"ý chí"}""";
+    private const string DefinitionJson = """{"headword":"volition","partOfSpeech":"noun","definition":"The ability to choose and act by your own will, rather than being forced.","usageLabels":["formal"],"synonyms":["will","choice"],"ipa":"vəˈlɪʃən","cefrLevel":"C1","vietnameseMeaning":"ý chí","usageNote":"Volition is more formal than choice.","examples":["She left of her own volition.","He signed the agreement of his own volition."]}""";
 
     private sealed class FixtureHandler : HttpMessageHandler
     {
@@ -384,7 +394,7 @@ internal static partial class AgentChecks
                 SafeDefinitionSchema &= format.GetProperty("type").GetString() == "json_schema" &&
                     format.GetProperty("strict").GetBoolean() && !schema.GetProperty("additionalProperties").GetBoolean() &&
                     schema.GetProperty("required").EnumerateArray().Select(field => field.GetString()).SequenceEqual(
-                        new[] { "headword", "partOfSpeech", "definition", "usageLabels", "synonyms", "ipa", "cefrLevel", "vietnameseMeaning" }) &&
+                        new[] { "headword", "partOfSpeech", "definition", "usageLabels", "synonyms", "ipa", "cefrLevel", "vietnameseMeaning", "usageNote", "examples" }) &&
                     schema.GetProperty("properties").GetProperty("vietnameseMeaning").GetProperty("type").GetString() == "string" &&
                     schema.GetProperty("properties").GetProperty("headword").GetProperty("type").GetString() == "string" &&
                     schema.GetProperty("properties").EnumerateObject().Select(field => field.Name).SequenceEqual(

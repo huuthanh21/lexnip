@@ -29,10 +29,16 @@ internal sealed class OverlayTextRenderer : IDisposable
         format.ParagraphAlignment = (flags & 0x4) != 0 ? ParagraphAlignment.Center : ParagraphAlignment.Near;
         return format;
     }
-    internal int Measure(string text, float size, int weight, int width, bool italic = false)
+    static void ApplyBold(IDWriteTextLayout layout, TextRange[]? ranges)
+    {
+        if (ranges is null) return;
+        foreach (var range in ranges) layout.SetFontWeight(FontWeight.Bold, range);
+    }
+    internal int Measure(string text, float size, int weight, int width, bool italic = false, TextRange[]? boldRanges = null)
     {
         using var format = Format(size, weight, 0, false, italic);
         using var layout = write.CreateTextLayout(text, format, Math.Max(1, width), float.MaxValue);
+        ApplyBold(layout, boldRanges);
         return (int)Math.Ceiling(layout.Metrics.Height);
     }
     internal int Width(string text, float size, int weight)
@@ -68,11 +74,12 @@ internal sealed class OverlayTextRenderer : IDisposable
         target.EndDraw().CheckError();
     }
     internal void Draw(nint dc, Rect area, string text, float size, int weight, uint color, uint flags, bool symbol = false,
-        int highlightStart = -1, string? highlightWord = null, bool italic = false, int italicStart = -1)
+        int highlightStart = -1, string? highlightWord = null, bool italic = false, int italicStart = -1, TextRange[]? boldRanges = null)
     {
         if (area.Width <= 0 || area.Height <= 0) return;
         using var format = Format(size, weight, flags, symbol, italic);
         using var layout = write.CreateTextLayout(text, format, area.Width, area.Height);
+        ApplyBold(layout, boldRanges);
         if (italicStart >= 0 && italicStart < text.Length)
             layout.SetFontStyle(FontStyle.Italic, new TextRange((uint)italicStart, (uint)(text.Length - italicStart)));
         target.BindDC(dc, new Vortice.RawRect(area.Left, area.Top, area.Right, area.Bottom));

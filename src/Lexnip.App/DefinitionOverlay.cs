@@ -1,5 +1,7 @@
 using System.Runtime.InteropServices;
 using Lexnip.Connection;
+using Vortice.DirectWrite;
+using System.Text.RegularExpressions;
 using static Lexnip.App.Platform.Native;
 namespace Lexnip.App;
 
@@ -27,7 +29,8 @@ internal sealed partial class DefinitionOverlay : IDisposable
     internal Rect RetryBounds => Layout.Retry;
     internal Rect ContextBounds => Layout.Content?.Context ?? default;
     internal Rect VietnameseMeaningBounds => Layout.Content?.VietnameseMeaning ?? default;
-    internal bool ContextExpanded, VietnameseMeaningExpanded;
+    internal Rect UsageBounds => Layout.Content?.Usage ?? default;
+    internal bool ContextExpanded, VietnameseMeaningExpanded, UsageExpanded;
     double contextReveal = 1;
     long contextAnimationStart;
     const nuint ContextTimer = 41, LoadingTimer = 42, GamepadTimer = 43;
@@ -201,7 +204,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
                     if (scrollGeneration != ViewState.Generation)
                     {
                         ContentOffset = TranslationOffset = 0;
-                        ContextExpanded = VietnameseMeaningExpanded = false;
+                        ContextExpanded = VietnameseMeaningExpanded = UsageExpanded = false;
                         contextReveal = 1;
                         KillTimer(hwnd, ContextTimer);
                         scrollGeneration = ViewState.Generation;
@@ -324,6 +327,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
     int HoverControl(Point point)
     {
         if (VietnameseMeaningBounds.Contains(point)) return 10;
+        if (UsageBounds.Contains(point)) return 11;
         if (ContextBounds.Contains(point)) return 2;
         if (ViewState.Error is not null && RetryBounds.Contains(point)) return 3;
         if (ViewState.Context is not null && ViewState.Translation is null && !ViewState.IsTranslationLoading && ViewState.TranslationError is null && TranslationBounds.Contains(point)) return 4;
@@ -350,6 +354,18 @@ internal sealed partial class DefinitionOverlay : IDisposable
         {
             VietnameseMeaningExpanded = !VietnameseMeaningExpanded;
             LayoutPanel(); InvalidateRect(Hwnd, 0, false); return;
+        }
+        if (UsageBounds.Contains(local))
+        {
+            UsageExpanded = !UsageExpanded;
+            LayoutPanel();
+            if (UsageExpanded && Layout.Content is { Overflow: > 0 } content)
+            {
+                var row = content.Runs.First(item => item.Run.IsExpander && item.Run.Section == DefinitionSection.Usage);
+                ContentOffset += row.Bounds.Top - content.Viewport.Top;
+                LayoutPanel(Panel);
+            }
+            InvalidateRect(Hwnd, 0, false); return;
         }
         if (ContextBounds.Contains(local))
         {
@@ -450,10 +466,10 @@ internal sealed partial class DefinitionOverlay : IDisposable
             textRenderer.Draw(dc, area, label, (float)(12 * Scale), 400, palette.Text, 0x1 | 0x4 | 0x20, symbol: true);
         else Text(dc, area, label, 14, 400, accent ? palette.OnAccent : palette.Text, 0x1 | 0x4 | 0x20);
     }
-    internal enum DefinitionSection { None, VietnameseMeaning, Context }
+    internal enum DefinitionSection { None, VietnameseMeaning, Usage, Context }
     internal sealed record TextRun(string Value, double Size, int Weight, uint Color, double Gap = 10,
         DefinitionSection Section = DefinitionSection.None, bool SectionBody = false, int ItalicStart = -1,
-        Lexnip.Connection.TranslationHighlight? Highlight = null)
+        Lexnip.Connection.TranslationHighlight? Highlight = null, TextRange[]? BoldRanges = null, bool Bullet = false)
     {
         internal bool IsExpander => Section != DefinitionSection.None && !SectionBody;
         internal bool IsContextText => Section == DefinitionSection.Context && SectionBody;
@@ -474,6 +490,32 @@ internal sealed partial class DefinitionOverlay : IDisposable
                 if (VietnameseMeaningExpanded)
                     runs.Add(new(definition.VietnameseMeaning ?? "Vietnamese meaning unavailable", 16, 400, palette.Text, 8,
                         DefinitionSection.VietnameseMeaning, SectionBody: true));
+                if (definition.UsageNote is not null || definition.Examples is { Length: > 0 })
+                {
+                    runs.Add(new("Usage & examples", 13, 600, palette.Secondary, UsageExpanded ? 0 : 8, DefinitionSection.Usage));
+                    if (UsageExpanded)
+                    {
+                        if (definition.UsageNote is { } note)
+                        {
+                            runs.Add(new("When to use it", 14, 600, palette.Text, 4, DefinitionSection.Usage, SectionBody: true));
+                            runs.Add(new(note, 15, 400, palette.Text, definition.Examples is { Length: > 0 } ? 16 : 8,
+                                DefinitionSection.Usage, SectionBody: true));
+                        }
+                        if (definition.Examples is { Length: > 0 } examples)
+                        {
+                            runs.Add(new("Example sentences", 14, 600, palette.Text, 4, DefinitionSection.Usage, SectionBody: true));
+                            var forms = new[] { definition.Headword, definition.Word }.Where(word => !string.IsNullOrWhiteSpace(word))
+                                .Distinct(StringComparer.OrdinalIgnoreCase).OrderByDescending(word => word.Length).Select(Regex.Escape);
+                            var pattern = @"\b(?:" + string.Join("|", forms) + @")\b";
+                            foreach (var example in examples)
+                            {
+                                var bold = Regex.Matches(example, pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
+                                    .Select(match => new TextRange((uint)match.Index, (uint)match.Length)).ToArray();
+                                runs.Add(new(example, 15, 400, palette.Text, 8, DefinitionSection.Usage, SectionBody: true, BoldRanges: bold, Bullet: true));
+                            }
+                        }
+                    }
+                }
             }
             runs.Add(new("Context", 13, 600, palette.Secondary, 0, DefinitionSection.Context));
             if (ContextExpanded)
@@ -491,11 +533,13 @@ internal sealed partial class DefinitionOverlay : IDisposable
     List<int> MeasureRuns(List<TextRun> runs, int width)
     {
         var heights = new List<int>();
-        foreach (var run in runs)
+        for (int i = 0; i < runs.Count; i++)
         {
-            int padding = run.SectionBody ? 2 * Px(16) : 0;
+            var run = runs[i];
+            var (top, bottom) = SectionBodyPadding(runs, i);
+            int widthPadding = (run.SectionBody ? 2 * Px(16) : 0) + BulletIndent(run);
             int height = run.IsExpander ? Px(44) : textRenderer.Measure(run.Value, (float)(run.Size * Scale), run.Weight,
-                Math.Max(1, width - padding), run.IsContextText) + padding;
+                Math.Max(1, width - widthPadding), run.IsContextText, run.BoldRanges) + top + bottom;
             heights.Add(run.IsContextText ? (int)Math.Ceiling(height * contextReveal) : height);
         }
         return heights;
@@ -529,9 +573,15 @@ internal sealed partial class DefinitionOverlay : IDisposable
                     textRenderer.Draw(dc, bounds, run.Value,
                         (float)(run.Size * Scale), run.Weight, run.Color, 0x10, highlightStart: context.TargetStart,
                         highlightWord: context.Word, italic: true);
-                else textRenderer.Draw(dc, bounds, run.Value,
-                    (float)(run.Size * Scale), run.Weight, run.Color, 0x10, italicStart: run.ItalicStart,
-                    highlightStart: run.Highlight?.Start ?? -1, highlightWord: run.Highlight?.Text);
+                else
+                {
+                    if (run.Bullet)
+                        Text(dc, new(bounds.Left - BulletIndent(run), bounds.Top, bounds.Left, bounds.Bottom),
+                            "•", run.Size, run.Weight, palette.Secondary, 0x20);
+                    textRenderer.Draw(dc, bounds, run.Value,
+                        (float)(run.Size * Scale), run.Weight, run.Color, 0x10, italicStart: run.ItalicStart,
+                        highlightStart: run.Highlight?.Start ?? -1, highlightWord: run.Highlight?.Text, boldRanges: run.BoldRanges);
+                }
             }
         }
         finally { RestoreDC(dc, saved); }

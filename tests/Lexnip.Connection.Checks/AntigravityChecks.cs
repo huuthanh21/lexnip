@@ -87,7 +87,9 @@ internal static partial class AgentChecks
             var gameSample = sample with { SourceApplication = new("FactoryGameSteam.exe", "Satisfactory") };
             const string application = "Source application: {\"Executable\":\"FactoryGameSteam.exe\",\"WindowTitle\":\"Satisfactory\"}\n\n";
             var result = await connection.DefineAsync(gameSample, chunk => stream.Append(chunk));
-            Check(result.Definition is { Word: "volition", Headword: "volition", VietnameseMeaning: "ý chí" } && stream.Definition == result.Definition.Definition,
+            Check(result.Definition is { Word: "volition", Headword: "volition", VietnameseMeaning: "ý chí",
+                UsageNote: "Volition is more formal than will.", Examples: ["She left of her own volition."] } &&
+                stream.Definition == result.Definition.Definition,
                 "Google SSE streams meaning and validates definition fields with the original lookup target");
             using var definitionRequest = JsonDocument.Parse(fixture.Bodies[^1]);
             var request = definitionRequest.RootElement.GetProperty("request");
@@ -104,7 +106,7 @@ internal static partial class AgentChecks
                 definitionSchema.GetProperty("required").EnumerateArray().Select(field => field.GetString()).SequenceEqual(
                     definitionSchema.GetProperty("properties").EnumerateObject().Select(field => field.Name)) &&
                 definitionSchema.GetProperty("required").EnumerateArray().Select(field => field.GetString()).SequenceEqual(
-                    new[] { "headword", "partOfSpeech", "definition", "usageLabels", "synonyms", "ipa", "cefrLevel", "vietnameseMeaning" }) &&
+                    new[] { "headword", "partOfSpeech", "definition", "usageLabels", "synonyms", "ipa", "cefrLevel", "vietnameseMeaning", "usageNote", "examples" }) &&
                 definitionSchema.GetProperty("properties").GetProperty("vietnameseMeaning").GetProperty("type").GetString() == "string" &&
                 !definitionSchema.GetProperty("additionalProperties").GetBoolean() &&
                 !request.GetProperty("systemInstruction").GetProperty("parts")[0].GetProperty("text").GetString()!.Contains("\"properties\""),
@@ -280,7 +282,8 @@ internal static partial class AgentChecks
             if (trigger == "tool") return Sse("data: {\"candidates\":[{\"content\":{\"parts\":[{\"functionCall\":{}}]}}]}\n\n");
             var output = definition ? JsonSerializer.Serialize(new { headword = trigger == "invalid" ? null : trigger, partOfSpeech = "noun",
                 definition = "The ability to choose by one's own will.",
-                usageLabels = new[] { "formal" }, synonyms = new[] { "will" }, ipa = "vəˈlɪʃən", cefrLevel = "C1", vietnameseMeaning = "ý chí" }) : TranslationOutput ?? JsonSerializer.Serialize(new { translation = "Tiếng Việt: " + trigger });
+                usageLabels = new[] { "formal" }, synonyms = new[] { "will" }, ipa = "vəˈlɪʃən", cefrLevel = "C1", vietnameseMeaning = "ý chí",
+                usageNote = "Volition is more formal than will.", examples = new[] { "She left of her own volition." } }) : TranslationOutput ?? JsonSerializer.Serialize(new { translation = "Tiếng Việt: " + trigger });
             var chunks = trigger == "empty" ? "" : Frame(output[..(output.Length / 2)]) + Frame(output[(output.Length / 2)..]);
             if (trigger != "truncated") chunks += "data: {\"response\":{\"candidates\":[{\"finishReason\":\"STOP\"}]}}\n\ndata: [DONE]\n\n";
             return Sse(chunks);
