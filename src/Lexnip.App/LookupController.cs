@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using Lexnip.Connection;
 using Lexnip.App.Platform;
 using static Lexnip.App.Platform.Native;
@@ -20,6 +21,8 @@ internal sealed partial record LookupState(long Generation, LookupMode Mode, boo
     CapturedWord? SelectedTarget = null)
 {
     internal bool IsOpen => Mode != LookupMode.Closed;
+    internal CultureInfo TranslationLanguage { get; init; } = CultureInfo.GetCultureInfo("vi");
+    internal LookupSample Sample => Context!.Sample with { SourceApplication = SourceApplication, TranslationLanguage = TranslationLanguage.Name };
     internal LookupApplication? SourceApplication { get; init; }
 }
 
@@ -34,6 +37,7 @@ internal sealed partial class LookupController(IMonitorCapture capture, IDefinit
     Point lastCursor;
     Stopwatch clock = new();
     LookupState state = new(0, LookupMode.Closed);
+    internal CultureInfo TranslationLanguage { get; set; } = CultureInfo.GetCultureInfo("vi");
     internal LookupState State { get { lock (sync) return state; } }
     internal event Action<LookupState>? Changed;
     internal static bool IsLookupTarget(string text) => OcrSnapshot.IsLookupTarget(text);
@@ -45,7 +49,7 @@ internal sealed partial class LookupController(IMonitorCapture capture, IDefinit
             Cancel(); lastCursor = cursor; clock = Stopwatch.StartNew();
             lifetime = new();
             Publish(new(++generation, selectionOnly ? LookupMode.Selection : LookupMode.Direct, IsLoading: true)
-                { SourceApplication = sourceApplication });
+                { SourceApplication = sourceApplication, TranslationLanguage = TranslationLanguage });
             return CaptureAsync(generation, cursor, selectionOnly, lifetime.Token, onFrameCaptured);
         }
     }
@@ -71,7 +75,7 @@ internal sealed partial class LookupController(IMonitorCapture capture, IDefinit
     async Task DefineAsync(long request, CancellationToken ct)
     {
         LookupSample sample;
-        lock (sync) { if (!Current(request)) return; sample = state.Context!.Sample with { SourceApplication = state.SourceApplication }; }
+        lock (sync) { if (!Current(request)) return; sample = state.Sample; }
         var stream = new DefinitionStream();
         try
         {

@@ -4,7 +4,8 @@ using Lexnip.Connection;
 namespace Lexnip.App;
 
 internal sealed record ProviderChoice(string Provider = "Antigravity", ModelPreference? GeminiDefinition = null,
-    ModelPreference? GeminiTranslation = null, ModelPreference? ChatGptDefinition = null, ModelPreference? ChatGptTranslation = null)
+    ModelPreference? GeminiTranslation = null, ModelPreference? ChatGptDefinition = null, ModelPreference? ChatGptTranslation = null,
+    string TranslationLanguage = "vi")
 {
     internal ModelPreference Get(bool translation) => (Provider == "Antigravity"
         ? translation ? GeminiTranslation : GeminiDefinition
@@ -32,7 +33,9 @@ internal sealed class ProviderSettings(string? path = null)
         {
             if (!File.Exists(path)) return new();
             var value = JsonSerializer.Deserialize<ProviderChoice>(File.ReadAllText(path));
-            return value?.Provider is "Antigravity" or "ChatGPT" ? value : new();
+            return value?.Provider is "Antigravity" or "ChatGPT"
+                ? value with { TranslationLanguage = TranslationLanguages.Resolve(value.TranslationLanguage).Name }
+                : new();
         }
         catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException) { return new(); }
     }

@@ -30,9 +30,9 @@ internal sealed partial class DefinitionOverlay : IDisposable
     internal Rect MeaningTabBounds => TabBounds(DefinitionTab.Meaning);
     internal Rect UsageTabBounds => TabBounds(DefinitionTab.Usage);
     internal Rect ContextTabBounds => TabBounds(DefinitionTab.Context);
-    internal Rect VietnameseMeaningBounds => Layout.Content?.VietnameseMeaning ?? default;
+    internal Rect WordTranslationBounds => Layout.Content?.WordTranslation ?? default;
     internal DefinitionTab ActiveTab = DefinitionTab.Meaning;
-    internal bool VietnameseMeaningExpanded;
+    internal bool WordTranslationExpanded;
     const nuint LoadingTimer = 42, GamepadTimer = 43;
     const int OverlayExtendedStyle = 0x08080088, MouseTransparent = 0x20, ExtendedStyleIndex = -20;
     // Native rendering checks sample the presented frame while its replacement is being drawn.
@@ -202,7 +202,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
                     {
                         ContentOffset = 0;
                         ActiveTab = DefinitionTab.Meaning;
-                        VietnameseMeaningExpanded = false;
+                        WordTranslationExpanded = false;
                         scrollGeneration = ViewState.Generation;
                     }
                     LayoutPanel();
@@ -330,7 +330,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
             for (int i = 0; i < tabs.Length; i++)
                 if (tabs[i].Bounds.Contains(point)) return 20 + i;
         }
-        if (VietnameseMeaningBounds.Contains(point)) return 10;
+        if (WordTranslationBounds.Contains(point)) return 10;
         if (ViewState.Error is not null && RetryBounds.Contains(point)) return 3;
         if (ViewState.Context is not null && TranslationBounds.Contains(point)) return 4;
         if (ViewState.TranslationError is not null && TranslationRetryBounds.Contains(point)) return 5;
@@ -367,9 +367,9 @@ internal sealed partial class DefinitionOverlay : IDisposable
                 }
             }
         }
-        if (VietnameseMeaningBounds.Contains(local))
+        if (WordTranslationBounds.Contains(local))
         {
-            VietnameseMeaningExpanded = !VietnameseMeaningExpanded;
+            WordTranslationExpanded = !WordTranslationExpanded;
             LayoutPanel(); InvalidateRect(Hwnd, 0, false); return;
         }
         if (ScrollClick(local)) return;
@@ -493,7 +493,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
         else Text(dc, area, label, 13.5, 600, accent ? palette.OnAccent : palette.Text, 0x1 | 0x4 | 0x20);
     }
 
-    internal enum RunKind { Text, Synonyms, VietnamesePeek, UsageNote, ContextQuote, TranslateAction, TranslationCard }
+    internal enum RunKind { Text, Synonyms, TranslationPeek, UsageNote, ContextQuote, TranslateAction, TranslationCard }
     internal sealed record TextRun(string Value, double Size, int Weight, uint Color, double Gap = 10,
         RunKind Kind = RunKind.Text, string[]? Chips = null, Lexnip.Connection.TranslationHighlight? Highlight = null,
         TextRange[]? BoldRanges = null, bool Bullet = false, bool Italic = false);
@@ -515,11 +515,11 @@ internal sealed partial class DefinitionOverlay : IDisposable
             runs.Add(new(definition.Definition, 15.5, 400, palette.Text, 12));
             if (definition.Synonyms is { Length: > 0 } synonyms)
                 runs.Add(new("", 12.5, 400, palette.Secondary, 14, RunKind.Synonyms, Chips: synonyms));
-            string peekText = VietnameseMeaningExpanded
-                ? (definition.VietnameseMeaning ?? "Vietnamese meaning unavailable")
-                : "Reveal Vietnamese meaning";
-            runs.Add(new(peekText, VietnameseMeaningExpanded ? 14.5 : 13.5, 400,
-                VietnameseMeaningExpanded ? palette.Text : palette.Secondary, 0, RunKind.VietnamesePeek));
+            string peekText = WordTranslationExpanded
+                ? (definition.WordTranslation ?? $"{ViewState.TranslationLanguage.EnglishName} meaning unavailable")
+                : $"Reveal {ViewState.TranslationLanguage.EnglishName} meaning";
+            runs.Add(new(peekText, WordTranslationExpanded ? 14.5 : 13.5, 400,
+                WordTranslationExpanded ? palette.Text : palette.Secondary, 0, RunKind.TranslationPeek));
         }
         if (ViewState.Error is not null) runs.Add(new(ViewState.Error, 14, 400, palette.Error, 0));
         return runs;
@@ -554,7 +554,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
         if (ViewState.Context is null) return runs;
         runs.Add(new(ViewState.Context.Text, 14.5, 400, palette.Secondary, 14, RunKind.ContextQuote, Italic: true));
         if (!ViewState.IsTranslationLoading && ViewState.Translation is null && ViewState.TranslationError is null)
-            runs.Add(new(TranslateToVietnameseLabel, 13, 600, palette.Accent, 0, RunKind.TranslateAction));
+            runs.Add(new($"Translate to {ViewState.TranslationLanguage.EnglishName}", 13, 600, palette.Accent, 0, RunKind.TranslateAction));
         else
         {
             string body = ViewState.IsTranslationLoading ? "Translating…" : ViewState.TranslationError ?? ViewState.Translation!;
@@ -581,10 +581,10 @@ internal sealed partial class DefinitionOverlay : IDisposable
             int height = run.Kind switch
             {
                 RunKind.Synonyms => MeasureSynonyms(run.Chips!, width),
-                RunKind.VietnamesePeek => MeasureVietnamesePeek(run, width),
+                RunKind.TranslationPeek => MeasureTranslationPeek(run, width),
                 RunKind.UsageNote => textRenderer.Measure(run.Value, (float)(run.Size * Scale), run.Weight, Math.Max(1, width - Px(13))),
                 RunKind.ContextQuote => textRenderer.Measure(run.Value, (float)(run.Size * Scale), run.Weight, Math.Max(1, width - Px(12)), italic: true),
-                RunKind.TranslateAction => Px(34),
+                RunKind.TranslateAction => Math.Max(Px(34), textRenderer.Measure(run.Value, (float)(run.Size * Scale), run.Weight, Math.Max(1, width - Px(40))) + Px(12)),
                 RunKind.TranslationCard => MeasureTranslationCard(run, width),
                 _ => textRenderer.Measure(run.Value, (float)(run.Size * Scale), run.Weight, Math.Max(1, width - BulletIndent(run)), run.Italic, run.BoldRanges)
             };
@@ -606,10 +606,10 @@ internal sealed partial class DefinitionOverlay : IDisposable
         return y + rowHeight;
     }
 
-    int MeasureVietnamesePeek(TextRun run, int width)
+    int MeasureTranslationPeek(TextRun run, int width)
     {
-        int badgeW = textRenderer.Width("VI", (float)(11 * Scale), 600) + Px(12);
-        string hint = VietnameseMeaningExpanded ? "Hide" : "Click to peek";
+        int badgeW = textRenderer.Width(LanguageBadge, (float)(11 * Scale), 600) + Px(12);
+        string hint = WordTranslationExpanded ? "Hide" : "Click to peek";
         int hintW = textRenderer.Width(hint, (float)(11.5 * Scale), 400);
         int textWidth = Math.Max(1, width - Px(24) - badgeW - Px(10) - hintW - Px(10));
         int textHeight = textRenderer.Measure(run.Value, (float)(run.Size * Scale), run.Weight, textWidth);
@@ -640,8 +640,8 @@ internal sealed partial class DefinitionOverlay : IDisposable
                     case RunKind.Synonyms:
                         PaintSynonyms(dc, bounds, run.Chips!);
                         break;
-                    case RunKind.VietnamesePeek:
-                        PaintVietnamesePeek(dc, bounds, run);
+                    case RunKind.TranslationPeek:
+                        PaintTranslationPeek(dc, bounds, run);
                         break;
                     case RunKind.UsageNote:
                         textRenderer.Rounded(dc, new(bounds.Left, bounds.Top + Px(2), bounds.Left + Px(3), bounds.Bottom - Px(2)),
@@ -700,32 +700,32 @@ internal sealed partial class DefinitionOverlay : IDisposable
         }
     }
 
-    void PaintVietnamesePeek(nint dc, Rect bounds, TextRun run)
+    void PaintTranslationPeek(nint dc, Rect bounds, TextRun run)
     {
         bool hovered = bounds.Contains(hover);
-        if (VietnameseMeaningExpanded)
+        if (WordTranslationExpanded)
             textRenderer.Rounded(dc, bounds, palette.AccentSoft,
                 palette.HighContrastMode ? palette.Stroke : null, (float)(7 * Scale));
         else
             textRenderer.Rounded(dc, bounds, hovered ? palette.VeilHover : palette.VeilFill,
                 palette.VeilStroke, (float)(7 * Scale), dashed: true);
 
-        int badgeW = textRenderer.Width("VI", (float)(11 * Scale), 600) + Px(12);
+        int badgeW = textRenderer.Width(LanguageBadge, (float)(11 * Scale), 600) + Px(12);
         int badgeH = Px(19);
         int badgeTop = bounds.Top + Px(9);
         var badge = new Rect(bounds.Left + Px(12), badgeTop, bounds.Left + Px(12) + badgeW, badgeTop + badgeH);
-        textRenderer.Rounded(dc, badge, VietnameseMeaningExpanded ? palette.Accent : palette.Card,
-            !VietnameseMeaningExpanded && palette.HighContrastMode ? palette.Stroke : null, (float)(4 * Scale));
-        Text(dc, badge, "VI", 11, 600, VietnameseMeaningExpanded ? palette.OnAccent : palette.Secondary, 0x1 | 0x4 | 0x20);
+        textRenderer.Rounded(dc, badge, WordTranslationExpanded ? palette.Accent : palette.Card,
+            !WordTranslationExpanded && palette.HighContrastMode ? palette.Stroke : null, (float)(4 * Scale));
+        Text(dc, badge, LanguageBadge, 11, 600, WordTranslationExpanded ? palette.OnAccent : palette.Secondary, 0x1 | 0x4 | 0x20);
 
-        string hint = VietnameseMeaningExpanded ? "Hide" : "Click to peek";
+        string hint = WordTranslationExpanded ? "Hide" : "Click to peek";
         int hintW = textRenderer.Width(hint, (float)(11.5 * Scale), 400);
         var hintRect = new Rect(bounds.Right - Px(12) - hintW, bounds.Top + Px(8), bounds.Right - Px(12), bounds.Top + Px(8) + Px(20));
         Text(dc, hintRect, hint, 11.5, 400, palette.Tertiary, 0x4 | 0x20);
 
         var textRect = new Rect(badge.Right + Px(10), bounds.Top + Px(8), hintRect.Left - Px(10), bounds.Bottom - Px(8));
-        uint textColor = VietnameseMeaningExpanded ? palette.Text : hovered ? palette.Text : palette.Secondary;
-        Text(dc, textRect, run.Value, run.Size, run.Weight, textColor, VietnameseMeaningExpanded ? 0x10u : (0x4u | 0x20u));
+        uint textColor = WordTranslationExpanded ? palette.Text : hovered ? palette.Text : palette.Secondary;
+        Text(dc, textRect, run.Value, run.Size, run.Weight, textColor, WordTranslationExpanded || bounds.Height > Px(39) ? 0x10u : (0x4u | 0x20u));
     }
 
     void PaintTranslateAction(nint dc, Rect bounds, string label)
@@ -735,7 +735,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
             palette.HighContrastMode ? palette.Stroke : null, (float)(6 * Scale));
         var icon = new Rect(bounds.Left + Px(10), bounds.Top, bounds.Left + Px(26), bounds.Bottom);
         textRenderer.Draw(dc, icon, "\uE794", (float)(14 * Scale), 400, palette.Accent, 0x1 | 0x4 | 0x20, symbol: true);
-        Text(dc, new(bounds.Left + Px(30), bounds.Top, bounds.Right - Px(10), bounds.Bottom), label, 13, 600, palette.Accent, 0x4 | 0x20);
+        Text(dc, new(bounds.Left + Px(30), bounds.Top + Px(6), bounds.Right - Px(10), bounds.Bottom - Px(6)), label, 13, 600, palette.Accent, 0x10);
     }
 
     void PaintTranslationCard(nint dc, Rect bounds, TextRun run)

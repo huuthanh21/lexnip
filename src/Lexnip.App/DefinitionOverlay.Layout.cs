@@ -13,7 +13,7 @@ internal sealed partial class DefinitionOverlay
     internal sealed record HeaderLayout(int Height, HeaderItem[] Items);
     internal sealed record PositionedRun(TextRun Run, Rect Bounds);
     internal sealed record ScrollLayout(Rect Viewport, PositionedRun[] Runs, int Offset, int Overflow,
-        Rect Up, Rect Down, Rect VietnameseMeaning, Rect TranslateAction);
+        Rect Up, Rect Down, Rect WordTranslation, Rect TranslateAction);
 
     // Fixed panels let native fixtures exercise clipping without changing production placement.
     internal void LayoutPanel(Rect? fixedPanel = null)
@@ -111,7 +111,7 @@ internal sealed partial class DefinitionOverlay
         offset = Math.Clamp(offset, 0, overflow);
         var up = new Rect(area.Right - controls, area.Top + padY, area.Right - Px(8), area.Top + padY + Px(28));
         var down = new Rect(up.Left, area.Bottom - padY - Px(28), up.Right, area.Bottom - padY);
-        var vietnameseMeaning = default(Rect);
+        var wordTranslation = default(Rect);
         var translateAction = default(Rect);
         var positioned = new List<PositionedRun>();
         int y = viewport.Top - offset;
@@ -127,15 +127,15 @@ internal sealed partial class DefinitionOverlay
                 var visible = new Rect(bounds.Left, Math.Max(bounds.Top, viewport.Top), bounds.Right, Math.Min(bounds.Bottom, viewport.Bottom));
                 if (visible.Height > 0) translateAction = visible;
             }
-            else if (run.Kind == RunKind.VietnamesePeek)
+            else if (run.Kind == RunKind.TranslationPeek)
             {
                 var visible = new Rect(bounds.Left, Math.Max(bounds.Top, viewport.Top), bounds.Right, Math.Min(bounds.Bottom, viewport.Bottom));
-                if (visible.Height > 0) vietnameseMeaning = visible;
+                if (visible.Height > 0) wordTranslation = visible;
             }
             positioned.Add(new(run, bounds));
             y += heights[i] + (int)(run.Gap * Scale);
         }
-        return new(viewport, positioned.ToArray(), offset, overflow, up, down, vietnameseMeaning, translateAction);
+        return new(viewport, positioned.ToArray(), offset, overflow, up, down, wordTranslation, translateAction);
     }
 
     int TotalHeight(List<TextRun> runs, List<int> heights)

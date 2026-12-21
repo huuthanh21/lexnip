@@ -33,6 +33,12 @@ internal static partial class AgentChecks
             var provider = new ProviderChoice("ChatGPT"); providers.Save(provider);
             Check(new ProviderSettings(providerPath).Load() == provider && new ShortcutSettings(path).Load() == binding,
                 "provider choice persists independently of the shortcut");
+            File.WriteAllText(providerPath, """{"Provider":"ChatGPT"}""");
+            Check(providers.Load() == provider && provider.TranslationLanguage == "vi", "existing profiles default to Vietnamese");
+            providers.Save(provider with { TranslationLanguage = "ja" });
+            Check(providers.Load().With(true, new()).TranslationLanguage == "ja", "model changes preserve the saved translation language");
+            File.WriteAllText(providerPath, """{"Provider":"ChatGPT","TranslationLanguage":"unknown language"}""");
+            Check(providers.Load() == provider, "an unknown language falls back to Vietnamese without resetting the provider");
             File.WriteAllText(providerPath, "{broken");
             Check(providers.Load().Provider == "Antigravity", "damaged provider settings recover to the default");
             Check(!ShortcutSettings.IsValid(new(1, false)) && ShortcutSettings.IsValid(new(4, false)), "unmodified primary clicks are rejected while Back can activate");

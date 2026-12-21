@@ -290,7 +290,7 @@ public sealed class ChatGptConnection : IDisposable
 
     public async Task<InferenceResult> DefineAsync(LookupSample sample, Action<string>? delta = null, CancellationToken ct = default, string? model = null, string? reasoningEffort = null)
     {
-        var result = await InferAsync(DefinitionFormat.Prompt + "\n" + DefinitionFormat.Source(sample),
+        var result = await InferAsync(DefinitionFormat.Prompt(sample) + "\n" + DefinitionFormat.Source(sample),
             delta, ct, model, reasoningEffort, DefinitionFormat.TextConfig);
         return result with { Definition = DefinitionFormat.Parse(result.Text, sample.Word) };
     }

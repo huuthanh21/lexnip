@@ -100,7 +100,7 @@ internal static partial class AgentChecks
             InvalidateRect(overlay.Hwnd, 0, false); UpdateWindow(overlay.Hwnd);
             var loadingPanel = overlay.Panel;
             Check(overlay.IsDefinitionLoading && overlay.MeaningTabBounds.Width == 0 && overlay.UsageTabBounds.Width == 0 &&
-                overlay.ContextTabBounds.Width == 0 && overlay.VietnameseMeaningBounds.Width == 0 &&
+                overlay.ContextTabBounds.Width == 0 && overlay.WordTranslationBounds.Width == 0 &&
                 overlay.TranslationBounds.Width == 0 && overlay.ContentOverflow == 0,
                 "the streamed English definition has no tabs, Vietnamese peek, translation, or scroll targets before completion");
             overlay.ViewState = overlay.ViewState with { Meaning = new string('x', 4000) };
@@ -128,22 +128,27 @@ internal static partial class AgentChecks
             void ClickRect(Rect target) => SendMessage(overlay.Hwnd, DefinitionOverlay.ClickMessage,
                 overlay.Monitor.Left + (target.Left + target.Right) / 2, overlay.Monitor.Top + (target.Top + target.Bottom) / 2);
 
-            var initial = overlay.VietnameseMeaningBounds;
-            Check(!overlay.VietnameseMeaningExpanded && initial.Height > 0 && !HasRun("thám tử"),
+            var initial = overlay.WordTranslationBounds;
+            Check(!overlay.WordTranslationExpanded && initial.Height > 0 && !HasRun("thám tử"),
                 "completed lookup starts with the inline Vietnamese peek hidden");
             ClickRect(initial);
-            Check(overlay.VietnameseMeaningExpanded && HasRun("thám tử") &&
+            Check(overlay.WordTranslationExpanded && HasRun("thám tử") &&
                 overlay.ActiveTab == DefinitionOverlay.DefinitionTab.Meaning && ReferenceEquals(controller.State, completed),
                 "native click reveals the Vietnamese word translation inline without leaving the Meaning tab or changing lookup state");
-            overlay.ViewState = completed with { Definition = completed.Definition! with { VietnameseMeaning = null } };
+            overlay.ViewState = completed with { Definition = completed.Definition! with { WordTranslation = null } };
             overlay.LayoutPanel();
             Check(HasRun("Vietnamese meaning unavailable") && HasRun(completed.Definition!.Definition),
                 "unavailable Vietnamese meaning preserves the displayed English definition");
             overlay.ViewState = completed;
             overlay.LayoutPanel();
-            ClickRect(overlay.VietnameseMeaningBounds);
-            Check(!overlay.VietnameseMeaningExpanded && !HasRun("thám tử") && overlay.Panel.Height == collapsedHeight,
+            ClickRect(overlay.WordTranslationBounds);
+            Check(!overlay.WordTranslationExpanded && !HasRun("thám tử") && overlay.Panel.Height == collapsedHeight,
                 "hiding Vietnamese meaning restores the compact Meaning tab");
+
+            overlay.ViewState = completed with { TranslationLanguage = Lexnip.Connection.TranslationLanguages.Resolve("ja") };
+            overlay.LayoutPanel();
+            Check(HasRun("Reveal Japanese meaning"), "the reveal label names the lookup translation language");
+            overlay.ViewState = completed;
 
             const string note = "Detective usually refers to crime work. Investigator is broader and can apply to insurance or research.";
             const string example = "Detectives interviewed a witness whose sister was a detective.";
@@ -240,7 +245,7 @@ internal static partial class AgentChecks
         Check(controller.State.IsOpen, "clicking the former close button area leaves the definition open");
         overlay.InvokeOnThread(() =>
         {
-            var row = overlay.VietnameseMeaningBounds;
+            var row = overlay.WordTranslationBounds;
             SendMessage(overlay.Hwnd, DefinitionOverlay.ClickMessage, overlay.Monitor.Left + row.Left + 20, overlay.Monitor.Top + row.Top + 12);
         });
         await controller.ActivateAsync(new(900, 700));
@@ -256,7 +261,7 @@ internal static partial class AgentChecks
         SendMessage(overlay.Hwnd, DefinitionOverlay.ClickMessage, overlay.Monitor.Left + 40, overlay.Monitor.Top + 30);
         await WaitUntilAsync(() => controller.State.Context is not null, TimeSpan.FromSeconds(5), "selection without popper");
         overlay.InvokeOnThread(() => { SendMessage(overlay.Hwnd, DefinitionOverlay.StateMessage, 0, 0); InvalidateRect(overlay.Hwnd, 0, false); UpdateWindow(overlay.Hwnd); });
-        Check(overlay.Panel.Width > 0 && overlay.ActiveTab == DefinitionOverlay.DefinitionTab.Meaning && !overlay.VietnameseMeaningExpanded,
+        Check(overlay.Panel.Width > 0 && overlay.ActiveTab == DefinitionOverlay.DefinitionTab.Meaning && !overlay.WordTranslationExpanded,
             "selecting a grouped word opens its definition on the Meaning tab with Vietnamese peek hidden");
 
         capture.Snapshot = new OcrSnapshot([

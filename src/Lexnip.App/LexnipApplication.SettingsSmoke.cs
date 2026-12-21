@@ -19,6 +19,9 @@ public sealed partial class LexnipApplication
             if (providerSelector.SelectedIndex != (providerChoice.Provider == "ChatGPT" ? 1 : 0))
                 throw new InvalidOperationException("Saved provider is not selected in Settings.");
             report += "PASS Settings selects the saved language provider without consent or inference.\n";
+            if (translationLanguage.IsEnabled || translationLanguageText.Text != Controller!.TranslationLanguage.EnglishName)
+                throw new InvalidOperationException("Settings does not show the saved translation language.");
+            report += "PASS Settings shows the saved translation language.\n";
             if (modelSettings.IsExpanded || modelHeading.Text != $"Models for {providerSelector.SelectedItem}")
                 throw new InvalidOperationException("The model disclosure should start collapsed and name the selected provider.");
             foreach (var controls in new[] { definitionModels!, translationModels! })
@@ -36,6 +39,8 @@ public sealed partial class LexnipApplication
                 geminiAccount.SignOut.IsEnabled || chatGptAccount.SignOut.IsEnabled)
                 throw new InvalidOperationException("Provider/account controls are incorrect or allow changes in diagnostic mode.");
             report += "PASS Gemini and ChatGPT have separate account controls; diagnostic mode disables provider and account changes.\n";
+            await CheckLanguagePickerAsync();
+            report += "PASS the language list renders visible text before and after filtering.\n";
             await CaptureAccountLayoutAsync();
             report += "PASS the accounts and expanded model fields fit the normal and minimum Settings widths.\n";
             report += "PASS the model disclosure moves the surrounding layout during collapse, or closes immediately when Windows animations are off.\n";
@@ -126,6 +131,35 @@ public sealed partial class LexnipApplication
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern uint GetWindowThreadProcessId(nint hwnd, out uint processId);
 
+    async Task CheckLanguagePickerAsync()
+    {
+        var flyout = (Microsoft.UI.Xaml.Controls.Flyout)translationLanguage.Flyout;
+        flyout.ShowAt(translationLanguage);
+        try
+        {
+            foreach (var query in new[] { "", "ja", "日本語", "" })
+            {
+                languageSearch.Text = query;
+                await Task.Delay(350);
+                var bitmap = new Microsoft.UI.Xaml.Media.Imaging.RenderTargetBitmap();
+                await bitmap.RenderAsync(languageList);
+                using var reader = Windows.Storage.Streams.DataReader.FromBuffer(await bitmap.GetPixelsAsync());
+                var pixels = new byte[reader.UnconsumedBufferLength];
+                reader.ReadBytes(pixels);
+                // Exclude the selection indicator and scrollbar. Blank rows have no high-contrast glyph edges.
+                int edges = 0;
+                for (int y = 0; y < bitmap.PixelHeight; y++)
+                    for (int x = bitmap.PixelWidth / 6; x < bitmap.PixelWidth * 2 / 3; x++)
+                    {
+                        int i = (y * bitmap.PixelWidth + x) * 4;
+                        if (Math.Abs(pixels[i + 3] - pixels[i - 1]) > 80 || Math.Abs(pixels[i + 1] - pixels[i - 3]) > 80) edges++;
+                    }
+                if (edges < 30) throw new InvalidOperationException($"Language names are blank for '{query}' ({edges} glyph edges).");
+            }
+        }
+        finally { flyout.Hide(); }
+    }
+
     async Task CaptureAccountLayoutAsync()
     {
         // Render only this diagnostic window with synthetic accounts; never capture the desktop or saved account identities.
@@ -160,6 +194,14 @@ public sealed partial class LexnipApplication
                     if (right > root.ActualWidth || statusRight > -8 || account.Status.ActualWidth < 80)
                         throw new InvalidOperationException("Account text and actions do not fit Settings.");
                 }
+                var providerBounds = providerSelector.TransformToVisual(root).TransformPoint(new(0, 0));
+                var languageBounds = translationLanguage.TransformToVisual(root).TransformPoint(new(0, 0));
+                var languageLabelRight = translationLanguageLabel.TransformToVisual(translationLanguage).TransformPoint(new(translationLanguageLabel.ActualWidth, 0)).X;
+                if (languageBounds.X + translationLanguage.ActualWidth > root.ActualWidth ||
+                    Math.Abs(languageBounds.X - providerBounds.X) > 1 ||
+                    Math.Abs(translationLanguage.ActualWidth - providerSelector.ActualWidth) > 1 ||
+                    languageLabelRight > -8)
+                    throw new InvalidOperationException($"Translation language controls do not fit Settings at {width} DIP.");
                 var disclosureInset = modelHeading.TransformToVisual(geminiAccount.Heading).TransformPoint(new(0, 0)).X;
                 if (Math.Abs(disclosureInset) > 2)
                     throw new InvalidOperationException($"The model disclosure does not align with Accounts at {width} DIP.");

@@ -109,12 +109,12 @@ public sealed partial class AntigravityConnection : IDisposable
 
     public async Task<InferenceResult> DefineAsync(LookupSample sample, Action<string>? delta = null, CancellationToken ct = default, string? model = null, string? reasoningEffort = null)
     {
-        var result = await InferAsync(DefinitionFormat.Prompt, DefinitionFormat.Source(sample), delta, ct, DefinitionFormat.Schema(gemini: true), 512, model, reasoningEffort).ConfigureAwait(false);
+        var result = await InferAsync(DefinitionFormat.Prompt(sample), DefinitionFormat.Source(sample), delta, ct, DefinitionFormat.Schema(gemini: true), 512, model, reasoningEffort).ConfigureAwait(false);
         return result with { Definition = DefinitionFormat.Parse(result.Text, sample.Word) };
     }
     public async Task<InferenceResult> TranslateAsync(LookupSample sample, CancellationToken ct = default, string? model = null, string? reasoningEffort = null)
     {
-        var result = await InferAsync(TranslationPrompt.Instruction, TranslationPrompt.Source(sample), null, ct, TranslationPrompt.Schema, 1024, model, reasoningEffort).ConfigureAwait(false);
+        var result = await InferAsync(TranslationPrompt.Instruction(sample), TranslationPrompt.Source(sample), null, ct, TranslationPrompt.Schema, 1024, model, reasoningEffort).ConfigureAwait(false);
         var translation = TranslationPrompt.Parse(result.Text);
         return result with { Text = translation.Text, TranslationHighlight = translation.Highlight };
     }

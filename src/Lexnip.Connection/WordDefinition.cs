@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace Lexnip.Connection;
 
 public sealed record WordDefinition(string Word, string Headword, string PartOfSpeech, string Definition,
-    string[] UsageLabels, string[] Synonyms, string? Ipa, string? CefrLevel, string? VietnameseMeaning = null,
+    string[] UsageLabels, string[] Synonyms, string? Ipa, string? CefrLevel, string? WordTranslation = null,
     string? UsageNote = null, string[]? Examples = null)
 {
     public string DisplayText()
@@ -21,14 +21,14 @@ public sealed record WordDefinition(string Word, string Headword, string PartOfS
 internal static class DefinitionFormat
 {
     static readonly string[] Fields =
-        ["headword", "partOfSpeech", "definition", "usageLabels", "synonyms", "ipa", "cefrLevel", "vietnameseMeaning", "usageNote", "examples"];
+        ["headword", "partOfSpeech", "definition", "usageLabels", "synonyms", "ipa", "cefrLevel", "wordTranslation", "usageNote", "examples"];
 
-    internal const string Prompt =
+    internal static string Prompt(LookupSample sample) =>
         "Create a learner's dictionary entry for the target word based on its specific sense in the provided context. " +
         "Identify the dictionary headword (lemma) for this sense, keeping lexicalized forms (e.g., 'news', 'interesting' as an adjective) intact. " +
         "All output fields must describe the headword in this contextual sense, not the inflected surface word:\n" +
-        "- definition: 1-2 clear sentences defining the sense generally. Do not reference or retell the context sentence.\n" +
-        "- vietnameseMeaning: One short Vietnamese word or phrase for exactly the same contextual sense as the definition. If no natural equivalent exists, give a short Vietnamese explanation.\n" +
+        "- definition: 1-2 clear English sentences defining the sense generally. Do not reference or retell the context sentence.\n" +
+        $"- wordTranslation: Give a short word or phrase in {sample.TranslationLanguageName} for exactly the same contextual sense as the definition. If no natural equivalent exists, give a short explanation in that language. Keep all other text in English.\n" +
         "- usageLabels: Up to two register or style labels (e.g., figurative, formal, informal, technical) if applicable, otherwise [].\n" +
         "- synonyms: Up to three dictionary-form synonyms matching this exact sense and part of speech, otherwise [].\n" +
         "- ipa: Standard IPA pronunciation without slashes, otherwise null when uncertain.\n" +
@@ -68,7 +68,7 @@ internal static class DefinitionFormat
                 ["ipa"] = gemini ? new { type = "string", nullable = true } : (object)new { type = new[] { "string", "null" } },
                 ["cefrLevel"] = gemini ? new { type = "string", nullable = true, @enum = new[] { "A1", "A2", "B1", "B2", "C1", "C2" } }
                     : (object)new { type = new[] { "string", "null" }, @enum = new object?[] { "A1", "A2", "B1", "B2", "C1", "C2", null } },
-                ["vietnameseMeaning"] = new { type = "string" },
+                ["wordTranslation"] = new { type = "string" },
                 ["usageNote"] = gemini ? new { type = "string", nullable = true } : (object)new { type = new[] { "string", "null" } },
                 ["examples"] = new { type = "array", items = new { type = "string" }, maxItems = 2 }
             },
@@ -104,11 +104,11 @@ internal static class DefinitionFormat
             var level = Optional("cefrLevel");
             if (level is not null && !new[] { "A1", "A2", "B1", "B2", "C1", "C2" }.Contains(level))
                 throw new JsonException();
-            var vietnamese = root.TryGetProperty("vietnameseMeaning", out var meaning) && meaning.ValueKind == JsonValueKind.String
+            var translation = root.TryGetProperty("wordTranslation", out var meaning) && meaning.ValueKind == JsonValueKind.String
                 ? meaning.GetString()?.Trim() : null;
             return new(expectedWord, Required("headword"), Required("partOfSpeech"), Required("definition"),
                 List("usageLabels", 2), List("synonyms", 3), Optional("ipa"), level,
-                string.IsNullOrWhiteSpace(vietnamese) ? null : vietnamese, Optional("usageNote"), List("examples", 2));
+                string.IsNullOrWhiteSpace(translation) ? null : translation, Optional("usageNote"), List("examples", 2));
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or KeyNotFoundException)
         {

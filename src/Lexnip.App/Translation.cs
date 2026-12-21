@@ -36,7 +36,7 @@ internal sealed partial class LookupController
         lock (sync)
         {
             if (!state.IsOpen || state.Context is null || state.IsTranslationLoading) return Task.CompletedTask;
-            sample = state.Context.Sample with { TargetStart = state.Context.TargetStart, SourceApplication = state.SourceApplication };
+            sample = state.Sample with { TargetStart = state.Context.TargetStart };
             provider = TranslationProvider ?? throw new InvalidOperationException("Translation is not configured.");
             translationCancellation?.Cancel(); translationCancellation?.Dispose();
             translationCancellation = new(); token = translationCancellation.Token;
@@ -96,7 +96,7 @@ internal sealed partial class LookupController
 internal sealed partial class DefinitionOverlay
 {
     const string TranslateContextLabel = "Translate context";
-    const string TranslateToVietnameseLabel = "Translate to Vietnamese";
+    string LanguageBadge => ViewState.TranslationLanguage.TwoLetterISOLanguageName.ToUpperInvariant();
     internal Rect TranslationBounds => Layout.Translation;
     internal Rect TranslationRetryBounds => Layout.TranslationRetry;
 

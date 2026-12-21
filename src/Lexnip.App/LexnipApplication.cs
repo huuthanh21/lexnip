@@ -71,7 +71,9 @@ public sealed partial class LexnipApplication : Application
             providerChoice = providerSettings.Load();
             languageProvider = new(Connection); languageProvider.Configure(providerChoice);
             IDefinitionProvider definitions = languageProvider;
-            Controller = uiPreview ? new(new PreviewCapture(), new PreviewDefinition()) : new(Capture, smoke ? smokeDefinitions = new(definitions) : definitions); Overlay = new(Controller);
+            Controller = uiPreview ? new(new PreviewCapture(), new PreviewDefinition()) : new(Capture, smoke ? smokeDefinitions = new(definitions) : definitions);
+            if (!uiPreview) Controller.TranslationLanguage = TranslationLanguages.Resolve(providerChoice.TranslationLanguage);
+            Overlay = new(Controller);
             Capture.Overlay = Overlay; Capture.ShellHwnd = WinRT.Interop.WindowNative.GetWindowHandle(Shell);
             Overlay.Start();
             startupStage = "settings controls";
@@ -197,7 +199,7 @@ public sealed partial class LexnipApplication : Application
             }
             var definitionModel = ModelSelection.Resolve(providerChoice, false, []);
             var translationModel = ModelSelection.Resolve(providerChoice, true, []);
-            var report = $"PASS real integrated direct and selection definitions plus clicked Vietnamese translations; provider={providerChoice.Provider}; 4 real requests; own-process controlled text; exactly two monitor captures/OCR; no inference on away activation; no translation before click; existing provider sign-in reused without consent.\n" +
+            var report = $"PASS real integrated direct and selection definitions plus clicked {Controller.TranslationLanguage.EnglishName} translations; provider={providerChoice.Provider}; 4 real requests; own-process controlled text; exactly two monitor captures/OCR; no inference on away activation; no translation before click; existing provider sign-in reused without consent.\n" +
                 $"Definition model={definitionModel.Id}; effort={definitionModel.Effort ?? "automatic"}; directCaptureMs={state.Snapshot.CaptureMs:F1}; directOcrMs={state.Snapshot.OcrMs:F1}; directTotalOcrMs={state.Snapshot.TotalMs:F1}; directFirstMeaningMs={state.FirstMeaningMs:F1}; directCompletedMs={directCompletedMs:F1}; selectionTotalOcrMs={selectionState.Snapshot!.TotalMs:F1}; selectionFirstMeaningMs={selectionState.FirstMeaningMs:F1}.\n" +
                 "Validated definition fields and original synthetic sentence rendered in the controlled fixture. Overall V1 acceptance is recorded in docs/v1-release.md.\n";
             report += $"Translation model={translationModel.Id}; effort={translationModel.Effort ?? "automatic"}; directMs={translationMs:F1}; selectionMs={selectionTranslationMs:F1}; English definitions/source unchanged in both modes.\n";

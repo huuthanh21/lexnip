@@ -84,10 +84,10 @@ internal static partial class AgentChecks
             Check(unknown.Model == "gemini-future-custom" && unknown.ReasoningEffort == "unlisted", "Google does not map or validate native IDs using a model policy");
 
             var stream = new DefinitionStream();
-            var gameSample = sample with { SourceApplication = new("FactoryGameSteam.exe", "Satisfactory") };
+            var gameSample = sample with { SourceApplication = new("FactoryGameSteam.exe", "Satisfactory"), TranslationLanguage = "ja" };
             const string application = "Source application: {\"Executable\":\"FactoryGameSteam.exe\",\"WindowTitle\":\"Satisfactory\"}\n\n";
             var result = await connection.DefineAsync(gameSample, chunk => stream.Append(chunk));
-            Check(result.Definition is { Word: "volition", Headword: "volition", VietnameseMeaning: "ý chí",
+            Check(result.Definition is { Word: "volition", Headword: "volition", WordTranslation: "ý chí",
                 UsageNote: "Volition is more formal than will.", Examples: ["She left of her own volition."] } &&
                 stream.Definition == result.Definition.Definition,
                 "Google SSE streams meaning and validates definition fields with the original lookup target");
@@ -96,6 +96,8 @@ internal static partial class AgentChecks
             Check(request.GetProperty("systemInstruction").GetProperty("parts")[0].GetProperty("text").GetString()!.Contains("dictionary entry") &&
                 request.GetProperty("contents").GetArrayLength() == 1 && !request.TryGetProperty("tools", out _),
                 "Google requests contain only Lexnip system instruction and current source with no tools");
+            Check(request.GetProperty("systemInstruction").GetProperty("parts")[0].GetProperty("text").GetString()!.Contains("in Japanese"),
+                "Gemini requests the selected word translation language");
             var session = request.GetProperty("sessionId").GetString();
             Check(request.GetProperty("contents")[0].GetProperty("parts")[0].GetProperty("text").GetString() ==
                 application + "Word:\n" + sample.Word + "\n\nContext:\n" + sample.Context,
@@ -106,8 +108,8 @@ internal static partial class AgentChecks
                 definitionSchema.GetProperty("required").EnumerateArray().Select(field => field.GetString()).SequenceEqual(
                     definitionSchema.GetProperty("properties").EnumerateObject().Select(field => field.Name)) &&
                 definitionSchema.GetProperty("required").EnumerateArray().Select(field => field.GetString()).SequenceEqual(
-                    new[] { "headword", "partOfSpeech", "definition", "usageLabels", "synonyms", "ipa", "cefrLevel", "vietnameseMeaning", "usageNote", "examples" }) &&
-                definitionSchema.GetProperty("properties").GetProperty("vietnameseMeaning").GetProperty("type").GetString() == "string" &&
+                    new[] { "headword", "partOfSpeech", "definition", "usageLabels", "synonyms", "ipa", "cefrLevel", "wordTranslation", "usageNote", "examples" }) &&
+                definitionSchema.GetProperty("properties").GetProperty("wordTranslation").GetProperty("type").GetString() == "string" &&
                 !definitionSchema.GetProperty("additionalProperties").GetBoolean() &&
                 !request.GetProperty("systemInstruction").GetProperty("parts")[0].GetProperty("text").GetString()!.Contains("\"properties\""),
                 "Google definitions use a native response schema instead of schema instructions in the prompt");
@@ -133,6 +135,8 @@ internal static partial class AgentChecks
                 "Google translation uses selected Gemini and exact source");
             using var translationRequest = JsonDocument.Parse(fixture.Bodies[^1]);
             var translationBody = translationRequest.RootElement.GetProperty("request");
+            Check(translationBody.GetProperty("systemInstruction").GetProperty("parts")[0].GetProperty("text").GetString()!.Contains("into natural Japanese"),
+                "Gemini requests the selected context translation language");
             Check(translationBody.GetProperty("contents")[0].GetProperty("parts")[0].GetProperty("text").GetString() ==
                 application + "Source:\n" + translationContext,
                 "Google translation sends the executable and window title separately from the complete captured context");
@@ -282,7 +286,7 @@ internal static partial class AgentChecks
             if (trigger == "tool") return Sse("data: {\"candidates\":[{\"content\":{\"parts\":[{\"functionCall\":{}}]}}]}\n\n");
             var output = definition ? JsonSerializer.Serialize(new { headword = trigger == "invalid" ? null : trigger, partOfSpeech = "noun",
                 definition = "The ability to choose by one's own will.",
-                usageLabels = new[] { "formal" }, synonyms = new[] { "will" }, ipa = "vəˈlɪʃən", cefrLevel = "C1", vietnameseMeaning = "ý chí",
+                usageLabels = new[] { "formal" }, synonyms = new[] { "will" }, ipa = "vəˈlɪʃən", cefrLevel = "C1", wordTranslation = "ý chí",
                 usageNote = "Volition is more formal than will.", examples = new[] { "She left of her own volition." } }) : TranslationOutput ?? JsonSerializer.Serialize(new { translation = "Tiếng Việt: " + trigger });
             var chunks = trigger == "empty" ? "" : Frame(output[..(output.Length / 2)]) + Frame(output[(output.Length / 2)..]);
             if (trigger != "truncated") chunks += "data: {\"response\":{\"candidates\":[{\"finishReason\":\"STOP\"}]}}\n\ndata: [DONE]\n\n";

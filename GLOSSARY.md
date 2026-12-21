@@ -19,12 +19,15 @@ The surrounding text that helps establish the lookup target's meaning.
 An English explanation of the lookup target's meaning in its context.
 _Avoid_: Translation
 
+**Translation language**:
+The language the learner chooses for word and context translations. The default is Vietnamese.
+
 **Word translation**:
-A short Vietnamese equivalent or explanation for the same contextual sense as the word definition.
+A short equivalent or explanation in the selected translation language for the same contextual sense as the word definition.
 _Avoid_: Word definition, context translation
 
 **Context translation**:
-A Vietnamese rendering of the full captured text associated with a lookup target.
+A translation of the full captured text associated with a lookup target into the selected translation language.
 _Avoid_: Sentence translation, word translation, screen translation
 
 **Selection mode**:

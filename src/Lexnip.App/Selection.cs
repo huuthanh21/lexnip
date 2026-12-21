@@ -10,7 +10,7 @@ internal sealed partial class LookupController
         {
             if (state is not { Mode: LookupMode.Selection, Context: not null, Snapshot: { } snapshot }) return false;
             Cancel();
-            Publish(new(++generation, LookupMode.Selection, Snapshot: snapshot) { SourceApplication = state.SourceApplication });
+            Publish(new(++generation, LookupMode.Selection, Snapshot: snapshot) { SourceApplication = state.SourceApplication, TranslationLanguage = state.TranslationLanguage });
             return true;
         }
     }
@@ -25,7 +25,7 @@ internal sealed partial class LookupController
             if (target is null) return Task.CompletedTask;
             Cancel(); lifetime = new(); clock = Stopwatch.StartNew();
             Publish(new(++generation, LookupMode.Selection, IsLoading: true, Snapshot: snapshot, Context: snapshot.Context(target), SelectedTarget: target)
-                { SourceApplication = state.SourceApplication });
+                { SourceApplication = state.SourceApplication, TranslationLanguage = state.TranslationLanguage });
             return DefineAsync(generation, lifetime.Token);
         }
     }
