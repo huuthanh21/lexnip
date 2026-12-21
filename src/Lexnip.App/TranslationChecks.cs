@@ -68,38 +68,33 @@ internal static partial class AgentChecks
         if (overlay.ViewState.Definition?.Word != "lantern" || overlay.ViewState.Context?.Text != expectedSource || !IsWindowVisible(overlay.Hwnd))
             throw new InvalidOperationException("Translation replaced source/definition or hid the overlay.");
 
-        var displayText = DefinitionOverlay.DefinitionText(overlay.ViewState.Definition!) + "\n\nSource\n" + overlay.ViewState.Context.Text;
-        var measure = new Rect(0, 0, overlay.Panel.Width - 32, 0);
-        var translationMeasure = new Rect(0, 0, overlay.TranslationBounds.Width - 32, 0);
+        if (overlay.ActiveTab != DefinitionOverlay.DefinitionTab.Context)
+            throw new InvalidOperationException("Clicking Translate context did not switch to the Context tab.");
+        var viewport = overlay.Layout.Content!.Viewport;
+        var combinedText = overlay.ViewState.Context.Text + "\n\nContext translation\n" + overlay.ViewState.Translation;
+        var measure = new Rect(0, 0, Math.Max(1, viewport.Width), 0);
         var dc = GetDC(overlay.Hwnd);
-        var font = CreateFont(-(int)Math.Round(18 * overlay.Scale), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 4, 0, "Segoe UI");
+        var font = CreateFont(-(int)Math.Round(15 * overlay.Scale), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 4, 0, "Segoe UI");
         var previousFont = SelectObject(dc, font);
-        int requiredHeight, translationRequiredHeight;
+        int requiredHeight;
         try
         {
-            DrawText(dc, displayText, displayText.Length, ref measure, 0x10 | 0x400);
+            DrawText(dc, combinedText, combinedText.Length, ref measure, 0x10 | 0x400);
             requiredHeight = measure.Height;
-            var translatedText = "Vietnamese\n" + overlay.ViewState.Translation;
-            DrawText(dc, translatedText, translatedText.Length, ref translationMeasure, 0x10 | 0x400);
-            translationRequiredHeight = translationMeasure.Height;
         }
         finally { SelectObject(dc, previousFont); DeleteObject(font); ReleaseDC(overlay.Hwnd, dc); }
-        int availableHeight = overlay.TranslationBounds.Top - overlay.Panel.Top - (int)(24 * overlay.Scale);
-        int availableTranslationHeight = overlay.TranslationBounds.Height - (int)(12 * overlay.Scale);
+        int availableHeight = viewport.Height;
         SendMessage(overlay.Hwnd, 0x000F, 0, 0);
         if (requiredHeight > availableHeight && overlay.ContentOverflow == 0)
-            throw new InvalidOperationException($"Long definition and source need {requiredHeight}px, but translation overlay leaves {availableHeight}px for them.");
-        if (translationRequiredHeight > availableTranslationHeight && overlay.TranslationOverflow == 0)
-            throw new InvalidOperationException($"Vietnamese translation needs {translationRequiredHeight}px, but its area provides {availableTranslationHeight}px.");
-        if (overlay.TranslationBounds.Top <= overlay.Panel.Top || overlay.TranslationBounds.Bottom >= overlay.Panel.Bottom ||
-            overlay.TranslationRetryBounds.Bottom >= overlay.Panel.Bottom)
-            throw new InvalidOperationException("Translation controls are outside the visible panel.");
+            throw new InvalidOperationException($"Long source and translation need {requiredHeight}px, but Context tab leaves {availableHeight}px without scroll overflow.");
+        if (overlay.TranslationRetryBounds.Bottom >= overlay.Panel.Bottom)
+            throw new InvalidOperationException("Translation retry control is outside the visible panel.");
         var finalStatus = await connection.StatusAsync();
         if (initialStatus.HostId != finalStatus.HostId || initialStatus.ActiveClientId != finalStatus.ActiveClientId)
             throw new InvalidOperationException("Translation smoke changed the saved connection identity.");
-        AppEvidence.Write("translation-native-smoke", $"PASS direct visible overlay; model=gpt-6.1-sol; effort=automatic; elapsedMs={translationTimer.Elapsed.TotalMilliseconds:F1}; sourceChars={expectedSource.Length}; measuredContentHeight={requiredHeight}; availableContentHeight={availableHeight}; translationHeight={translationRequiredHeight}; translationAvailable={availableTranslationHeight}; panelHeight={overlay.Panel.Height}; connectionPreserved=True");
+        AppEvidence.Write("translation-native-smoke", $"PASS direct visible overlay; model=gpt-6.1-sol; effort=automatic; elapsedMs={translationTimer.Elapsed.TotalMilliseconds:F1}; sourceChars={expectedSource.Length}; measuredContentHeight={requiredHeight}; availableContentHeight={availableHeight}; panelHeight={overlay.Panel.Height}; connectionPreserved=True");
         File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "translation-native-smoke.txt"),
-            $"PASS direct native overlay and actual Vietnamese translation. Model=gpt-6.1-sol with automatic reasoning; elapsed={translationTimer.Elapsed.TotalMilliseconds:F1}ms; source chars={expectedSource.Length}; definition/source DrawText height={requiredHeight}px (available {availableHeight}px); Vietnamese DrawText height={translationRequiredHeight}px (available {availableTranslationHeight}px); panel={overlay.Panel.Width}x{overlay.Panel.Height}px. The English definition and captured source remain visible in ViewState with the Vietnamese result; translation control bounds remain inside the open panel.\n");
+            $"PASS direct native overlay and actual Vietnamese translation. Model=gpt-6.1-sol with automatic reasoning; elapsed={translationTimer.Elapsed.TotalMilliseconds:F1}ms; source chars={expectedSource.Length}; combined Context tab height={requiredHeight}px (available {availableHeight}px); panel={overlay.Panel.Width}x{overlay.Panel.Height}px. The English definition and captured source remain visible in ViewState with the Vietnamese result in the Context tab.\n");
         return 0;
     }
 

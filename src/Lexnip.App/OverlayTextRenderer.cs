@@ -13,12 +13,14 @@ internal sealed class OverlayTextRenderer : IDisposable
     readonly IDWriteFactory write = DWrite.DWriteCreateFactory<IDWriteFactory>();
     readonly ID2D1Factory drawing = D2D1.D2D1CreateFactory<ID2D1Factory>();
     readonly ID2D1DCRenderTarget target;
+    readonly ID2D1StrokeStyle dashedStroke;
 
     internal OverlayTextRenderer()
     {
         target = drawing.CreateDCRenderTarget(new RenderTargetProperties(RenderTargetType.Software,
             new Vortice.DCommon.PixelFormat(Vortice.DXGI.Format.B8G8R8A8_UNorm, Vortice.DCommon.AlphaMode.Ignore), 96, 96, RenderTargetUsage.None, FeatureLevel.Default));
         target.TextAntialiasMode = Vortice.Direct2D1.TextAntialiasMode.Cleartype;
+        dashedStroke = drawing.CreateStrokeStyle(new StrokeStyleProperties { DashStyle = DashStyle.Dash });
     }
     IDWriteTextFormat Format(float size, int weight, uint flags, bool symbol, bool italic = false)
     {
@@ -41,13 +43,13 @@ internal sealed class OverlayTextRenderer : IDisposable
         ApplyBold(layout, boldRanges);
         return (int)Math.Ceiling(layout.Metrics.Height);
     }
-    internal int Width(string text, float size, int weight)
+    internal int Width(string text, float size, int weight, bool italic = false)
     {
-        using var format = Format(size, weight, 0x20, false);
+        using var format = Format(size, weight, 0x20, false, italic);
         using var layout = write.CreateTextLayout(text, format, float.MaxValue, float.MaxValue);
         return (int)Math.Ceiling(layout.Metrics.WidthIncludingTrailingWhitespace);
     }
-    internal void Rounded(nint dc, Rect area, uint fill, uint? stroke, float radius, uint? bodyFill = null, float bodyTop = 0)
+    internal void Rounded(nint dc, Rect area, uint fill, uint? stroke, float radius, uint? bodyFill = null, float bodyTop = 0, bool dashed = false)
     {
         if (area.Width <= 0 || area.Height <= 0) return;
         target.BindDC(dc, new Vortice.RawRect(area.Left, area.Top, area.Right, area.Bottom));
@@ -69,7 +71,8 @@ internal sealed class OverlayTextRenderer : IDisposable
         if (stroke is { } border)
         {
             using var pen = target.CreateSolidColorBrush(Color(border));
-            target.DrawRoundedRectangle(shape, pen, 1);
+            if (dashed) target.DrawRoundedRectangle(shape, pen, 1, dashedStroke);
+            else target.DrawRoundedRectangle(shape, pen, 1);
         }
         target.EndDraw().CheckError();
     }
@@ -114,5 +117,5 @@ internal sealed class OverlayTextRenderer : IDisposable
         target.DrawTextLayout(Vector2.Zero, layout, brush, DrawTextOptions.Clip);
         target.EndDraw().CheckError();
     }
-    public void Dispose() { target.Dispose(); drawing.Dispose(); write.Dispose(); }
+    public void Dispose() { dashedStroke.Dispose(); target.Dispose(); drawing.Dispose(); write.Dispose(); }
 }

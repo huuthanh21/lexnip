@@ -6,21 +6,23 @@ internal sealed partial class DefinitionOverlay
 {
     HeaderLayout MeasureHeader(Rect panel)
     {
-        int x = panel.Left + Px(18), y = panel.Top + Px(48);
-        int right = panel.Right - Px(18), start = x;
+        int x = panel.Left + Px(20), y = panel.Top + Px(48);
+        int right = panel.Right - Px(20), start = x;
         if (ViewState.Definition is not { } definition) return new(Px(52), []);
         var items = new List<(string Text, int Kind)>();
         if (definition.CefrLevel is { } level) items.Add((level, 2));
         if (definition.Ipa is { } ipa) items.Add(("/" + ipa.Trim('/') + "/", 0));
-        items.Add((definition.PartOfSpeech, 1));
+        items.Add((definition.PartOfSpeech, 3));
         items.AddRange(definition.UsageLabels.Select(label => (label, 1)));
         var positioned = new List<HeaderItem>();
         foreach (var (label, kind) in items)
         {
             int weight = kind == 2 ? 600 : 400;
-            double size = kind == 0 ? 14 : 11;
-            int width = Math.Min(right - start, textRenderer.Width(label, (float)(size * Scale), weight) + Px(kind == 0 ? 0 : 12));
-            if (x > start && x + width > right) { x = start; y += Px(26); }
+            double size = kind switch { 2 => 11, 1 => 11.5, _ => 13.5 };
+            bool italic = kind == 3;
+            int pad = kind is 1 or 2 ? Px(14) : 0;
+            int width = Math.Min(right - start, textRenderer.Width(label, (float)(size * Scale), weight, italic) + pad);
+            if (x > start && x + width > right) { x = start; y += Px(24); }
             var bounds = new Rect(x, y, x + width, y + Px(20));
             positioned.Add(new(label, kind, bounds));
             x += width + Px(8);
@@ -32,11 +34,58 @@ internal sealed partial class DefinitionOverlay
     {
         foreach (var item in header.Items)
         {
-            if (item.Kind != 0)
-                textRenderer.Rounded(dc, item.Bounds, item.Kind == 2 ? palette.CefrColor(item.Text) : palette.Card,
-                    item.Kind == 2 ? null : palette.Stroke, (float)(4 * Scale));
-            Text(dc, item.Bounds, item.Text, item.Kind == 0 ? 14 : 11, item.Kind == 2 ? 600 : 400,
-                item.Kind == 2 ? palette.OnCefr : palette.Secondary, 0x4 | 0x20 | (item.Kind == 0 ? 0u : 1u));
+            if (item.Kind == 2)
+            {
+                textRenderer.Rounded(dc, item.Bounds, palette.CefrColor(item.Text), null, (float)(4 * Scale));
+                Text(dc, item.Bounds, item.Text, 11, 600, palette.OnCefr, 0x1 | 0x4 | 0x20);
+            }
+            else if (item.Kind == 1)
+            {
+                textRenderer.Rounded(dc, item.Bounds, palette.ChipFill,
+                    palette.HighContrastMode ? palette.Stroke : null, (float)(10 * Scale));
+                Text(dc, item.Bounds, item.Text, 11.5, 400, palette.Secondary, 0x1 | 0x4 | 0x20);
+            }
+            else if (item.Kind == 3)
+                textRenderer.Draw(dc, item.Bounds, item.Text, (float)(13.5 * Scale), 400, palette.Secondary, 0x4 | 0x20, italic: true);
+            else
+                Text(dc, item.Bounds, item.Text, 13.5, 400, palette.Secondary, 0x4 | 0x20);
+        }
+    }
+
+    TabItem[] MeasureTabs(Rect panel, int top)
+    {
+        if (ViewState.Context is null) return [];
+        var tabs = new List<(DefinitionTab Tab, string Label)> { (DefinitionTab.Meaning, "Meaning") };
+        if (HasUsageContent) tabs.Add((DefinitionTab.Usage, "Usage & examples"));
+        tabs.Add((DefinitionTab.Context, ViewState.Translation is not null ? "Context · VI" : "Context"));
+        int x = panel.Left + Px(16), right = panel.Right - Px(16), height = Px(34);
+        var positioned = new List<TabItem>();
+        foreach (var (tab, label) in tabs)
+        {
+            int width = Math.Min(Math.Max(1, right - x), textRenderer.Width(label, (float)(13 * Scale), 600) + Px(12));
+            positioned.Add(new(tab, label, new(x, top, x + width, top + height)));
+            x += width + Px(10);
+        }
+        return positioned.ToArray();
+    }
+
+    void PaintTabs(nint dc, TabItem[] tabs)
+    {
+        if (tabs.Length == 0) return;
+        int bottom = tabs[0].Bounds.Bottom;
+        Fill(dc, new(Panel.Left + 1, bottom - 1, Panel.Right - 1, bottom), palette.Divider);
+        var activeTab = EffectiveTab();
+        foreach (var item in tabs)
+        {
+            bool active = item.Tab == activeTab;
+            bool hovered = item.Bounds.Contains(hover);
+            Text(dc, new(item.Bounds.Left, item.Bounds.Top, item.Bounds.Right, bottom - Px(2)), item.Text,
+                13, active ? 600 : 400, active || hovered ? palette.Text : palette.Secondary, 0x1 | 0x4 | 0x20);
+            if (active)
+            {
+                var indicator = new Rect(item.Bounds.Left + Px(4), bottom - Px(2), item.Bounds.Right - Px(4), bottom);
+                textRenderer.Rounded(dc, indicator, palette.Accent, null, (float)(1 * Scale));
+            }
         }
     }
 }

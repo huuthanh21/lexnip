@@ -25,13 +25,13 @@ Setup is unsigned, so Windows can show a SmartScreen warning. No build tools, de
 
 1. Open Lexnip and sign in under **Settings → Accounts**. Choose Gemini or ChatGPT as your provider. Gemini uses the [Antigravity CLI](https://antigravity.google/docs/cli/) and defaults to Helium Low. Install `agy` and sign in to Antigravity to use Gemini. Provider access depends on your account and can change.
 2. Point at an English word and press **Ctrl + mouse Forward**. To choose a word after capture, press the same shortcut away from text and click a highlighted word. Mouse lookup keeps the original app focused.
-3. Open **Vietnamese meaning** for the word's Vietnamese equivalent or **Usage & examples** for usage tips and example sentences. Both use the current lookup. Press **Esc** to dismiss the lookup, or use the shortcut again to capture fresh text.
+3. Select **Reveal Vietnamese meaning** for the word's Vietnamese equivalent, or switch to **Usage & examples** for usage tips and example sentences. Both use the current lookup. Press **Esc** to dismiss the lookup, or use the shortcut again to capture fresh text.
 
 Closing Settings keeps Lexnip in the system tray. Use **Quit** in the tray menu to exit. You can change the shortcut, provider and model in Settings.
 
 ### Translate the surrounding text
 
-Select **Translate context** to request a Vietnamese translation of the whole passage. Lexnip keeps the English definition and the original passage visible.
+Select **Translate context** to open the **Context** tab and request a Vietnamese translation of the whole passage alongside the original text.
 
 ![The original English dialogue and its Vietnamese translation, with "eyrie" and "tổ" highlighted.](docs/images/context-translation.webp)
 

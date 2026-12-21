@@ -96,47 +96,44 @@ internal sealed partial class LookupController
 internal sealed partial class DefinitionOverlay
 {
     const string TranslateContextLabel = "Translate context";
+    const string TranslateToVietnameseLabel = "Translate to Vietnamese";
     internal Rect TranslationBounds => Layout.Translation;
     internal Rect TranslationRetryBounds => Layout.TranslationRetry;
+
+    string MeaningFooterLabel() =>
+        ViewState.Translation is not null ? "View context translation" :
+        ViewState.IsTranslationLoading ? "Translating context…" :
+        ViewState.TranslationError is not null ? "View translation error" :
+        TranslateContextLabel;
 
     partial void TranslationClick(Point local, ref bool handled)
     {
         if (ViewState.TranslationError is not null && TranslationRetryBounds.Contains(local))
-        { handled = true; _ = controller.RetryTranslationAsync(); return; }
-        if (ViewState.Context is null || !TranslationBounds.Contains(local)) return;
-        handled = true;
-        if (!ViewState.IsTranslationLoading && ViewState.Translation is null && ViewState.TranslationError is null)
-            _ = controller.TranslateAsync();
-    }
-
-    partial void PaintTranslation(nint dc)
-    {
-        if (ViewState.Context is null) return;
-        if (!ViewState.IsTranslationLoading && ViewState.Translation is null && ViewState.TranslationError is null)
         {
-            var area = TranslationBounds;
-            if (area.Contains(hover)) textRenderer.Rounded(dc, area, palette.Card, null, (float)(4 * Scale));
-            var label = new Rect(area.Left + Px(4), area.Top, area.Right - Px(36), area.Bottom);
-            Text(dc, label, TranslateContextLabel, 14, 400, palette.Text, 0x4 | 0x20);
-            var icon = new Rect(area.Right - Px(28), area.Top, area.Right - Px(12), area.Bottom);
-            textRenderer.Draw(dc, icon, "\uE794", (float)(16 * Scale), 400, palette.Text, 0x1 | 0x4 | 0x20, symbol: true);
+            handled = true;
+            ActiveTab = DefinitionTab.Context;
+            ContentOffset = 0;
+            _ = controller.RetryTranslationAsync();
+            LayoutPanel();
+            InvalidateRect(Hwnd, 0, false);
             return;
         }
-        ScrollRuns(dc, Layout.Translated!);
-        if (ViewState.TranslationError is not null) ButtonBox(dc, TranslationRetryBounds, "Retry translation", true);
+        if (ViewState.Context is null || !TranslationBounds.Contains(local)) return;
+        handled = true;
+        bool switchToContext = EffectiveTab() != DefinitionTab.Context;
+        if (switchToContext)
+        {
+            ActiveTab = DefinitionTab.Context;
+            ContentOffset = 0;
+        }
+        if (!ViewState.IsTranslationLoading && ViewState.Translation is null && ViewState.TranslationError is null)
+            _ = controller.TranslateAsync();
+        if (switchToContext)
+        {
+            LayoutPanel();
+            InvalidateRect(Hwnd, 0, false);
+        }
     }
-
-    List<TextRun> TranslationRuns() => [new("Context translation", 12, 400, palette.Secondary, 6),
-        new(ViewState.IsTranslationLoading ? "Translating…" : ViewState.TranslationError ?? ViewState.Translation!, 14, 400, ViewState.TranslationError is null ? palette.Text : palette.Error,
-            Highlight: ViewState.IsTranslationLoading || ViewState.TranslationError is not null ? null : ViewState.TranslationHighlight)];
-
-    int TranslationPreferredHeight(int width)
-    {
-        palette ??= OverlayPalette.SystemTheme();
-        return Math.Clamp((int)Math.Ceiling(MeasureRuns(TranslationRuns(), Math.Max(1, width - Px(112))).Sum() / Scale) + 30, 64, 200);
-    }
-    private partial int TranslationExtraHeight(int width) => ViewState.Context is null ? 0 :
-        (ViewState.IsTranslationLoading || ViewState.Translation is not null || ViewState.TranslationError is not null) ? TranslationPreferredHeight(width) - 12 : 44;
 }
 
 public sealed partial class LexnipApplication

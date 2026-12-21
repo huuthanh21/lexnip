@@ -7,8 +7,16 @@ namespace Lexnip.App;
 internal sealed record OverlayPalette(uint Surface, uint Card, uint Stroke, uint Text, uint Secondary, uint Accent, uint OnAccent, uint Error)
 {
     internal bool HighContrastMode { get; init; }
-    internal uint ContextHover => HighContrastMode ? Card : Blend(Card, Text, .06);
-    internal uint ContextBody => HighContrastMode ? Card : Blend(Card, 0, (Card & 255) > 128 ? .06 : .16);
+    bool IsLight => (Surface & 255) > 128;
+    internal uint Divider => HighContrastMode ? Stroke : Blend(Surface, Text, IsLight ? .09 : .11);
+    internal uint SubtleSurface => HighContrastMode ? Surface : Blend(Surface, 0, IsLight ? .035 : .14);
+    internal uint ChipFill => HighContrastMode ? Card : Blend(Surface, Text, IsLight ? .055 : .075);
+    internal uint VeilFill => HighContrastMode ? Card : Blend(Surface, Text, IsLight ? .045 : .06);
+    internal uint VeilHover => HighContrastMode ? Card : Blend(Surface, Text, IsLight ? .08 : .10);
+    internal uint VeilStroke => HighContrastMode ? Stroke : Blend(Surface, Text, IsLight ? .16 : .18);
+    internal uint AccentSoft => HighContrastMode ? Card : Blend(Surface, Accent, IsLight ? .11 : .17);
+    internal uint AccentSoftHover => HighContrastMode ? Card : Blend(Surface, Accent, IsLight ? .17 : .25);
+    internal uint Tertiary => HighContrastMode ? Secondary : Blend(Secondary, Surface, .28);
     static uint Blend(uint background, uint foreground, double amount)
     {
         uint result = 0;

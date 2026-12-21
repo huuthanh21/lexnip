@@ -27,13 +27,13 @@ internal sealed partial class DefinitionOverlay : IDisposable
     internal LayoutSnapshot Layout { get; private set; } = new();
     internal Rect Panel => Layout.Panel;
     internal Rect RetryBounds => Layout.Retry;
-    internal Rect ContextBounds => Layout.Content?.Context ?? default;
+    internal Rect MeaningTabBounds => TabBounds(DefinitionTab.Meaning);
+    internal Rect UsageTabBounds => TabBounds(DefinitionTab.Usage);
+    internal Rect ContextTabBounds => TabBounds(DefinitionTab.Context);
     internal Rect VietnameseMeaningBounds => Layout.Content?.VietnameseMeaning ?? default;
-    internal Rect UsageBounds => Layout.Content?.Usage ?? default;
-    internal bool ContextExpanded, VietnameseMeaningExpanded, UsageExpanded;
-    double contextReveal = 1;
-    long contextAnimationStart;
-    const nuint ContextTimer = 41, LoadingTimer = 42, GamepadTimer = 43;
+    internal DefinitionTab ActiveTab = DefinitionTab.Meaning;
+    internal bool VietnameseMeaningExpanded;
+    const nuint LoadingTimer = 42, GamepadTimer = 43;
     const int OverlayExtendedStyle = 0x08080088, MouseTransparent = 0x20, ExtendedStyleIndex = -20;
     // Native rendering checks sample the presented frame while its replacement is being drawn.
     internal Action<nint>? BackgroundPainted;
@@ -47,11 +47,8 @@ internal sealed partial class DefinitionOverlay : IDisposable
     internal double Scale = 1;
     internal Rect ContentUpBounds => Layout.Content?.Up ?? default;
     internal Rect ContentDownBounds => Layout.Content?.Down ?? default;
-    internal Rect TranslationUpBounds => Layout.Translated?.Up ?? default;
-    internal Rect TranslationDownBounds => Layout.Translated?.Down ?? default;
     internal int ContentOverflow => Layout.Content?.Overflow ?? 0;
-    internal int TranslationOverflow => Layout.Translated?.Overflow ?? 0;
-    internal int ContentOffset, TranslationOffset;
+    internal int ContentOffset;
     long scrollGeneration;
     bool captureHidden;
     bool installInputHooks = true;
@@ -118,7 +115,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
             if (IsWindow(Hwnd)) DestroyWindow(Hwnd);
             ResetSelectionBackdrop(); ReleaseBackBuffer(); textRenderer?.Dispose();
             updates.Clear(); ViewState = new(0, LookupMode.Closed); Layout = new();
-            ContentOffset = TranslationOffset = 0;
+            ContentOffset = 0;
             AppEvidence.Write("overlay-cleanup", $"hooksRemoved={HooksRemoved}; windowExists={IsWindow(Hwnd)}");
         }
     }
@@ -203,10 +200,9 @@ internal sealed partial class DefinitionOverlay : IDisposable
                     if (ViewState.Mode != LookupMode.Selection) ResetSelectionBackdrop();
                     if (scrollGeneration != ViewState.Generation)
                     {
-                        ContentOffset = TranslationOffset = 0;
-                        ContextExpanded = VietnameseMeaningExpanded = UsageExpanded = false;
-                        contextReveal = 1;
-                        KillTimer(hwnd, ContextTimer);
+                        ContentOffset = 0;
+                        ActiveTab = DefinitionTab.Meaning;
+                        VietnameseMeaningExpanded = false;
                         scrollGeneration = ViewState.Generation;
                     }
                     LayoutPanel();
@@ -226,11 +222,6 @@ internal sealed partial class DefinitionOverlay : IDisposable
                 case 0x0113:
                     switch ((nuint)wp)
                     {
-                        case ContextTimer:
-                            double progress = Math.Clamp((Environment.TickCount64 - contextAnimationStart) / 180.0, 0, 1);
-                            contextReveal = 1 - Math.Pow(1 - progress, 3);
-                            if (progress >= 1) KillTimer(hwnd, ContextTimer);
-                            LayoutPanel(); InvalidateRect(hwnd, 0, false); return 0;
                         case LoadingTimer:
                             InvalidateRect(hwnd, 0, false); return 0;
                         case GamepadTimer:
@@ -324,18 +315,27 @@ internal sealed partial class DefinitionOverlay : IDisposable
         if (gamepadPhase == GamepadPhase.Idle && GetCursorPos(out var cursor) && Monitor.Contains(cursor))
             UpdateCursor(new(cursor.X - Monitor.Left, cursor.Y - Monitor.Top));
     }
+    Rect TabBounds(DefinitionTab tab)
+    {
+        if (Layout.Tabs is not { } tabs) return default;
+        foreach (var item in tabs) if (item.Tab == tab) return item.Bounds;
+        return default;
+    }
+    bool HasUsageContent => ViewState.Definition is { } d && (d.UsageNote is not null || d.Examples is { Length: > 0 });
+    DefinitionTab EffectiveTab() => ActiveTab == DefinitionTab.Usage && !HasUsageContent ? DefinitionTab.Meaning : ActiveTab;
     int HoverControl(Point point)
     {
+        if (Layout.Tabs is { } tabs)
+        {
+            for (int i = 0; i < tabs.Length; i++)
+                if (tabs[i].Bounds.Contains(point)) return 20 + i;
+        }
         if (VietnameseMeaningBounds.Contains(point)) return 10;
-        if (UsageBounds.Contains(point)) return 11;
-        if (ContextBounds.Contains(point)) return 2;
         if (ViewState.Error is not null && RetryBounds.Contains(point)) return 3;
-        if (ViewState.Context is not null && ViewState.Translation is null && !ViewState.IsTranslationLoading && ViewState.TranslationError is null && TranslationBounds.Contains(point)) return 4;
+        if (ViewState.Context is not null && TranslationBounds.Contains(point)) return 4;
         if (ViewState.TranslationError is not null && TranslationRetryBounds.Contains(point)) return 5;
         if (ContentOverflow > 0 && ContentUpBounds.Contains(point)) return 6;
         if (ContentOverflow > 0 && ContentDownBounds.Contains(point)) return 7;
-        if (TranslationOverflow > 0 && TranslationUpBounds.Contains(point)) return 8;
-        if (TranslationOverflow > 0 && TranslationDownBounds.Contains(point)) return 9;
         return 0;
     }
     int Px(double value) => Math.Max(1, (int)Math.Round(value * Scale));
@@ -350,35 +350,27 @@ internal sealed partial class DefinitionOverlay : IDisposable
             if (!Panel.Contains(local)) controller.Dismiss();
             return;
         }
+        if (Layout.Tabs is { } tabs)
+        {
+            foreach (var item in tabs)
+            {
+                if (item.Bounds.Contains(local))
+                {
+                    if (ActiveTab != item.Tab)
+                    {
+                        ActiveTab = item.Tab;
+                        ContentOffset = 0;
+                        LayoutPanel();
+                        InvalidateRect(Hwnd, 0, false);
+                    }
+                    return;
+                }
+            }
+        }
         if (VietnameseMeaningBounds.Contains(local))
         {
             VietnameseMeaningExpanded = !VietnameseMeaningExpanded;
             LayoutPanel(); InvalidateRect(Hwnd, 0, false); return;
-        }
-        if (UsageBounds.Contains(local))
-        {
-            UsageExpanded = !UsageExpanded;
-            LayoutPanel();
-            if (UsageExpanded && Layout.Content is { Overflow: > 0 } content)
-            {
-                var row = content.Runs.First(item => item.Run.IsExpander && item.Run.Section == DefinitionSection.Usage);
-                ContentOffset += row.Bounds.Top - content.Viewport.Top;
-                LayoutPanel(Panel);
-            }
-            InvalidateRect(Hwnd, 0, false); return;
-        }
-        if (ContextBounds.Contains(local))
-        {
-            ContextExpanded = !ContextExpanded;
-            KillTimer(Hwnd, ContextTimer);
-            contextReveal = 1;
-            if (ContextExpanded && SystemParametersInfo(0x1042, 0, out bool animations, 0) && animations)
-            {
-                contextReveal = .08;
-                contextAnimationStart = Environment.TickCount64;
-                if (SetTimer(Hwnd, ContextTimer, 16, 0) == 0) contextReveal = 1;
-            }
-            ContentOffset = 0; LayoutPanel(); InvalidateRect(Hwnd, 0, false); return;
         }
         if (ScrollClick(local)) return;
         TranslationClick(local, ref handled); if (handled) return;
@@ -425,26 +417,60 @@ internal sealed partial class DefinitionOverlay : IDisposable
         SetBkMode(dc, 1);
         PaintLookupBackdrop(dc);
         if (Panel.Width <= 0) return;
-        Rounded(dc, Panel, palette.Surface, palette.Stroke, Px(8));
+        int radius = Px(10);
+        Rounded(dc, Panel, palette.Surface, palette.Stroke, radius);
         if (IsDefinitionLoading)
         {
             PaintDefinitionSkeleton(dc);
             return;
         }
-        var title = new Rect(Panel.Left + Px(18), Panel.Top + Px(10), Panel.Right - Px(18), Panel.Top + Px(42));
-        Text(dc, title, DefinitionTitle(ViewState), 24, 600, palette.Text, 0x20 | 0x8000);
+        var title = new Rect(Panel.Left + Px(20), Panel.Top + Px(14), Panel.Right - Px(20), Panel.Top + Px(44));
+        Text(dc, title, DefinitionTitle(ViewState), 23, 600, palette.Text, 0x20 | 0x8000);
         PaintHeader(dc, Layout.Header!);
+        PaintTabs(dc, Layout.Tabs!);
         ScrollRuns(dc, Layout.Content!);
+        PaintMeaningFooter(dc, radius);
         if (HasRetryFooter)
         {
-            var separator = new Rect(Panel.Left + Px(20), RetryBounds.Top - Px(8), Panel.Right - Px(20), RetryBounds.Top - Px(8) + 1);
-            Fill(dc, separator, palette.Stroke);
+            var separator = new Rect(Panel.Left + 1, RetryBounds.Top - Px(10), Panel.Right - 1, RetryBounds.Top - Px(10) + 1);
+            Fill(dc, separator, palette.Divider);
         }
         if (ViewState.Error is not null) ButtonBox(dc, RetryBounds, "Retry definition", true);
-        PaintTranslation(dc);
+        if (ViewState.TranslationError is not null) ButtonBox(dc, TranslationRetryBounds, "Retry translation", true);
+    }
+    void PaintMeaningFooter(nint dc, int panelRadius)
+    {
+        if (Layout.Footer.Height <= 0 || Layout.Translation.Width <= 0) return;
+        int saved = SaveDC(dc);
+        nint region = 0;
+        try
+        {
+            int innerRadius = Math.Max(0, panelRadius * 2 - 2);
+            region = CreateRoundRectRgn(Panel.Left + 1, Panel.Top + 1, Panel.Right - 1, Panel.Bottom - 1, innerRadius, innerRadius);
+            SelectClipRgn(dc, region);
+            Fill(dc, Layout.Footer, palette.SubtleSurface);
+            Fill(dc, new(Layout.Footer.Left, Layout.Footer.Top, Layout.Footer.Right, Layout.Footer.Top + 1), palette.Divider);
+            var area = Layout.Translation;
+            if (area.Contains(hover))
+                textRenderer.Rounded(dc, area, palette.AccentSoft,
+                    palette.HighContrastMode ? palette.Stroke : null, (float)(6 * Scale));
+            else if (palette.HighContrastMode)
+                textRenderer.Rounded(dc, area, palette.SubtleSurface, palette.Stroke, (float)(6 * Scale));
+            var icon = new Rect(area.Left + Px(8), area.Top, area.Left + Px(24), area.Bottom);
+            textRenderer.Draw(dc, icon, "\uE794", (float)(14 * Scale), 400, palette.Accent, 0x1 | 0x4 | 0x20, symbol: true);
+            var label = new Rect(area.Left + Px(28), area.Top, area.Right - Px(8), area.Bottom);
+            Text(dc, label, MeaningFooterLabel(), 13, 600, palette.Accent, 0x4 | 0x20);
+        }
+        finally
+        {
+            RestoreDC(dc, saved);
+            if (region != 0) DeleteObject(region);
+        }
     }
     [DllImport("gdi32.dll", SetLastError = true)] static extern nint CreateCompatibleBitmap(nint dc, int width, int height);
     [DllImport("gdi32.dll", SetLastError = true)] static extern bool BitBlt(nint dest, int x, int y, int width, int height, nint source, int sourceX, int sourceY, uint operation);
+    [DllImport("gdi32.dll")] static extern nint CreateRoundRectRgn(int left, int top, int right, int bottom, int widthEllipse, int heightEllipse);
+    [DllImport("gdi32.dll")] static extern int SelectClipRgn(nint dc, nint hrgn);
     internal static void Fill(nint dc, Rect rect, uint color)
     { var brush = CreateSolidBrush(color); try { FillRect(dc, ref rect, brush); } finally { DeleteObject(brush); } }
     internal static void Box(nint dc, Rect rect, string text, uint color)
@@ -464,86 +490,140 @@ internal sealed partial class DefinitionOverlay : IDisposable
         Rounded(dc, area, accent ? palette.Accent : hovered ? palette.Card : palette.Surface, accent ? palette.Accent : symbol ? palette.Surface : palette.Stroke, Px(4));
         if (symbol)
             textRenderer.Draw(dc, area, label, (float)(12 * Scale), 400, palette.Text, 0x1 | 0x4 | 0x20, symbol: true);
-        else Text(dc, area, label, 14, 400, accent ? palette.OnAccent : palette.Text, 0x1 | 0x4 | 0x20);
+        else Text(dc, area, label, 13.5, 600, accent ? palette.OnAccent : palette.Text, 0x1 | 0x4 | 0x20);
     }
-    internal enum DefinitionSection { None, VietnameseMeaning, Usage, Context }
+
+    internal enum RunKind { Text, Synonyms, VietnamesePeek, UsageNote, ContextQuote, TranslateAction, TranslationCard }
     internal sealed record TextRun(string Value, double Size, int Weight, uint Color, double Gap = 10,
-        DefinitionSection Section = DefinitionSection.None, bool SectionBody = false, int ItalicStart = -1,
-        Lexnip.Connection.TranslationHighlight? Highlight = null, TextRange[]? BoldRanges = null, bool Bullet = false)
+        RunKind Kind = RunKind.Text, string[]? Chips = null, Lexnip.Connection.TranslationHighlight? Highlight = null,
+        TextRange[]? BoldRanges = null, bool Bullet = false, bool Italic = false);
+
+    List<TextRun> ActiveTabRuns() => EffectiveTab() switch
     {
-        internal bool IsExpander => Section != DefinitionSection.None && !SectionBody;
-        internal bool IsContextText => Section == DefinitionSection.Context && SectionBody;
-    }
-    List<TextRun> DefinitionRuns()
+        DefinitionTab.Usage => UsageRuns(),
+        DefinitionTab.Context => ContextRuns(),
+        _ => MeaningRuns()
+    };
+
+    List<TextRun> MeaningRuns()
     {
         var runs = new List<TextRun>();
         if (ViewState.Context is null)
-            runs.Add(new(ViewState.IsLoading ? "Recognizing text…" : "No word found. Point at an English word and try again.", 16, 400, palette.Text));
-        else
+            runs.Add(new(ViewState.IsLoading ? "Recognizing text…" : "No word found. Point at an English word and try again.", 15.5, 400, palette.Text));
+        else if (ViewState.Definition is { } definition)
         {
-            if (ViewState.Definition is { } definition)
-            {
-                runs.Add(new(definition.Definition, 16, 400, palette.Text));
-                if (definition.Synonyms is { Length: > 0 } synonyms)
-                    runs.Add(new("Synonyms: " + string.Join(", ", synonyms), 14, 400, palette.Secondary, ItalicStart: 10));
-                runs.Add(new("Vietnamese meaning", 13, 600, palette.Secondary, VietnameseMeaningExpanded ? 0 : 8, DefinitionSection.VietnameseMeaning));
-                if (VietnameseMeaningExpanded)
-                    runs.Add(new(definition.VietnameseMeaning ?? "Vietnamese meaning unavailable", 16, 400, palette.Text, 8,
-                        DefinitionSection.VietnameseMeaning, SectionBody: true));
-                if (definition.UsageNote is not null || definition.Examples is { Length: > 0 })
-                {
-                    runs.Add(new("Usage & examples", 13, 600, palette.Secondary, UsageExpanded ? 0 : 8, DefinitionSection.Usage));
-                    if (UsageExpanded)
-                    {
-                        if (definition.UsageNote is { } note)
-                        {
-                            runs.Add(new("When to use it", 14, 600, palette.Text, 4, DefinitionSection.Usage, SectionBody: true));
-                            runs.Add(new(note, 15, 400, palette.Text, definition.Examples is { Length: > 0 } ? 16 : 8,
-                                DefinitionSection.Usage, SectionBody: true));
-                        }
-                        if (definition.Examples is { Length: > 0 } examples)
-                        {
-                            runs.Add(new("Example sentences", 14, 600, palette.Text, 4, DefinitionSection.Usage, SectionBody: true));
-                            var forms = new[] { definition.Headword, definition.Word }.Where(word => !string.IsNullOrWhiteSpace(word))
-                                .Distinct(StringComparer.OrdinalIgnoreCase).OrderByDescending(word => word.Length).Select(Regex.Escape);
-                            var pattern = @"\b(?:" + string.Join("|", forms) + @")\b";
-                            foreach (var example in examples)
-                            {
-                                var bold = Regex.Matches(example, pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
-                                    .Select(match => new TextRange((uint)match.Index, (uint)match.Length)).ToArray();
-                                runs.Add(new(example, 15, 400, palette.Text, 8, DefinitionSection.Usage, SectionBody: true, BoldRanges: bold, Bullet: true));
-                            }
-                        }
-                    }
-                }
-            }
-            runs.Add(new("Context", 13, 600, palette.Secondary, 0, DefinitionSection.Context));
-            if (ContextExpanded)
-                runs.Add(new(ViewState.Context.Text, 14, 400, palette.Secondary, 0, DefinitionSection.Context, SectionBody: true));
+            runs.Add(new(definition.Definition, 15.5, 400, palette.Text, 12));
+            if (definition.Synonyms is { Length: > 0 } synonyms)
+                runs.Add(new("", 12.5, 400, palette.Secondary, 14, RunKind.Synonyms, Chips: synonyms));
+            string peekText = VietnameseMeaningExpanded
+                ? (definition.VietnameseMeaning ?? "Vietnamese meaning unavailable")
+                : "Reveal Vietnamese meaning";
+            runs.Add(new(peekText, VietnameseMeaningExpanded ? 14.5 : 13.5, 400,
+                VietnameseMeaningExpanded ? palette.Text : palette.Secondary, 0, RunKind.VietnamesePeek));
         }
-        if (ViewState.Error is not null) runs.Add(new(ViewState.Error, 14, 400, palette.Error));
+        if (ViewState.Error is not null) runs.Add(new(ViewState.Error, 14, 400, palette.Error, 0));
         return runs;
     }
-    int MeasureDefinitionHeight(int width)
+
+    List<TextRun> UsageRuns()
+    {
+        var runs = new List<TextRun>();
+        if (ViewState.Definition is not { } definition) return runs;
+        if (definition.UsageNote is { } note)
+            runs.Add(new(note, 14.5, 400, palette.Text, definition.Examples is { Length: > 0 } ? 16 : 0, RunKind.UsageNote));
+        if (definition.Examples is { Length: > 0 } examples)
+        {
+            runs.Add(new("In sentences", 12, 600, palette.Tertiary, 7));
+            var forms = new[] { definition.Headword, definition.Word }.Where(word => !string.IsNullOrWhiteSpace(word))
+                .Distinct(StringComparer.OrdinalIgnoreCase).OrderByDescending(word => word.Length).Select(Regex.Escape);
+            var pattern = @"\b(?:" + string.Join("|", forms) + @")\b";
+            for (int i = 0; i < examples.Length; i++)
+            {
+                var example = examples[i];
+                var bold = Regex.Matches(example, pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
+                    .Select(match => new TextRange((uint)match.Index, (uint)match.Length)).ToArray();
+                runs.Add(new(example, 14.5, 400, palette.Text, i + 1 < examples.Length ? 8 : 0, BoldRanges: bold, Bullet: true));
+            }
+        }
+        return runs;
+    }
+
+    List<TextRun> ContextRuns()
+    {
+        var runs = new List<TextRun>();
+        if (ViewState.Context is null) return runs;
+        runs.Add(new(ViewState.Context.Text, 14.5, 400, palette.Secondary, 14, RunKind.ContextQuote, Italic: true));
+        if (!ViewState.IsTranslationLoading && ViewState.Translation is null && ViewState.TranslationError is null)
+            runs.Add(new(TranslateToVietnameseLabel, 13, 600, palette.Accent, 0, RunKind.TranslateAction));
+        else
+        {
+            string body = ViewState.IsTranslationLoading ? "Translating…" : ViewState.TranslationError ?? ViewState.Translation!;
+            uint color = ViewState.IsTranslationLoading ? palette.Tertiary : ViewState.TranslationError is not null ? palette.Error : palette.Text;
+            var highlight = ViewState.IsTranslationLoading || ViewState.TranslationError is not null ? null : ViewState.TranslationHighlight;
+            runs.Add(new(body, 14.5, 400, color, 0, RunKind.TranslationCard, Highlight: highlight, Italic: ViewState.IsTranslationLoading));
+        }
+        return runs;
+    }
+
+    int MeasureTabContentHeight(int width)
     {
         palette ??= OverlayPalette.SystemTheme();
-        var runs = DefinitionRuns();
-        return (int)Math.Ceiling((MeasureRuns(runs, Math.Max(1, width - Px(76))).Sum() + runs.Take(runs.Count - 1).Sum(r => r.Gap * Scale)) / Scale);
+        var runs = ActiveTabRuns();
+        var heights = MeasureRuns(runs, Math.Max(1, width - Px(40)));
+        return (int)Math.Ceiling(TotalHeight(runs, heights) / Scale);
     }
+
     List<int> MeasureRuns(List<TextRun> runs, int width)
     {
         var heights = new List<int>();
-        for (int i = 0; i < runs.Count; i++)
+        foreach (var run in runs)
         {
-            var run = runs[i];
-            var (top, bottom) = SectionBodyPadding(runs, i);
-            int widthPadding = (run.SectionBody ? 2 * Px(16) : 0) + BulletIndent(run);
-            int height = run.IsExpander ? Px(44) : textRenderer.Measure(run.Value, (float)(run.Size * Scale), run.Weight,
-                Math.Max(1, width - widthPadding), run.IsContextText, run.BoldRanges) + top + bottom;
-            heights.Add(run.IsContextText ? (int)Math.Ceiling(height * contextReveal) : height);
+            int height = run.Kind switch
+            {
+                RunKind.Synonyms => MeasureSynonyms(run.Chips!, width),
+                RunKind.VietnamesePeek => MeasureVietnamesePeek(run, width),
+                RunKind.UsageNote => textRenderer.Measure(run.Value, (float)(run.Size * Scale), run.Weight, Math.Max(1, width - Px(13))),
+                RunKind.ContextQuote => textRenderer.Measure(run.Value, (float)(run.Size * Scale), run.Weight, Math.Max(1, width - Px(12)), italic: true),
+                RunKind.TranslateAction => Px(34),
+                RunKind.TranslationCard => MeasureTranslationCard(run, width),
+                _ => textRenderer.Measure(run.Value, (float)(run.Size * Scale), run.Weight, Math.Max(1, width - BulletIndent(run)), run.Italic, run.BoldRanges)
+            };
+            heights.Add(height);
         }
         return heights;
     }
+
+    int MeasureSynonyms(string[] chips, int width)
+    {
+        int x = textRenderer.Width("Similar", (float)(12.5 * Scale), 400) + Px(8);
+        int y = 0, rowHeight = Px(22), gapX = Px(6), gapY = Px(6);
+        foreach (var chip in chips)
+        {
+            int chipW = Math.Min(width, textRenderer.Width(chip, (float)(12.5 * Scale), 400) + Px(18));
+            if (x > 0 && x + chipW > width) { x = 0; y += rowHeight + gapY; }
+            x += chipW + gapX;
+        }
+        return y + rowHeight;
+    }
+
+    int MeasureVietnamesePeek(TextRun run, int width)
+    {
+        int badgeW = textRenderer.Width("VI", (float)(11 * Scale), 600) + Px(12);
+        string hint = VietnameseMeaningExpanded ? "Hide" : "Click to peek";
+        int hintW = textRenderer.Width(hint, (float)(11.5 * Scale), 400);
+        int textWidth = Math.Max(1, width - Px(24) - badgeW - Px(10) - hintW - Px(10));
+        int textHeight = textRenderer.Measure(run.Value, (float)(run.Size * Scale), run.Weight, textWidth);
+        return Math.Max(Px(38), textHeight + Px(16));
+    }
+
+    int MeasureTranslationCard(TextRun run, int width)
+    {
+        int innerWidth = Math.Max(1, width - Px(26));
+        int labelHeight = textRenderer.Measure("Context translation", (float)(11.5 * Scale), 400, innerWidth);
+        int bodyHeight = textRenderer.Measure(run.Value, (float)(run.Size * Scale), run.Weight, innerWidth, run.Italic);
+        return Px(22) + labelHeight + Px(4) + bodyHeight;
+    }
+
     void ScrollRuns(nint dc, ScrollLayout layout)
     {
         var viewport = layout.Viewport;
@@ -555,32 +635,43 @@ internal sealed partial class DefinitionOverlay : IDisposable
             {
                 var run = positioned.Run;
                 var bounds = positioned.Bounds;
-                if (run.IsExpander)
+                switch (run.Kind)
                 {
-                    // The header spans the row; scroll buttons stay outside the text viewport.
-                    RestoreDC(dc, saved); saved = SaveDC(dc);
-                    IntersectClipRect(dc, bounds.Left, viewport.Top, bounds.Right, viewport.Bottom);
-                    // Both tones share the rounded geometry; only the header reacts to hover.
-                    bool expanded = positioned.Card.Bottom > bounds.Bottom;
-                    textRenderer.Rounded(dc, positioned.Card, bounds.Contains(hover) ? palette.ContextHover : palette.Card,
-                        palette.Stroke, (float)(4 * Scale), expanded ? palette.ContextBody : null, bounds.Height);
-                    Text(dc, new(bounds.Left + Px(16), bounds.Top, bounds.Right - Px(40), bounds.Bottom), run.Value, run.Size, run.Weight, run.Color, 0x20 | 0x4);
-                    textRenderer.Draw(dc, new(bounds.Right - Px(36), bounds.Top, bounds.Right - Px(12), bounds.Bottom), expanded ? "\uE70E" : "\uE70D", (float)(10 * Scale), 400, palette.Text, 0x1 | 0x4 | 0x20, symbol: true);
-                    RestoreDC(dc, saved); saved = SaveDC(dc);
-                    IntersectClipRect(dc, viewport.Left, viewport.Top, viewport.Right, viewport.Bottom);
-                }
-                else if (run.IsContextText && ViewState.Context is { } context)
-                    textRenderer.Draw(dc, bounds, run.Value,
-                        (float)(run.Size * Scale), run.Weight, run.Color, 0x10, highlightStart: context.TargetStart,
-                        highlightWord: context.Word, italic: true);
-                else
-                {
-                    if (run.Bullet)
-                        Text(dc, new(bounds.Left - BulletIndent(run), bounds.Top, bounds.Left, bounds.Bottom),
-                            "•", run.Size, run.Weight, palette.Secondary, 0x20);
-                    textRenderer.Draw(dc, bounds, run.Value,
-                        (float)(run.Size * Scale), run.Weight, run.Color, 0x10, italicStart: run.ItalicStart,
-                        highlightStart: run.Highlight?.Start ?? -1, highlightWord: run.Highlight?.Text, boldRanges: run.BoldRanges);
+                    case RunKind.Synonyms:
+                        PaintSynonyms(dc, bounds, run.Chips!);
+                        break;
+                    case RunKind.VietnamesePeek:
+                        PaintVietnamesePeek(dc, bounds, run);
+                        break;
+                    case RunKind.UsageNote:
+                        textRenderer.Rounded(dc, new(bounds.Left, bounds.Top + Px(2), bounds.Left + Px(3), bounds.Bottom - Px(2)),
+                            palette.Accent, null, (float)(1.5 * Scale));
+                        Text(dc, new(bounds.Left + Px(13), bounds.Top, bounds.Right, bounds.Bottom), run.Value, run.Size, run.Weight, run.Color);
+                        break;
+                    case RunKind.ContextQuote:
+                        if (ViewState.Context is { } context)
+                        {
+                            textRenderer.Rounded(dc, new(bounds.Left, bounds.Top + Px(2), bounds.Left + Px(2), bounds.Bottom - Px(2)),
+                                palette.Stroke, null, (float)(1 * Scale));
+                            textRenderer.Draw(dc, new(bounds.Left + Px(12), bounds.Top, bounds.Right, bounds.Bottom), run.Value,
+                                (float)(run.Size * Scale), run.Weight, run.Color, 0x10, highlightStart: context.TargetStart,
+                                highlightWord: context.Word, italic: true);
+                        }
+                        break;
+                    case RunKind.TranslateAction:
+                        PaintTranslateAction(dc, bounds, run.Value);
+                        break;
+                    case RunKind.TranslationCard:
+                        PaintTranslationCard(dc, bounds, run);
+                        break;
+                    default:
+                        if (run.Bullet)
+                            Text(dc, new(bounds.Left - BulletIndent(run), bounds.Top, bounds.Left, bounds.Bottom),
+                                "•", run.Size, run.Weight, palette.Tertiary, 0x20);
+                        textRenderer.Draw(dc, bounds, run.Value,
+                            (float)(run.Size * Scale), run.Weight, run.Color, 0x10,
+                            italic: run.Italic, boldRanges: run.BoldRanges);
+                        break;
                 }
             }
         }
@@ -590,13 +681,81 @@ internal sealed partial class DefinitionOverlay : IDisposable
             ButtonBox(dc, layout.Up, "\uE70E", false, true); ButtonBox(dc, layout.Down, "\uE70D", false, true);
         }
     }
+
+    void PaintSynonyms(nint dc, Rect bounds, string[] chips)
+    {
+        int rowHeight = Px(22), gapX = Px(6), gapY = Px(6);
+        int labelW = textRenderer.Width("Similar", (float)(12.5 * Scale), 400);
+        Text(dc, new(bounds.Left, bounds.Top, bounds.Left + labelW, bounds.Top + rowHeight), "Similar", 12.5, 400, palette.Tertiary, 0x4 | 0x20);
+        int x = bounds.Left + labelW + Px(8), y = bounds.Top;
+        foreach (var chip in chips)
+        {
+            int chipW = Math.Min(bounds.Width, textRenderer.Width(chip, (float)(12.5 * Scale), 400) + Px(18));
+            if (x > bounds.Left && x + chipW > bounds.Right) { x = bounds.Left; y += rowHeight + gapY; }
+            var pill = new Rect(x, y, x + chipW, y + rowHeight);
+            textRenderer.Rounded(dc, pill, palette.ChipFill,
+                palette.HighContrastMode ? palette.Stroke : null, (float)(11 * Scale));
+            Text(dc, pill, chip, 12.5, 400, palette.Secondary, 0x1 | 0x4 | 0x20);
+            x += chipW + gapX;
+        }
+    }
+
+    void PaintVietnamesePeek(nint dc, Rect bounds, TextRun run)
+    {
+        bool hovered = bounds.Contains(hover);
+        if (VietnameseMeaningExpanded)
+            textRenderer.Rounded(dc, bounds, palette.AccentSoft,
+                palette.HighContrastMode ? palette.Stroke : null, (float)(7 * Scale));
+        else
+            textRenderer.Rounded(dc, bounds, hovered ? palette.VeilHover : palette.VeilFill,
+                palette.VeilStroke, (float)(7 * Scale), dashed: true);
+
+        int badgeW = textRenderer.Width("VI", (float)(11 * Scale), 600) + Px(12);
+        int badgeH = Px(19);
+        int badgeTop = bounds.Top + Px(9);
+        var badge = new Rect(bounds.Left + Px(12), badgeTop, bounds.Left + Px(12) + badgeW, badgeTop + badgeH);
+        textRenderer.Rounded(dc, badge, VietnameseMeaningExpanded ? palette.Accent : palette.Card,
+            !VietnameseMeaningExpanded && palette.HighContrastMode ? palette.Stroke : null, (float)(4 * Scale));
+        Text(dc, badge, "VI", 11, 600, VietnameseMeaningExpanded ? palette.OnAccent : palette.Secondary, 0x1 | 0x4 | 0x20);
+
+        string hint = VietnameseMeaningExpanded ? "Hide" : "Click to peek";
+        int hintW = textRenderer.Width(hint, (float)(11.5 * Scale), 400);
+        var hintRect = new Rect(bounds.Right - Px(12) - hintW, bounds.Top + Px(8), bounds.Right - Px(12), bounds.Top + Px(8) + Px(20));
+        Text(dc, hintRect, hint, 11.5, 400, palette.Tertiary, 0x4 | 0x20);
+
+        var textRect = new Rect(badge.Right + Px(10), bounds.Top + Px(8), hintRect.Left - Px(10), bounds.Bottom - Px(8));
+        uint textColor = VietnameseMeaningExpanded ? palette.Text : hovered ? palette.Text : palette.Secondary;
+        Text(dc, textRect, run.Value, run.Size, run.Weight, textColor, VietnameseMeaningExpanded ? 0x10u : (0x4u | 0x20u));
+    }
+
+    void PaintTranslateAction(nint dc, Rect bounds, string label)
+    {
+        bool hovered = bounds.Contains(hover);
+        textRenderer.Rounded(dc, bounds, hovered ? palette.AccentSoftHover : palette.AccentSoft,
+            palette.HighContrastMode ? palette.Stroke : null, (float)(6 * Scale));
+        var icon = new Rect(bounds.Left + Px(10), bounds.Top, bounds.Left + Px(26), bounds.Bottom);
+        textRenderer.Draw(dc, icon, "\uE794", (float)(14 * Scale), 400, palette.Accent, 0x1 | 0x4 | 0x20, symbol: true);
+        Text(dc, new(bounds.Left + Px(30), bounds.Top, bounds.Right - Px(10), bounds.Bottom), label, 13, 600, palette.Accent, 0x4 | 0x20);
+    }
+
+    void PaintTranslationCard(nint dc, Rect bounds, TextRun run)
+    {
+        textRenderer.Rounded(dc, bounds, palette.Card, palette.Divider, (float)(7 * Scale));
+        int innerLeft = bounds.Left + Px(13), innerRight = bounds.Right - Px(13);
+        int innerWidth = Math.Max(1, innerRight - innerLeft);
+        int labelH = textRenderer.Measure("Context translation", (float)(11.5 * Scale), 400, innerWidth);
+        Text(dc, new(innerLeft, bounds.Top + Px(11), innerRight, bounds.Top + Px(11) + labelH),
+            "Context translation", 11.5, 400, palette.Tertiary);
+        var bodyRect = new Rect(innerLeft, bounds.Top + Px(11) + labelH + Px(4), innerRight, bounds.Bottom - Px(11));
+        textRenderer.Draw(dc, bodyRect, run.Value, (float)(run.Size * Scale), run.Weight, run.Color, 0x10,
+            highlightStart: run.Highlight?.Start ?? -1, highlightWord: run.Highlight?.Text, italic: run.Italic);
+    }
+
     bool ScrollClick(Point local)
     {
         int step = Math.Max(1, (int)(120 * Scale));
         if (ContentOverflow > 0 && ContentUpBounds.Contains(local)) ContentOffset = Math.Max(0, ContentOffset - step);
         else if (ContentOverflow > 0 && ContentDownBounds.Contains(local)) ContentOffset = Math.Min(ContentOverflow, ContentOffset + step);
-        else if (TranslationOverflow > 0 && TranslationUpBounds.Contains(local)) TranslationOffset = Math.Max(0, TranslationOffset - step);
-        else if (TranslationOverflow > 0 && TranslationDownBounds.Contains(local)) TranslationOffset = Math.Min(TranslationOverflow, TranslationOffset + step);
         else return false;
         LayoutPanel(Panel); InvalidateRect(Hwnd, 0, false); return true;
     }
@@ -605,10 +764,9 @@ internal sealed partial class DefinitionOverlay : IDisposable
     void ScrollAt(int step, Point local)
     {
         if (!Panel.Contains(local)) return;
-        var (content, translation) = (ContentOffset, TranslationOffset);
-        if (TranslationBounds.Contains(local)) TranslationOffset = Math.Clamp(TranslationOffset - step, 0, TranslationOverflow);
-        else ContentOffset = Math.Clamp(ContentOffset - step, 0, ContentOverflow);
-        if (content != ContentOffset || translation != TranslationOffset)
+        int previous = ContentOffset;
+        ContentOffset = Math.Clamp(ContentOffset - step, 0, ContentOverflow);
+        if (previous != ContentOffset)
         {
             LayoutPanel(Panel); InvalidateRect(Hwnd, 0, false);
         }
@@ -632,8 +790,6 @@ internal sealed partial class DefinitionOverlay : IDisposable
     partial void SelectionClick(Point screen, ref bool handled);
     partial void TranslationClick(Point local, ref bool handled);
     partial void PaintLookupBackdrop(nint dc);
-    partial void PaintTranslation(nint dc);
-    private partial int TranslationExtraHeight(int width);
     public void Dispose()
     {
         controller.Changed -= StateChanged;
