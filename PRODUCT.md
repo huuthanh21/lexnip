@@ -8,19 +8,19 @@ windows
 
 ## Users
 
-Lexnip serves Vietnamese-speaking English learners who play Windows games and encounter unfamiliar words in dialogue, subtitles, or other on-screen text. The primary job is to understand a word and keep reading. Learners can also use Lexnip in other Windows apps.
+Lexnip serves English learners who play Windows games and encounter unfamiliar words in dialogue, subtitles, or other on-screen text. The primary job is to understand a word and keep reading. Learners can also use Lexnip in other Windows apps.
 
 ## Product Purpose
 
-Lexnip explains what an English word means where it appears. A lookup succeeds when the learner understands the word and returns to the passage without leaving the game or retyping the text. If the surrounding English is still unclear, the learner can request a Vietnamese translation of the captured source.
+Lexnip explains what an English word means where it appears. A lookup succeeds when the learner understands the word and returns to the passage without leaving the game or retyping the text. If the surrounding English is still unclear, the learner can request a context translation of the captured source in their chosen translation language.
 
 ## Positioning
 
-Lexnip is a contextual word lookup, not a screen translator. It recognizes text locally, ties the lookup target to its exact occurrence, and sends the word and its captured context to the selected provider. The definition overlay appears next to the word and keeps it highlighted. The same lookup returns the English definition and a Vietnamese word translation. Context translation is a separate action and leaves the English definition and source available.
+Lexnip is a contextual word lookup, not a screen translator. It recognizes text locally, ties the lookup target to its exact occurrence, and sends the word and its captured context to the selected provider. The definition overlay appears next to the word and keeps it highlighted. The same lookup returns the word definition and a word translation in the chosen translation language (Vietnamese by default). Context translation is a separate action and leaves the English definition and source available.
 
 ## Operating Context
 
-- Lexnip runs in the Windows tray. Settings manages shortcuts, accounts, provider preferences, and optional startup at sign-in.
+- Lexnip runs in the Windows tray. Settings manages shortcuts, accounts, provider preferences, translation language, and optional startup at sign-in.
 - The mouse shortcut starts a direct lookup over a word. Away from a word, it opens selection mode. Mouse lookup does not take focus from the source application. Reactivating captures fresh text. Selecting another word within an active selection uses the same snapshot.
 - The optional Xbox gamepad shortcut opens selection mode if Windows grants Lexnip focus. The gamepad pointer is separate from the mouse cursor. Lexnip returns focus after the player closes selection and releases the controls.
 - The intended game setup is windowed or borderless. Optional game freeze is off by default and intended for offline play. If suspension fails, lookup still works.
@@ -44,7 +44,7 @@ The product name is Lexnip. The shipped icon appears in the executable, title ba
 
 1. Explain the word in the sense the learner just encountered.
 2. Keep the learner in the source application. Do not make them copy text or switch windows to look up a word.
-3. Explain in English first. Let the learner reveal the Vietnamese word translation without sending another request, or request help with the full passage.
+3. Explain in English first. Let the learner reveal the word translation without sending another request, or request help with the full passage.
 4. Capture on explicit activation. Keep the captured text stable until the learner asks for a fresh lookup.
 
 ## Accessibility & Inclusion
