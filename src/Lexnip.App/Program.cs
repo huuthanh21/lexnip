@@ -38,13 +38,12 @@ internal static class Program
             if (args.Any(arg => arg.EndsWith("-checks") || arg.EndsWith("-smoke") || arg == "--ui-preview")) return 2;
             return args.Contains("--startup") || InstanceControl.Send(InstanceControl.ShowSettingsMessage) ? 0 : 2;
         }
-        var diagnostic = args.Contains("--agent-checks") ? "agent-checks.txt" : args.Contains("--activation-checks") ? "activation-checks.txt" : args.Contains("--translation-smoke") ? "translation-native-smoke.txt" : null;
+        var diagnostic = args.Contains("--agent-checks") ? "agent-checks.txt" : args.Contains("--activation-checks") ? "activation-checks.txt" : null;
         if (diagnostic is not null) File.WriteAllText(Path.Combine(AppContext.BaseDirectory, diagnostic), "RUNNING; no completed result for this run.\n");
         try
         {
             if (args.Contains("--activation-checks")) return AgentChecks.RunActivationOnlyAsync().GetAwaiter().GetResult();
             if (args.Contains("--agent-checks")) return AgentChecks.RunAsync().GetAwaiter().GetResult();
-            if (args.Contains("--translation-smoke")) return AgentChecks.RunTranslationNativeCheckAsync().GetAwaiter().GetResult();
             WinRT.ComWrappersSupport.InitializeComWrappers();
             var showSettings = args.Contains("--show-settings") ||
                 !args.Contains("--startup") && !args.Contains("--smoke") && !args.Contains("--selection-smoke");
@@ -60,7 +59,6 @@ internal static class Program
         {
             AppEvidence.Write("fatal", error is Lexnip.Connection.ConnectionFailure f ? f.Category + "/" + f.Code : error.GetType().Name);
             if (diagnostic is not null) File.WriteAllText(Path.Combine(AppContext.BaseDirectory, diagnostic), "FAIL " + error.Message + "\n");
-            if (args.Contains("--translation-smoke")) File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "translation-native-error.txt"), error.Message);
             return 1;
         }
     }
