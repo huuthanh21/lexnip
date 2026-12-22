@@ -9,7 +9,9 @@ internal sealed record ModelPickerState(ModelPreference Preference, IReadOnlyLis
 
 internal static class ModelSelection
 {
-    const string Flash = AntigravityConnection.FlashModel;
+    const string Flash = "gemini-3.8-flash";
+    const string LegacyFlashLow = Flash + "-low";
+    const string LegacyFlashTiered = Flash + "-tiered";
     const string Helium = "gemini-helium";
     static readonly AvailableModel HeliumFallback = new(Helium, "Gemini Helium", "low", [new("low", AntigravityCli.Model)], AntigravityCli.Model);
     static string DefaultModel(string provider, bool translation) => provider == "Antigravity" ? Helium :
@@ -17,9 +19,9 @@ internal static class ModelSelection
     static string KnownName(string id) => id switch
     {
         Helium => HeliumFallback.DisplayName,
-        AntigravityConnection.Model => "Gemini 3.8 Flash Tiered",
+        LegacyFlashTiered => "Gemini 3.8 Flash Tiered",
         Flash => "Gemini 3.8 Flash",
-        AntigravityConnection.LegacyFlashLow => "Gemini 3.8 Flash Low",
+        LegacyFlashLow => "Gemini 3.8 Flash Low",
         "gpt-6-luna" => "GPT-6-Luna",
         "gpt-6.1-sol" => "GPT-6.1-Sol",
         _ => id
@@ -47,7 +49,7 @@ internal static class ModelSelection
         if (settings.Provider != "Antigravity") return (id, effort);
 
         // Older defaults remembered a direct OAuth route without an explicit model selection.
-        var savedRoute = preference.Model is null && preference.GeminiModelSlug == AntigravityConnection.Model
+        var savedRoute = preference.Model is null && preference.GeminiModelSlug == LegacyFlashTiered
             ? null : preference.GeminiModelSlug;
         var variant = model?.ReasoningOptions?.FirstOrDefault(option => option.Effort == effort)?.ModelSlug;
         if (variant is not null) return (variant, effort);

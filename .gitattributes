@@ -1,3 +1,6 @@
+* text=auto eol=lf
+*.cmd text eol=crlf
+
 # Pinned upstream/derived model assets are verified by their recorded byte hashes.
 src/Lexnip.App/Assets/Ocr/*.onnx -text
 src/Lexnip.App/Assets/Ocr/*.yml -text

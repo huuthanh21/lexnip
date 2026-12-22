@@ -36,7 +36,6 @@ internal static partial class AgentChecks
         var directory = Path.Combine(Path.GetTempPath(), "LexnipConnectionChecks-" + Guid.NewGuid());
         try
         {
-            await RunAntigravityChecksAsync();
             RunAntigravityCliCatalogChecks();
             await RunAntigravityCliResultChecksAsync();
             var oauth = new OAuthAttempt("urn:uuid:" + Guid.NewGuid(), "http://127.0.0.1:12345/auth/callback", null);

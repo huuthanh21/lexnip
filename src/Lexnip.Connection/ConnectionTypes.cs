@@ -6,6 +6,7 @@ public record AccountStatus(string ClientId, string Email, bool PlanEnabled, boo
     public string Label => $"{Email} · {ClientId}";
 }
 public record ConnectionStatus(string HostId, string? ActiveClientId, IReadOnlyList<AccountStatus> Accounts);
+public sealed record AntigravityStatus(bool Connected, string? Email, DateTimeOffset? ExpiresAt);
 public record ModelReasoningOption(string Effort, string? ModelSlug = null);
 public record AvailableModel(string Slug, string DisplayName, string? DefaultReasoning = null,
     IReadOnlyList<ModelReasoningOption>? ReasoningOptions = null, string? DefaultModelSlug = null);
