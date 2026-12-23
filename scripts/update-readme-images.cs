@@ -136,7 +136,7 @@ static class Renderer
             Synonyms: ["nest"],
             Ipa: "ˈɪə.ri",
             CefrLevel: "C2",
-            VietnameseMeaning: "tổ trên vách đá cao",
+            WordTranslation: "tổ trên vách đá cao",
             UsageNote: "Often used literally for large birds of prey such as eagles, or figuratively for a high, remote dwelling.",
             Examples: [
                 "The eagle returned to its eyrie on the sheer cliff face.",
@@ -182,7 +182,7 @@ static class Renderer
             {
                 SetMember(overlay, "ViewState", state);
                 SetMember(overlay, "ActiveTab", activeTab);
-                SetMember(overlay, "VietnameseMeaningExpanded", showVietnamese);
+                SetMember(overlay, "WordTranslationExpanded", showVietnamese);
                 SetMember(overlay, "ContentOffset", 0);
                 layoutPanel.Invoke(overlay, [fixedPanel]);
 

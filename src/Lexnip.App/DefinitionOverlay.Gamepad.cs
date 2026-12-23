@@ -140,13 +140,21 @@ internal sealed partial class DefinitionOverlay
         hover = navigation.Pointer;
         if (actions.Back)
         {
+            if (CancelSelection()) return;
             if (!controller.CloseSelectionDefinition()) RequestGamepadDismiss();
             else if (actions.Moved) InvalidateRect(Hwnd, 0, false);
             return;
         }
         if (captureHidden || !ViewState.IsOpen || !IsWindowVisible(Hwnd)) return;
-        if (actions.Click) HandleClick(new(Monitor.Left + hover.X, Monitor.Top + hover.Y));
-        if (actions.Scroll != 0) ScrollAt(actions.Scroll, hover);
+        var screen = new Point(Monitor.Left + hover.X, Monitor.Top + hover.Y);
+        if (actions.Click)
+        {
+            if (Panel.Contains(hover)) HandleClick(screen);
+            else BeginSelection(screen);
+        }
+        if (actions.Released) FinishSelection(screen);
+        else if (actions.Moved) ExtendSelection(screen);
+        if (gesture is null && actions.Scroll != 0) ScrollAt(actions.Scroll, hover);
         if (actions.Moved) InvalidateRect(Hwnd, 0, false);
     }
 

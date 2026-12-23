@@ -5,7 +5,7 @@ namespace Lexnip.Connection;
 internal static class TranslationPrompt
 {
     internal static string Instruction(LookupSample sample) =>
-        $"Translate the source text into natural {sample.TranslationLanguageName}. Wrap the translated equivalent of the <lookup> word in <lookup>...</lookup>.\n" +
+        $"Translate the source text into natural {sample.TranslationLanguageName}. Wrap the translated equivalent of the <lookup> {(sample.IsPhrase ? "phrase" : "word")} in <lookup>...</lookup>.\n" +
         LookupApplication.PromptGuidance;
     internal static string Source(LookupSample sample)
     {

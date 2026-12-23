@@ -17,6 +17,7 @@ public sealed partial class LexnipApplication
         activation.Children.Add(SettingsDesign.Row("\uE962", "Lookup shortcut"));
         shortcutStatus = SettingsDesign.Text("Current shortcut: " + ShortcutSettings.Display(shortcut), secondary: true);
         activation.Children.Add(shortcutStatus);
+        activation.Children.Add(SettingsDesign.Text("Use the shortcut away from text to enter selection mode. Click a word or drag to select a phrase.", secondary: true));
         var button = new ComboBox { Width = 180, Header = "Mouse button", HorizontalAlignment = HorizontalAlignment.Left };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, "Activation mouse button");
         shortcutButton = button;

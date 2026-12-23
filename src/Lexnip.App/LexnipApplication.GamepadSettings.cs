@@ -33,6 +33,7 @@ public sealed partial class LexnipApplication
         card.Children.Add(SettingsDesign.Row("\uE7FC", "Gamepad shortcut"));
         card.Children.Add(SettingsDesign.Text("Connect one Xbox controller. Choose Guide alone, one button, or two buttons together. Pick a shortcut that does nothing in the game.", secondary: true));
         card.Children.Add(SettingsDesign.Text("If Guide opens Game Bar or Steam, disable its Guide handling.", secondary: true));
+        card.Children.Add(SettingsDesign.Text("Press A to look up a word or hold A and move the left stick to select a phrase.", secondary: true));
         var enabled = new CheckBox { Content = "Enable gamepad shortcut", IsChecked = current.Enabled };
         var first = new ComboBox { Header = "Button", Width = 180, HorizontalAlignment = HorizontalAlignment.Left };
         var second = new ComboBox { Header = "Second button (optional)", Width = 180, HorizontalAlignment = HorizontalAlignment.Left };

@@ -25,6 +25,7 @@ public sealed record LookupApplication(string? Executable, string? WindowTitle)
 }
 public record LookupSample(string Word, string Context, int TargetStart = -1, string TranslationLanguage = "vi")
 {
+    public bool IsPhrase { get; init; } = Word.Contains(' ');
     internal string TranslationLanguageName => TranslationLanguages.Resolve(TranslationLanguage).EnglishName;
     public LookupApplication? SourceApplication { get; init; }
 }

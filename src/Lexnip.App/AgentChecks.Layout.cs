@@ -311,6 +311,41 @@ internal static partial class AgentChecks
             Check(overlay.Panel.Right == 1904 && overlay.Panel.Bottom == 984 && overlay.Panel.Top >= 16,
                 $"selecting another occurrence near the bottom right keeps the definition above its word and on screen at origin {origin.X},{origin.Y}");
         }
+        capture.Snapshot = new OcrSnapshot([new([new("Take", new(10, 10, 65, 32)), new("5", new(70, 10, 85, 32)),
+            new("minutes,", new(90, 10, 180, 32)), new("please!", new(185, 10, 250, 32))])], 1920, 1080, 0, 0, 0);
+        await controller.ActivateAsync(new(900, 700));
+        overlay.InvokeOnThread(() =>
+        {
+            overlay.Monitor = new(0, 0, 1920, 1080); overlay.Scale = 1;
+            SendMessage(overlay.Hwnd, DefinitionOverlay.StateMessage, 0, 0);
+            SendMessage(overlay.Hwnd, DefinitionOverlay.PressMessage, 230, 15);
+            SendMessage(overlay.Hwnd, 0x0200, 0, (15 << 16) | 30);
+            Check(controller.State.Context is null, "drag preview does not start a lookup");
+            SendMessage(overlay.Hwnd, DefinitionOverlay.ReleaseMessage, 320, 15);
+        });
+        await WaitUntilAsync(() => controller.State.Definition is not null, TimeSpan.FromSeconds(5), "phrase release");
+        Check(controller.State.Context?.Word == "Take 5 minutes, please" && controller.State.Sample.IsPhrase,
+            "release in whitespace commits the last highlighted range with internal punctuation and numbers");
+        overlay.InvokeOnThread(() =>
+        {
+            SendMessage(overlay.Hwnd, DefinitionOverlay.StateMessage, 0, 0);
+            var committed = overlay.ViewState;
+            var panel = overlay.Panel;
+            SendMessage(overlay.Hwnd, DefinitionOverlay.PressMessage, 20, 15);
+            SendMessage(overlay.Hwnd, 0x0200, 0, (15 << 16) | 120);
+            Check(overlay.CancelSelection(), "a drag can be cancelled with a prior definition open");
+            SendMessage(overlay.Hwnd, DefinitionOverlay.ReleaseMessage, panel.Left + 25, panel.Bottom - 20);
+            Check(ReferenceEquals(controller.State, committed) && overlay.Panel.Equals(panel),
+                "release over the restored panel after cancellation cannot trigger a new request");
+            overlay.ViewState = committed with { Definition = committed.Definition! with {
+                Headword = "don't count your chickens before they hatch" } };
+            overlay.LayoutPanel();
+            var header = overlay.Layout.Header!;
+            Check(header.Title.Height > 30 && header.Items.All(item => item.Bounds.Top >= header.Title.Bottom) &&
+                overlay.MeaningTabBounds.Top >= header.Title.Bottom, "a long heading wraps above metadata and tabs");
+            overlay.ViewState = committed;
+            overlay.LayoutPanel();
+        });
         await RunSelectedWordVisualChecksAsync(overlay, controller, capture);
     }
 }

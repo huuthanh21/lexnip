@@ -8,6 +8,7 @@ internal sealed record OcrCharacter(string Text, int SourceStart, int TimeStep, 
 internal sealed record CapturedWord(string Text, Rect Bounds, CapturedWord? SourceWord = null, int SourceStart = 0)
 {
     internal OcrCharacter[]? Alignment { get; init; }
+    internal Rect[]? SelectionBounds { get; init; }
 }
 internal sealed record OcrStages(string Engine, string Detector, string Recognizer, string ExecutionPath,
     double ModelLoadMs, double PreparationMs, double DetectionMs, double RecognitionMs,
@@ -46,9 +47,9 @@ internal sealed record CapturedLine(CapturedWord[] Words)
     internal Rect Bounds => new(Words.Min(w => w.Bounds.Left), Words.Min(w => w.Bounds.Top), Words.Max(w => w.Bounds.Right), Words.Max(w => w.Bounds.Bottom));
     internal string Text => string.Join(" ", Words.Select(w => w.Text));
 }
-internal sealed record LookupContext(string Word, string Text, int TargetStart = -1)
+internal sealed record LookupContext(string Word, string Text, int TargetStart = -1, bool IsPhrase = false)
 {
-    internal Lexnip.Connection.LookupSample Sample => new(Word, Text);
+    internal Lexnip.Connection.LookupSample Sample => new(Word, Text, IsPhrase ? TargetStart : -1) { IsPhrase = IsPhrase };
 }
 internal sealed record OcrSnapshot(CapturedLine[] Lines, int ImageWidth, int ImageHeight, double CaptureMs, double OcrMs, double TotalMs)
 {
@@ -86,7 +87,7 @@ internal sealed record OcrSnapshot(CapturedLine[] Lines, int ImageWidth, int Ima
         string word = CleanWord(target.Text);
         int targetStart = group.SourceStart(source) + target.SourceStart +
             target.Text.IndexOf(word, StringComparison.Ordinal);
-        return new(word, group.Text, targetStart);
+        return new(word, group.Text, targetStart, target.SelectionBounds is not null);
     }
     internal static string CleanWord(string text) => Regex.Replace(text, @"^[^\p{L}]+|[^\p{L}]+$", "");
     internal static bool IsLookupTarget(string text) => Regex.IsMatch(CleanWord(text), @"^[A-Za-z]+(?:['’-][A-Za-z]+)*$");

@@ -10,7 +10,7 @@ internal sealed partial class DefinitionOverlay
         HeaderLayout? Header = null, TabItem[]? Tabs = null, ScrollLayout? Content = null,
         Rect Footer = default, Rect Translation = default, Rect TranslationRetry = default);
     internal sealed record HeaderItem(string Text, int Kind, Rect Bounds);
-    internal sealed record HeaderLayout(int Height, HeaderItem[] Items);
+    internal sealed record HeaderLayout(int Height, HeaderItem[] Items, Rect Title);
     internal sealed record PositionedRun(TextRun Run, Rect Bounds);
     internal sealed record ScrollLayout(Rect Viewport, PositionedRun[] Runs, int Offset, int Overflow,
         Rect Up, Rect Down, Rect WordTranslation, Rect TranslateAction);

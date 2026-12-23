@@ -31,6 +31,24 @@ internal static partial class AgentChecks
                 grouped.Context(w).Text == string.Join(" ", b.Select(l => l.Text)))) &&
             grouped.Context(grouped.Lines[2].Words[0]).Text == "Separate",
             "every target shares its activation container's complete text, including isolated words and separate columns");
+        var selection = new PhraseSelection(grouped, grouped.LookupTargets[0]);
+        selection.Extend(grouped.LookupTargets[2]);
+        Check(selection.Target.SelectionBounds?.Length == 2 && grouped.Context(selection.Target).Word == "First paragraph",
+            "a drag into another paragraph stops at the final word and highlights each wrapped line separately");
+        selection.Extend(grouped.LookupTargets[0]);
+        Check(ReferenceEquals(selection.Target, grouped.LookupTargets[0]), "dragging back to the anchor restores a single word");
+        var list = Enumerable.Range(0, 18).Select(i => new CapturedWord("word", new(i * 50, 0, i * 50 + 40, 20))).ToArray();
+        var many = new OcrSnapshot([new(list)], 1000, 100, 0, 0, 0);
+        var reverse = new PhraseSelection(many, list[^1]);
+        reverse.Extend(list[0]);
+        Check(many.Context(reverse.Target).TargetStart == 15 && reverse.Target.Text.Split(' ').Length == 15,
+            "reverse selection clamps at 15 words in reading order and preserves repeated occurrences");
+        var marked = DefinitionOverlay.FormatExample("She <b>turned</b> it <b>off</b>.", "turn off");
+        Check(marked.Text == "She turned it off." && marked.Bold.Select(b => marked.Text.Substring((int)b.StartPosition, (int)b.Length))
+            .SequenceEqual(["turned", "off"]), "separable examples bold only the provider-marked components");
+        var broken = DefinitionOverlay.FormatExample("They <b>give up.", "give up");
+        Check(broken.Text == "They give up." && broken.Bold.Length == 1 && broken.Bold[0].StartPosition == 5,
+            "an unclosed example tag falls back to matching the expression");
         var snapshot = new OcrSnapshot([new CapturedLine([new("weary", new(35,10,100,35)), new("detective",new(105,10,220,35)),new("42",new(225,10,260,35))])],1920,1080,0,0,0);
         Check(snapshot.SelectionTarget(new(32, 7))?.Text == "weary" && snapshot.SelectionTarget(new(102, 37))?.Text == "weary" &&
             snapshot.SelectionTarget(new(31, 7)) is null && snapshot.SelectionTarget(new(102, 38)) is null,

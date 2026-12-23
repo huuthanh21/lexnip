@@ -6,15 +6,18 @@ internal sealed partial class DefinitionOverlay
 {
     HeaderLayout MeasureHeader(Rect panel)
     {
-        int x = panel.Left + Px(20), y = panel.Top + Px(48);
-        int right = panel.Right - Px(20), start = x;
-        if (ViewState.Definition is not { } definition) return new(Px(52), []);
+        int x = panel.Left + Px(20), right = panel.Right - Px(20), start = x;
+        int titleHeight = Math.Max(Px(30), textRenderer.Measure(DefinitionTitle(ViewState), (float)(23 * Scale), 600, Math.Max(1, right - x)));
+        var title = new Rect(x, panel.Top + Px(14), right, panel.Top + Px(14) + titleHeight);
+        int y = title.Bottom + Px(4);
+        if (ViewState.Definition is not { } definition) return new(y - panel.Top + Px(4), [], title);
         var items = new List<(string Text, int Kind)>();
         if (definition.CefrLevel is { } level) items.Add((level, 2));
         if (definition.Ipa is { } ipa) items.Add(("/" + ipa.Trim('/') + "/", 0));
         items.Add((definition.PartOfSpeech, 3));
         items.AddRange(definition.UsageLabels.Select(label => (label, 1)));
         var positioned = new List<HeaderItem>();
+        int rowHeight = Px(20);
         foreach (var (label, kind) in items)
         {
             int weight = kind == 2 ? 600 : 400;
@@ -22,12 +25,14 @@ internal sealed partial class DefinitionOverlay
             bool italic = kind == 3;
             int pad = kind is 1 or 2 ? Px(14) : 0;
             int width = Math.Min(right - start, textRenderer.Width(label, (float)(size * Scale), weight, italic) + pad);
-            if (x > start && x + width > right) { x = start; y += Px(24); }
-            var bounds = new Rect(x, y, x + width, y + Px(20));
+            if (x > start && x + width > right) { x = start; y += rowHeight + Px(4); rowHeight = Px(20); }
+            int height = kind == 0 ? Math.Max(Px(20), textRenderer.Measure(label, (float)(size * Scale), weight, width)) : Px(20);
+            rowHeight = Math.Max(rowHeight, height);
+            var bounds = new Rect(x, y, x + width, y + height);
             positioned.Add(new(label, kind, bounds));
             x += width + Px(8);
         }
-        return new(y - panel.Top + Px(28), positioned.ToArray());
+        return new(y - panel.Top + rowHeight + Px(8), positioned.ToArray(), title);
     }
 
     void PaintHeader(nint dc, HeaderLayout header)
@@ -48,7 +53,7 @@ internal sealed partial class DefinitionOverlay
             else if (item.Kind == 3)
                 textRenderer.Draw(dc, item.Bounds, item.Text, (float)(13.5 * Scale), 400, palette.Secondary, 0x4 | 0x20, italic: true);
             else
-                Text(dc, item.Bounds, item.Text, 13.5, 400, palette.Secondary, 0x4 | 0x20);
+                Text(dc, item.Bounds, item.Text, 13.5, 400, palette.Secondary, item.Bounds.Height > Px(20) ? 0x10u : 0x24u);
         }
     }
 

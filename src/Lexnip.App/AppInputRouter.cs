@@ -49,8 +49,8 @@ internal sealed class AppInputRouter
     }
     internal bool Escape(bool down, bool up, bool inputAvailable = true)
     {
-        if (down && Active && inputAvailable) { Active = false; esc = true; return true; }
         if (esc && (down || up)) { if (up) esc = false; return true; }
+        if (down && Active && inputAvailable) { Active = false; esc = true; return true; }
         return false;
     }
 }

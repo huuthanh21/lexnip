@@ -9,6 +9,9 @@ internal sealed partial class DefinitionOverlay : IDisposable
 {
     internal const uint ActivateMessage = 0x8001, ClickMessage = 0x8002, DismissMessage = 0x8003;
     internal const uint StateMessage = 0x8004;
+    internal const uint PressMessage = 0x800A, ReleaseMessage = 0x800B;
+    const uint CancelPressMessage = 0x800C;
+    bool panelPressed;
     const uint HideMessage = 0x8005, RestoreMessage = 0x8006, InvokeMessage = 0x8007;
     readonly LookupController controller;
     readonly Thread thread;
@@ -141,7 +144,12 @@ internal sealed partial class DefinitionOverlay : IDisposable
             if (GetMonitorInfo(MonitorFromPoint(data.Point, 2), ref info)) router.Bounds = info.Monitor;
             PostMessage(Hwnd, ActivateMessage, data.Point.X, data.Point.Y);
         }
-        else if (route.Click) PostMessage(Hwnd, ClickMessage, data.Point.X, data.Point.Y);
+        else if (route.Consume && (uint)wp == 0x201)
+            PostMessage(Hwnd, PressMessage, data.Point.X, data.Point.Y);
+        else if (route.Click)
+            PostMessage(Hwnd, ReleaseMessage, data.Point.X, data.Point.Y);
+        else if (routingEnabled && route.Consume && (uint)wp == 0x202)
+            PostMessage(Hwnd, CancelPressMessage, 0, 0);
         return route.Consume ? 1 : CallNextHookEx(mouseHook, code, wp, lp);
     }
     internal nint KeyHook(int code, nint wp, nint lp)
@@ -153,7 +161,11 @@ internal sealed partial class DefinitionOverlay : IDisposable
                 (!freezeEnding && gameFreeze is { IsReleased: false } && GetForegroundWindow() == sourceWindow) ||
                 !GetCursorPos(out var cursor) || OwnsInput(cursor);
             bool consume = router.Escape((uint)wp is 0x100 or 0x104, (uint)wp is 0x101 or 0x105, inputAvailable);
-            if (active && !router.Active) PostMessage(Hwnd, DismissMessage, 0, 0);
+            if (active && !router.Active)
+            {
+                if (CancelSelection()) router.Active = true;
+                else PostMessage(Hwnd, DismissMessage, 0, 0);
+            }
             if (consume) return 1;
         }
         return CallNextHookEx(keyHook, code, wp, lp);
@@ -186,6 +198,24 @@ internal sealed partial class DefinitionOverlay : IDisposable
                     PrepareActivation(point, MonitorBounds(point), source);
                     _ = controller.ActivateAsync(Cursor, onFrameCaptured: RequestMouseFreeze(), sourceApplication: CaptureSourceApplication(source));
                     return 0;
+                case PressMessage:
+                    if (gamepadPhase != GamepadPhase.Idle) return 0;
+                    panelPressed = Panel.Contains(new((int)wp - Monitor.Left, (int)lp - Monitor.Top));
+                    if (!panelPressed) BeginSelection(new((int)wp, (int)lp));
+                    return 0;
+                case CancelPressMessage:
+                    if (gamepadPhase == GamepadPhase.Idle) CancelSelection();
+                    panelPressed = false;
+                    return 0;
+                case ReleaseMessage:
+                    if (gamepadPhase != GamepadPhase.Idle) return 0;
+                    var release = new Point((int)wp, (int)lp);
+                    if (gesture is not null) FinishSelection(release);
+                    else if (ViewState.Mode != LookupMode.Selection ||
+                        (panelPressed && Panel.Contains(new(release.X - Monitor.Left, release.Y - Monitor.Top))))
+                        HandleClick(release);
+                    panelPressed = false;
+                    return 0;
                 case ClickMessage:
                     if (gamepadPhase == GamepadPhase.Idle) HandleClick(new((int)wp, (int)lp));
                     return 0;
@@ -200,6 +230,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
                     if (ViewState.Mode != LookupMode.Selection) ResetSelectionBackdrop();
                     if (scrollGeneration != ViewState.Generation)
                     {
+                        CancelSelection();
                         ContentOffset = 0;
                         ActiveTab = DefinitionTab.Meaning;
                         WordTranslationExpanded = false;
@@ -243,11 +274,12 @@ internal sealed partial class DefinitionOverlay : IDisposable
                     int previousControl = HoverControl(hover);
                     var previousWord = HoveredWord(hover);
                     hover = nextHover;
+                    ExtendSelection(new(hover.X + Monitor.Left, hover.Y + Monitor.Top));
                     if (IsWindowVisible(hwnd) && new Rect(0, 0, Monitor.Width, Monitor.Height).Contains(hover)) UpdateCursor(hover);
                     if (previousControl != HoverControl(hover) || !ReferenceEquals(previousWord, HoveredWord(hover))) InvalidateRect(hwnd, 0, false);
                     return 0;
                 case 0x020A:
-                    if (gamepadPhase == GamepadPhase.Idle)
+                    if (gamepadPhase == GamepadPhase.Idle && gesture is null)
                         ScrollWheel((short)(((long)wp >> 16) & 0xffff), new((short)((long)lp & 0xffff), (short)(((long)lp >> 16) & 0xffff)));
                     return 0;
                 case 0x0014: return 1;
@@ -266,6 +298,8 @@ internal sealed partial class DefinitionOverlay : IDisposable
     }
     void PrepareActivation(Point point, Rect monitor, nint source)
     {
+        CancelSelection();
+        panelPressed = false;
         // Retire the old frame before moving or starting the fresh capture.
         ShowWindow(Hwnd, 0);
         // The layered gamepad overlay must not be a mouse target after the hook passes a press through.
@@ -416,7 +450,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
         if (!ViewState.IsOpen) return;
         SetBkMode(dc, 1);
         PaintLookupBackdrop(dc);
-        if (Panel.Width <= 0) return;
+        if (hideDefinition || Panel.Width <= 0) return;
         int radius = Px(10);
         Rounded(dc, Panel, palette.Surface, palette.Stroke, radius);
         if (IsDefinitionLoading)
@@ -424,8 +458,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
             PaintDefinitionSkeleton(dc);
             return;
         }
-        var title = new Rect(Panel.Left + Px(20), Panel.Top + Px(14), Panel.Right - Px(20), Panel.Top + Px(44));
-        Text(dc, title, DefinitionTitle(ViewState), 23, 600, palette.Text, 0x20 | 0x8000);
+        Text(dc, Layout.Header!.Title, DefinitionTitle(ViewState), 23, 600, palette.Text);
         PaintHeader(dc, Layout.Header!);
         PaintTabs(dc, Layout.Tabs!);
         ScrollRuns(dc, Layout.Content!);
@@ -539,13 +572,34 @@ internal sealed partial class DefinitionOverlay : IDisposable
             var pattern = @"\b(?:" + string.Join("|", forms) + @")\b";
             for (int i = 0; i < examples.Length; i++)
             {
-                var example = examples[i];
-                var bold = Regex.Matches(example, pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
-                    .Select(match => new TextRange((uint)match.Index, (uint)match.Length)).ToArray();
+                var (example, bold) = FormatExample(examples[i], pattern);
                 runs.Add(new(example, 14.5, 400, palette.Text, i + 1 < examples.Length ? 8 : 0, BoldRanges: bold, Bullet: true));
             }
         }
         return runs;
+    }
+
+    internal static (string Text, TextRange[] Bold) FormatExample(string example, string fallbackPattern)
+    {
+        var spans = new List<TextRange>();
+        int start = -1, removed = 0;
+        bool valid = true;
+        string plain = Regex.Replace(example, @"</?b\s*>", match =>
+        {
+            int position = match.Index - removed;
+            removed += match.Length;
+            if (match.Value == "<b>" && start < 0) start = position;
+            else if (match.Value == "</b>" && start >= 0 && position > start)
+            {
+                spans.Add(new((uint)start, (uint)(position - start)));
+                start = -1;
+            }
+            else valid = false;
+            return "";
+        }, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        if (valid && start < 0 && spans.Count > 0) return (plain, spans.ToArray());
+        return (plain, Regex.Matches(plain, fallbackPattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
+            .Select(match => new TextRange((uint)match.Index, (uint)match.Length)).ToArray());
     }
 
     List<TextRun> ContextRuns()

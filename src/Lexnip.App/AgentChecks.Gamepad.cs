@@ -40,7 +40,8 @@ internal static partial class AgentChecks
         var step = navigation.Update(active, .05, 1);
         Check(step.Moved && step.Scroll < 0 && step.Click && navigation.Pointer.X > 100 && navigation.Pointer.Y < 100,
             "gamepad left stick moves the pointer and right stick scrolls independently of A");
-        Check(!navigation.Update(active, .05, 1).Click && navigation.Update(active with { Buttons = GamepadButtons.B }, .05, 1).Back &&
+        Check(navigation.Update(active, .05, 1) is { Click: false, Released: false } &&
+            navigation.Update(active with { Buttons = GamepadButtons.B }, .05, 1) is { Back: true, Released: true } &&
             !navigation.Update(active with { Buttons = GamepadButtons.B }, .05, 1).Back,
             "held A and B do not repeat their actions or skip selection on Back");
         Check(!GamepadNavigation.IsNeutral(active with { Buttons = GamepadButtons.None }) && GamepadNavigation.IsNeutral(default),

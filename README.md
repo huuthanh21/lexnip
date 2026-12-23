@@ -2,7 +2,7 @@
 
 # Lexnip
 
-**Look up English words without leaving your game.**
+**Look up English words and phrases without leaving your game.**
 
 Point at a word in a Windows game or app. Lexnip reads the text on your device and shows an English definition and a translation in your chosen language.
 
@@ -25,7 +25,7 @@ Setup is unsigned, so Windows can show a SmartScreen warning. No build tools, de
 
 1. Open Lexnip and sign in under **Settings → Accounts**. Choose Gemini or ChatGPT as your provider. Gemini uses the [Antigravity CLI](https://antigravity.google/docs/cli/) and defaults to Helium Low. Install `agy` and sign in to Antigravity to use Gemini. Provider access depends on your account and can change.
 2. Under **Settings → Accounts → Translation language**, type a language name or code and choose a suggestion. Vietnamese is the default. This setting applies to word and context translations for both providers.
-3. Point at an English word and press **Ctrl + mouse Forward**. To choose a word after capture, press the same shortcut away from text and click a highlighted word. Mouse lookup keeps the original app focused.
+3. Point at an English word and press **Ctrl + mouse Forward**. For selection mode, press the same shortcut away from text. Click a word or drag across a phrase like "bite the bullet". Release to look it up, or press **Esc** while dragging to cancel. You can select up to 15 words across lines in the same paragraph. Mouse lookup keeps the original app focused.
 4. Select **Reveal Vietnamese meaning** to see the word translation in the default language, or switch to **Usage & examples** for usage tips and example sentences. Both use the current lookup. Press **Esc** to dismiss the lookup, or use the shortcut again to capture fresh text.
 
 Closing Settings keeps Lexnip in the system tray. Use **Quit** in the tray menu to exit. You can change the shortcut, provider and model in Settings.
@@ -40,7 +40,7 @@ Select **Translate context** to open the **Context** tab and request a translati
 
 Connect one Xbox controller and turn on **Gamepad shortcut** in Settings. You can bind one button or two held together. The Xbox Guide button needs [Microsoft GameInput](https://learn.microsoft.com/en-us/gaming/gdk/docs/features/common/input/overviews/input-nuget) and can conflict with shortcuts in Game Bar or Steam.
 
-Use the left stick to point, **A** to select, and the right stick to scroll. Press **B** to return to selection, then **B** again to close it. Gamepad lookup opens only if Windows grants Lexnip focus. Lexnip returns focus when you release the controls.
+Use the left stick to point and the right stick to scroll. Tap **A** to look up a word. Hold **A** and move the left stick to select a phrase. Release **A** to look it up, or press **B** while holding **A** to cancel. Press **B** to return to selection, then **B** again to close it. Gamepad lookup opens only if Windows grants Lexnip focus. Lexnip returns focus when you release the controls.
 
 **Freeze game during lookup** is optional and intended for offline games. Lexnip captures the text before it suspends the foreground app and resumes the app when the lookup ends or you switch apps. If Windows denies suspension, lookup still works.
 

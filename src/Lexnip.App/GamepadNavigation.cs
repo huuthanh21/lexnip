@@ -10,7 +10,7 @@ internal sealed class GamepadNavigation(Rect monitor)
     GamepadButtons previous;
 
     internal Point Pointer => new((int)x, (int)y);
-    internal readonly record struct Actions(bool Moved, int Scroll, bool Click, bool Back);
+    internal readonly record struct Actions(bool Moved, int Scroll, bool Click, bool Back, bool Released);
 
     internal Actions Update(GamepadReading reading, double seconds, double scale)
     {
@@ -27,10 +27,11 @@ internal sealed class GamepadNavigation(Rect monitor)
         int pixels = (int)scroll;
         scroll -= pixels;
         var pressed = reading.Buttons & ~previous;
+        var released = previous & ~reading.Buttons;
         previous = reading.Buttons;
         var after = Pointer;
         return new(before.X != after.X || before.Y != after.Y, pixels,
-            (pressed & GamepadButtons.A) != 0, (pressed & GamepadButtons.B) != 0);
+            (pressed & GamepadButtons.A) != 0, (pressed & GamepadButtons.B) != 0, (released & GamepadButtons.A) != 0);
     }
 
     internal static bool IsNeutral(GamepadReading reading) => reading.Buttons == GamepadButtons.None &&
