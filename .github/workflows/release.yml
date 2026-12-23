@@ -4,6 +4,12 @@ on:
   workflow_dispatch:
   push:
     tags: ['v*']
+    branches: [main]
+    paths:
+      - .github/workflows/release.yml
+      - global.json
+      - Directory.Build.props
+      - src/**/*.csproj
 
 permissions:
   contents: write
@@ -17,13 +23,49 @@ jobs:
         with:
           persist-credentials: false
 
+      # Separate release tags can read main's cache, but not each other's.
+      - name: Identify installer dependencies without the app version
+        id: inputs
+        shell: pwsh
+        run: |
+          $packages = Select-Xml -Path src/*/*.csproj -XPath '//PackageReference' | ForEach-Object { $_.Node.OuterXml }
+          $hash = [Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($packages -join "`n"))
+          "packages=$([Convert]::ToHexString($hash))" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/cache/restore@v5
+        id: dependencies
+        with:
+          path: |
+            ~/AppData/Local/Lexnip/tooling/dotnet
+            ~/.nuget/packages
+          key: windows-installer-${{ hashFiles('global.json', 'Directory.Build.props') }}-${{ steps.inputs.outputs.packages }}
+          lookup-only: ${{ github.event_name == 'push' && github.ref_type == 'branch' }}
+
+      - name: Restore installer dependencies on main
+        if: github.event_name == 'push' && github.ref_type == 'branch' && steps.dependencies.outputs.cache-hit != 'true'
+        shell: powershell
+        run: |
+          $dotnet = & ./scripts/dotnet.ps1
+          & $dotnet restore src/Lexnip.App/Lexnip.App.csproj -p:Configuration=Release -p:LexnipChannel=Installer
+          if ($LASTEXITCODE -ne 0) { throw 'Installer restore failed.' }
+
+      - uses: actions/cache/save@v5
+        if: github.event_name == 'push' && github.ref_type == 'branch' && steps.dependencies.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/AppData/Local/Lexnip/tooling/dotnet
+            ~/.nuget/packages
+          key: ${{ steps.dependencies.outputs.cache-primary-key }}
+
       - name: Build Windows setup
+        if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
         shell: powershell
         run: |
           $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME }
           ./scripts/build-installer.ps1 -Tag $tag
 
       - name: Check install and uninstall
+        if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
         shell: powershell
         run: |
           $setup = Get-Item dist/installers/Lexnip-*-win-x64-Setup.exe
