@@ -1,10 +1,10 @@
 ## Project context
 
 Lexnip is a Windows tray app for language learners: local OCR identifies English
-words on screen, Gemini or ChatGPT explains them in context, and word and
-context translations into the chosen translation language (Vietnamese by
-default) are available on request. The C#/.NET app combines a WinUI shell with
-native Win32 overlays and input handling.
+words and phrases on screen, Gemini or ChatGPT explains them in context, and
+word and context translations into the chosen translation language (Vietnamese
+by default) are available on request. The C#/.NET app combines a WinUI shell
+with native Win32 overlays and input handling.
 
 ## Routing
 
@@ -21,6 +21,12 @@ native Win32 overlays and input handling.
   the app source; isolated connection checks live in
   `tests/Lexnip.Connection.Checks/`. Use the READMEs to select relevant checks.
 - **Accepted V1 scope or release evidence:** read `docs/v1-release.md`.
+
+## Documentation hygiene
+
+After behavior, UX, or architecture changes, update `AGENTS.md`, `PRODUCT.md`,
+`README.md`, `GLOSSARY.md`, and `src/Lexnip.App/README.md` as needed so they
+stay in sync with the shipped app.
 
 ## Agent skills
 
