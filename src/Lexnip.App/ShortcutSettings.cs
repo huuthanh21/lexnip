@@ -23,5 +23,5 @@ internal sealed class ShortcutSettings(string? path = null)
     }
     internal static string Display(ActivationShortcut value) => string.Join(" + ",
         new[] { value.Control ? "Ctrl" : null, value.Alt ? "Alt" : null, value.Shift ? "Shift" : null,
-            value.Windows ? "Windows" : null, new[] { "", "Left", "Right", "Middle", "Back", "Forward" }[value.Button] }.Where(x => x is not null));
+            value.Windows ? "Win" : null, new[] { "", "Left-click", "Right-click", "Middle-click", "Mouse Back", "Mouse Forward" }[value.Button] }.Where(x => x is not null));
 }

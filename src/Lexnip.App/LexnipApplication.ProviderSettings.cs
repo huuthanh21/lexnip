@@ -149,7 +149,7 @@ public sealed partial class LexnipApplication
         UpdateTranslationLanguageDisplay();
     }
 
-    void InitializeTranslationLanguage(StackPanel content)
+    void InitializeTranslationLanguage(StackPanel page)
     {
         var languages = TranslationLanguages.All;
         translationLanguageText = new TextBlock
@@ -236,6 +236,7 @@ public sealed partial class LexnipApplication
         {
             Placement = FlyoutPlacementMode.BottomEdgeAlignedRight,
             ShouldConstrainToRootBounds = true,
+            AreOpenCloseAnimationsEnabled = false,
             FlyoutPresenterStyle = presenterStyle,
             Content = flyoutLayout
         };
@@ -244,12 +245,17 @@ public sealed partial class LexnipApplication
         CultureInfo[] currentMatches = [];
         bool resettingSearch = false;
 
-        var rows = new Dictionary<CultureInfo, ListViewItem>();
+        var rows = new Dictionary<CultureInfo, (ListViewItem Item, LanguageRowViews Views)>();
         ListViewItem LanguageItem(CultureInfo culture)
         {
-            if (rows.TryGetValue(culture, out var row)) return row;
-            var views = CreateLanguageRow();
             bool isCurrent = culture.Name.Equals(providerChoice.TranslationLanguage, StringComparison.OrdinalIgnoreCase);
+            if (rows.TryGetValue(culture, out var existing))
+            {
+                existing.Views.Check.Opacity = isCurrent ? 1 : 0;
+                existing.Views.English.FontWeight = isCurrent ? FontWeights.SemiBold : FontWeights.Normal;
+                return existing.Item;
+            }
+            var views = CreateLanguageRow();
             views.Check.Opacity = isCurrent ? 1 : 0;
             views.English.Text = culture.EnglishName;
             views.English.FontWeight = isCurrent ? FontWeights.SemiBold : FontWeights.Normal;
@@ -265,7 +271,8 @@ public sealed partial class LexnipApplication
                 Padding = new Thickness(8, 6, 10, 6)
             };
             AutomationProperties.SetName(item, FormatLanguageTooltip(culture));
-            return rows[culture] = item;
+            rows[culture] = (item, views);
+            return item;
         }
 
         void ApplyFilter(string rawQuery)
@@ -341,48 +348,40 @@ public sealed partial class LexnipApplication
             flyout.Hide();
         };
 
-        flyout.Closed += (_, _) =>
-        {
-            languageList.ItemsSource = null;
-            rows.Clear();
-        };
-
-        flyout.Opened += (_, _) =>
+        flyout.Opening += (_, _) =>
         {
             resettingSearch = true;
             languageSearch.Text = "";
             resettingSearch = false;
             ApplyFilter("");
-            _ = languageList.DispatcherQueue.TryEnqueue(() =>
-            {
-                if (flyout.IsOpen && string.IsNullOrEmpty(languageSearch.Text))
-                    languageList.ScrollIntoView(languageList.SelectedItem);
-            });
+        };
+
+        flyout.Opened += (_, _) =>
+        {
+            if (string.IsNullOrEmpty(languageSearch.Text))
+                languageList.ScrollIntoView(languageList.SelectedItem);
             languageSearch.Focus(FocusState.Programmatic);
         };
 
         UpdateTranslationLanguageDisplay();
 
-        var labels = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-        translationLanguageLabel = SettingsDesign.Text("Translation language");
-        labels.Children.Add(translationLanguageLabel);
-        labels.Children.Add(SettingsDesign.Text("Word and context translations", 12, secondary: true));
-
-        var row = new Grid { ColumnSpacing = 16 };
-        row.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
-        row.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
-        row.Children.Add(labels);
-        Grid.SetColumn(translationLanguage, 1);
-        row.Children.Add(translationLanguage);
-        content.Children.Add(row);
+        translationLanguageLabel = SettingsDesign.Text("Translation language", 14);
+        page.Children.Add(SettingsDesign.RowCard(
+            "\uF2B7",
+            "Translation language",
+            "Word and context translations",
+            translationLanguage,
+            titleBlock: translationLanguageLabel));
     }
 
-    void InitializeProviderSettings(StackPanel content)
+    void InitializeProviderSettings(StackPanel page)
     {
         providerSelector = new ComboBox { Width = ProviderControlWidth, VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(providerSelector, "Language provider");
         providerSelector.Items.Add("Gemini"); providerSelector.Items.Add("ChatGPT");
         providerSelector.SelectedIndex = providerChoice.Provider == "ChatGPT" ? 1 : 0;
+        providerSelector.IsEnabled = !AccountChangesDisabled;
+
         providerFeedback = new InfoBar
         {
             IsOpen = false,
@@ -391,6 +390,7 @@ public sealed partial class LexnipApplication
             Visibility = Visibility.Collapsed
         };
         providerFeedback.Closed += (_, _) => providerFeedback.Visibility = Visibility.Collapsed;
+
         providerSelector.SelectionChanged += (_, _) =>
         {
             var choice = providerChoice with { Provider = providerSelector.SelectedIndex == 1 ? "ChatGPT" : "Antigravity" };
@@ -410,23 +410,13 @@ public sealed partial class LexnipApplication
                 SetProviderFeedback("Could not save the provider. Try again.");
             }
         };
-        var row = new Grid { ColumnSpacing = 16 };
-        row.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
-        row.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
-        var label = SettingsDesign.Text("Provider for definitions and translation");
-        label.VerticalAlignment = VerticalAlignment.Center;
-        row.Children.Add(label);
-        Grid.SetColumn(providerSelector, 1); row.Children.Add(providerSelector);
-        var provider = new StackPanel { Spacing = 12 };
-        provider.Children.Add(row);
-        InitializeTranslationLanguage(provider);
-        provider.Children.Add(providerFeedback);
-        provider.Children.Add(new Border
-        {
-            Style = (Style)Resources["SettingsDividerStyle"],
-            Margin = new Thickness(0, 4, 0, 0)
-        });
-        content.Children.Add(provider);
-        providerSelector.IsEnabled = !AccountChangesDisabled;
+
+        page.Children.Add(SettingsDesign.RowCard(
+            "\uE99A",
+            "Language provider",
+            "Used for definitions and translations",
+            providerSelector));
+        InitializeTranslationLanguage(page);
+        page.Children.Add(providerFeedback);
     }
 }

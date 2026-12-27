@@ -1,7 +1,6 @@
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Automation;
-using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Controls;
 
 namespace Lexnip.App;
 
@@ -10,87 +9,101 @@ public sealed partial class LexnipApplication
     sealed class ModelControls(bool translation)
     {
         internal readonly bool Translation = translation;
-        internal readonly ComboBox Model = new() { Header = "Model", HorizontalAlignment = HorizontalAlignment.Stretch };
-        internal readonly ComboBox Reasoning = new() { Header = "Reasoning", HorizontalAlignment = HorizontalAlignment.Stretch };
-        internal readonly Button Restore = new() { Content = "Restore defaults" };
+        internal readonly ComboBox Model = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
+        internal readonly ComboBox Reasoning = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
+        internal readonly HyperlinkButton Reset = new()
+        {
+            Content = "Reset",
+            FontSize = 12,
+            Padding = new Thickness(6, 0, 2, 0),
+            VerticalAlignment = VerticalAlignment.Top,
+            Visibility = Visibility.Collapsed
+        };
     }
 
     ModelControls? definitionModels, translationModels;
-    TextBlock modelHeading = null!, modelSummary = null!, modelCatalogStatus = null!;
-    Expander modelSettings = null!;
+    TextBlock modelHeading = null!, modelCatalogStatus = null!;
     InfoBar modelFeedback = null!;
     bool renderingModelSettings;
 
-    void InitializeModelSettings(StackPanel panel)
+    void InitializeModelSettings(StackPanel page)
     {
-        var header = new StackPanel { Spacing = 2, Padding = new Thickness(0, 8, 0, 8) };
-        modelHeading = SettingsDesign.Heading("", 14);
-        header.Children.Add(modelHeading);
-        modelSummary = SettingsDesign.Text("", secondary: true);
-        modelSummary.MaxLines = 2;
-        modelSummary.TextTrimming = TextTrimming.CharacterEllipsis;
-        header.Children.Add(modelSummary);
+        modelHeading = SettingsDesign.SectionLabel("");
+        page.Children.Add(modelHeading);
 
-        var content = new StackPanel { Spacing = 16 };
-        modelCatalogStatus = SettingsDesign.Text("", secondary: true);
-        content.Children.Add(modelCatalogStatus);
-        definitionModels = AddModelSection(content, "Word definition", translation: false);
-        translationModels = AddModelSection(content, "Context translation", translation: true);
-        modelFeedback = new InfoBar { IsOpen = false, IsClosable = true, Severity = InfoBarSeverity.Error };
-        content.Children.Add(modelFeedback);
+        modelCatalogStatus = SettingsDesign.Text("", 12, secondary: true);
+        modelCatalogStatus.Margin = new Thickness(0, 0, 0, 6);
+        modelCatalogStatus.Visibility = Visibility.Collapsed;
+        page.Children.Add(modelCatalogStatus);
 
-        var transparent = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-        // Counter the native header inset so the disclosure text aligns with the account rows.
-        const double headerInset = 16;
-        modelSettings = new Expander
+        definitionModels = AddModelCard(page, "Word definition", translation: false);
+        translationModels = AddModelCard(page, "Context translation", translation: true);
+
+        modelFeedback = new InfoBar
         {
-            Header = header, Content = content,
-            Template = (ControlTemplate)Resources["SettingsDisclosureTemplate"],
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            Margin = new Thickness(-headerInset, 0, -headerInset, 0),
-            Padding = new Thickness(headerInset, 4, headerInset, 0)
+            IsOpen = false,
+            IsClosable = true,
+            Severity = InfoBarSeverity.Error,
+            Margin = new Thickness(0, 4, 0, 0)
         };
-        modelSettings.Resources["ExpanderHeaderBackground"] = transparent;
-        modelSettings.Resources["ExpanderHeaderBorderBrush"] = transparent;
+        page.Children.Add(modelFeedback);
 
-        var section = new StackPanel { Spacing = 4 };
-        section.Children.Add(new Border { Style = (Style)Resources["SettingsDividerStyle"] });
-        section.Children.Add(modelSettings);
-        panel.Children.Add(section);
         RenderModelSettings();
     }
 
-    ModelControls AddModelSection(StackPanel content, string title, bool translation)
+    ModelControls AddModelCard(StackPanel page, string title, bool translation)
     {
         var controls = new ModelControls(translation);
-        var section = new StackPanel { Spacing = 8 };
-        section.Children.Add(SettingsDesign.Heading(title, 14));
+
+        var topRow = new Grid { Margin = new Thickness(0, 0, 0, 10) };
+        topRow.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
+        topRow.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+
+        var heading = SettingsDesign.Heading(title, 14);
+        heading.VerticalAlignment = VerticalAlignment.Top;
+        topRow.Children.Add(heading);
+
+        Grid.SetColumn(controls.Reset, 1);
+        topRow.Children.Add(controls.Reset);
+
+        var modelField = new StackPanel { Spacing = 4 };
+        modelField.Children.Add(SettingsDesign.Text("Model", 12, secondary: true));
+        modelField.Children.Add(controls.Model);
+
+        var reasonField = new StackPanel { Spacing = 4 };
+        reasonField.Children.Add(SettingsDesign.Text("Reasoning", 12, secondary: true));
+        reasonField.Children.Add(controls.Reasoning);
+
         var fields = new Grid();
         fields.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
-        fields.ColumnDefinitions.Add(new() { Width = new(180) });
+        fields.ColumnDefinitions.Add(new() { Width = new(168) });
         fields.RowDefinitions.Add(new() { Height = GridLength.Auto });
         fields.RowDefinitions.Add(new() { Height = GridLength.Auto });
-        fields.Children.Add(controls.Model);
-        fields.Children.Add(controls.Reasoning);
+        fields.Children.Add(modelField);
+        fields.Children.Add(reasonField);
+
         void ArrangeFields(double width)
         {
-            bool stacked = width < 540;
+            bool stacked = width > 0 && width < 440;
             fields.ColumnSpacing = stacked ? 0 : 12;
             fields.RowSpacing = stacked ? 8 : 0;
-            Grid.SetColumnSpan(controls.Model, stacked ? 2 : 1);
-            Grid.SetColumnSpan(controls.Reasoning, stacked ? 2 : 1);
-            Grid.SetColumn(controls.Reasoning, stacked ? 0 : 1);
-            Grid.SetRow(controls.Reasoning, stacked ? 1 : 0);
+            Grid.SetColumnSpan(modelField, stacked ? 2 : 1);
+            Grid.SetColumnSpan(reasonField, stacked ? 2 : 1);
+            Grid.SetColumn(reasonField, stacked ? 0 : 1);
+            Grid.SetRow(reasonField, stacked ? 1 : 0);
         }
-        ArrangeFields(0);
+        ArrangeFields(500);
         fields.SizeChanged += (_, args) => ArrangeFields(args.NewSize.Width);
-        section.Children.Add(fields);
-        section.Children.Add(controls.Restore);
-        content.Children.Add(section);
+
+        var content = new StackPanel();
+        content.Children.Add(topRow);
+        content.Children.Add(fields);
+        page.Children.Add(SettingsDesign.CardSurface(content, new Thickness(16, 12, 16, 14)));
 
         AutomationProperties.SetName(controls.Model, title + " model");
         AutomationProperties.SetName(controls.Reasoning, title + " reasoning");
-        AutomationProperties.SetName(controls.Restore, "Restore " + title.ToLowerInvariant() + " defaults");
+        AutomationProperties.SetName(controls.Reset, "Reset " + title.ToLowerInvariant() + " defaults");
+
         controls.Model.SelectionChanged += (_, _) =>
         {
             if (renderingModelSettings || controls.Model.SelectedItem is not ComboBoxItem { Tag: ModelPickerOption option }) return;
@@ -102,7 +115,7 @@ public sealed partial class LexnipApplication
             var preference = GetModelPickerState(controls.Translation).Preference;
             SaveModelSettings(controls, preference with { Reasoning = option.Value });
         };
-        controls.Restore.Click += (_, _) => SaveModelSettings(controls, new ModelPreference());
+        controls.Reset.Click += (_, _) => SaveModelSettings(controls, new ModelPreference());
         return controls;
     }
 
@@ -125,12 +138,6 @@ public sealed partial class LexnipApplication
             RenderModelSection(translationModels, translation);
             var providerName = providerChoice.Provider == "ChatGPT" ? "ChatGPT" : "Gemini";
             modelHeading.Text = $"Models for {providerName}";
-            AutomationProperties.SetName(modelSettings, modelHeading.Text);
-            var definitionLabel = definition.Models.First(option => option.Value == definition.Preference.Model).Label;
-            var translationLabel = translation.Models.First(option => option.Value == translation.Preference.Model).Label;
-            modelSummary.Text = definitionLabel == translationLabel
-                ? definitionLabel + " for both actions"
-                : $"Word definition: {definitionLabel}\nContext translation: {translationLabel}";
             var status = definition.Status ?? translation.Status;
             modelCatalogStatus.Text = status ?? "";
             modelCatalogStatus.Visibility = string.IsNullOrEmpty(status) ? Visibility.Collapsed : Visibility.Visible;
@@ -144,8 +151,9 @@ public sealed partial class LexnipApplication
         SetModelOptions(controls.Reasoning, state.Reasoning, state.Preference.Reasoning);
         controls.Model.IsEnabled = !AccountChangesDisabled && HasAlternative(state.Models, state.Preference.Model);
         controls.Reasoning.IsEnabled = !AccountChangesDisabled && HasAlternative(state.Reasoning, state.Preference.Reasoning);
-        controls.Restore.IsEnabled = !AccountChangesDisabled &&
-            (state.Preference.Model is not null || state.Preference.Reasoning is not null);
+        bool isCustom = state.Preference.Model is not null || state.Preference.Reasoning is not null;
+        controls.Reset.Visibility = isCustom ? Visibility.Visible : Visibility.Collapsed;
+        controls.Reset.IsEnabled = !AccountChangesDisabled && isCustom;
     }
 
     static bool HasAlternative(IReadOnlyList<ModelPickerOption> options, string? selected) =>

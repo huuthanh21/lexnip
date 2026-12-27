@@ -33,6 +33,7 @@
   <ItemGroup>
     <Content Update="Assets\Lexnip.ico" CopyToOutputDirectory="PreserveNewest" />
     <Content Update="Assets\logo*.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\help-lookup.webp" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <ProjectReference Include="../Lexnip.Connection/Lexnip.Connection.csproj" />
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260921001" />
     <PackageReference Include="Vortice.Direct2D1" Version="3.8.3" />

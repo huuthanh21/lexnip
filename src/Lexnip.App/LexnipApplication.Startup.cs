@@ -1,3 +1,5 @@
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Windows.ApplicationModel;
 
@@ -6,7 +8,7 @@ namespace Lexnip.App;
 public sealed partial class LexnipApplication
 {
 #if LEXNIP_DEV || LEXNIP_INSTALLER
-    void InitializeStartup(StackPanel panel) { }
+    UIElement? BuildStartupPage() => null;
     Task RefreshStartupAsync() => Task.CompletedTask;
 #else
     ToggleSwitch? startupToggle;
@@ -14,14 +16,27 @@ public sealed partial class LexnipApplication
     StartupTask? startupTask;
     bool refreshingStartup;
 
-    void InitializeStartup(StackPanel panel)
+    UIElement BuildStartupPage()
     {
-        var card = new StackPanel { Spacing = 12 };
-        card.Children.Add(SettingsDesign.Row("\uE7E8", "Startup"));
-        startupToggle = new ToggleSwitch { Header = "Start Lexnip when I sign in", IsEnabled = false };
-        startupStatus = SettingsDesign.Text("Checking Windows startup settings…", secondary: true);
-        card.Children.Add(startupToggle); card.Children.Add(startupStatus);
-        panel.Children.Add(SettingsDesign.Card(card));
+        var page = SettingsDesign.PageContainer("Startup");
+        startupToggle = new ToggleSwitch
+        {
+            OnContent = "",
+            OffContent = "",
+            MinWidth = 0,
+            VerticalAlignment = VerticalAlignment.Center,
+            IsEnabled = false
+        };
+        AutomationProperties.SetName(startupToggle, "Start Lexnip when I sign in");
+        startupStatus = SettingsDesign.Text("Checking Windows startup settings…", 12, secondary: true);
+
+        page.Children.Add(SettingsDesign.RowCard(
+            "\uE7F4",
+            "Start Lexnip when I sign in",
+            "Checking Windows startup settings…",
+            startupToggle,
+            descriptionBlock: startupStatus));
+
         startupToggle.Toggled += async (_, _) =>
         {
             if (refreshingStartup || startupTask is null || quitting) return;
@@ -34,9 +49,14 @@ public sealed partial class LexnipApplication
             }
             catch (Exception) { failure = "Could not update startup. Check Windows Settings → Apps → Startup."; }
             await RefreshStartupAsync();
-            if (failure is not null && !quitting) startupStatus.Text = failure;
+            if (failure is not null && !quitting)
+            {
+                startupStatus.Text = failure;
+                startupStatus.Visibility = Visibility.Visible;
+            }
         };
         _ = RefreshStartupAsync();
+        return page;
     }
 
     async Task RefreshStartupAsync()
@@ -49,17 +69,20 @@ public sealed partial class LexnipApplication
             if (quitting) return;
             startupToggle.IsOn = startupTask.State is StartupTaskState.Enabled or StartupTaskState.EnabledByPolicy;
             startupToggle.IsEnabled = !uiPreview && (startupTask.State is StartupTaskState.Enabled or StartupTaskState.Disabled);
-            startupStatus.Text = startupTask.State switch
+            var note = startupTask.State switch
             {
                 StartupTaskState.DisabledByUser => "Disabled in Windows. Enable Lexnip in Windows Settings → Apps → Startup.",
                 StartupTaskState.DisabledByPolicy or StartupTaskState.EnabledByPolicy => "Startup is managed by your organization.",
-                _ => "Lexnip starts quietly in the tray."
+                _ => "Starts quietly in the system tray"
             };
+            startupStatus.Text = note;
+            startupStatus.Visibility = Visibility.Visible;
         }
         catch (Exception)
         {
             startupToggle.IsEnabled = false;
             startupStatus.Text = "Install or update Lexnip to configure startup.";
+            startupStatus.Visibility = Visibility.Visible;
         }
         finally { refreshingStartup = false; }
     }

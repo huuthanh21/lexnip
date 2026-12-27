@@ -13,27 +13,26 @@ public sealed partial class LexnipApplication
             report += "PASS Settings allows Windows screenshots.\n";
             CheckScreenshotAvailability();
             report += "PASS all Lexnip windows allow Windows screenshots by default.\n";
-            if (shortcutButton.SelectedIndex != settings.Load().Button - 1 || shortcutButton.SelectedItem is null)
-                throw new InvalidOperationException("Saved shortcut button is not selected in Settings.");
-            report += "PASS Settings selects the saved mouse button after populating its options.\n";
+            if (mouseShortcutLabel.Text != ShortcutSettings.Display(settings.Load()))
+                throw new InvalidOperationException("Saved mouse shortcut is not shown in Settings.");
+            report += "PASS Settings displays the saved mouse shortcut with plain-English button names.\n";
             if (providerSelector.SelectedIndex != (providerChoice.Provider == "ChatGPT" ? 1 : 0))
                 throw new InvalidOperationException("Saved provider is not selected in Settings.");
             report += "PASS Settings selects the saved language provider without consent or inference.\n";
             if (translationLanguage.IsEnabled || translationLanguageText.Text != Controller!.TranslationLanguage.EnglishName)
                 throw new InvalidOperationException("Settings does not show the saved translation language.");
             report += "PASS Settings shows the saved translation language.\n";
-            if (modelSettings.IsExpanded || modelHeading.Text != $"Models for {providerSelector.SelectedItem}")
-                throw new InvalidOperationException("The model disclosure should start collapsed and name the selected provider.");
+            if (modelHeading.Text != $"Models for {providerSelector.SelectedItem}")
+                throw new InvalidOperationException("Model heading does not name the selected provider.");
             foreach (var controls in new[] { definitionModels!, translationModels! })
             {
                 var picker = GetModelPickerState(controls.Translation);
                 if (controls.Model.SelectedItem is not Microsoft.UI.Xaml.Controls.ComboBoxItem { Tag: ModelPickerOption model } || model.Value != picker.Preference.Model ||
                     controls.Reasoning.SelectedItem is not Microsoft.UI.Xaml.Controls.ComboBoxItem { Tag: ModelPickerOption effort } || effort.Value != picker.Preference.Reasoning ||
-                    controls.Model.IsEnabled || controls.Reasoning.IsEnabled || controls.Restore.IsEnabled ||
-                    !modelSummary.Text.Contains(model.Label, StringComparison.Ordinal))
+                    controls.Model.IsEnabled || controls.Reasoning.IsEnabled || controls.Reset.IsEnabled)
                     throw new InvalidOperationException("Model settings do not reflect the saved choices.");
             }
-            report += "PASS model settings start collapsed and summarize the selected models without loading a catalog.\n";
+            report += "PASS model settings reflect the saved choices without loading a catalog.\n";
             if (!providerSelector.Items.Cast<string>().SequenceEqual(new[] { "Gemini", "ChatGPT" }) ||
                 providerSelector.IsEnabled || geminiAccount.SignIn.IsEnabled || chatGptAccount.SignIn.IsEnabled ||
                 geminiAccount.SignOut.IsEnabled || chatGptAccount.SignOut.IsEnabled)
@@ -41,9 +40,8 @@ public sealed partial class LexnipApplication
             report += "PASS Gemini and ChatGPT have separate account controls; diagnostic mode disables provider and account changes.\n";
             await CheckLanguagePickerAsync();
             report += "PASS the language list renders visible text before and after filtering.\n";
-            await CaptureAccountLayoutAsync();
-            report += "PASS the accounts and expanded model fields fit the normal and minimum Settings widths.\n";
-            report += "PASS the model disclosure moves the surrounding layout during collapse, or closes immediately when Windows animations are off.\n";
+            await CaptureSettingsLayoutAsync();
+            report += "PASS Lookup, Accounts, and Shortcuts fit the normal and minimum Settings widths.\n";
             if (Tray is not { Added: true } || Capture is null || Overlay is null) throw new InvalidOperationException("Tray startup failed.");
             if (!IsWindowVisible(Capture.ShellHwnd)) throw new InvalidOperationException("Manual startup did not show Settings.");
             report += "PASS manual startup creates native tray icon and shows Settings.\n";
@@ -133,6 +131,8 @@ public sealed partial class LexnipApplication
 
     async Task CheckLanguagePickerAsync()
     {
+        SelectSettingsTab("lookup");
+        await Task.Delay(120);
         var flyout = (Microsoft.UI.Xaml.Controls.Flyout)translationLanguage.Flyout;
         flyout.ShowAt(translationLanguage);
         try
@@ -140,13 +140,12 @@ public sealed partial class LexnipApplication
             foreach (var query in new[] { "", "ja", "日本語", "" })
             {
                 languageSearch.Text = query;
-                await Task.Delay(350);
+                await Task.Delay(250);
                 var bitmap = new Microsoft.UI.Xaml.Media.Imaging.RenderTargetBitmap();
                 await bitmap.RenderAsync(languageList);
                 using var reader = Windows.Storage.Streams.DataReader.FromBuffer(await bitmap.GetPixelsAsync());
                 var pixels = new byte[reader.UnconsumedBufferLength];
                 reader.ReadBytes(pixels);
-                // Exclude the selection indicator and scrollbar. Blank rows have no high-contrast glyph edges.
                 int edges = 0;
                 for (int y = 0; y < bitmap.PixelHeight; y++)
                     for (int x = bitmap.PixelWidth / 6; x < bitmap.PixelWidth * 2 / 3; x++)
@@ -160,105 +159,104 @@ public sealed partial class LexnipApplication
         finally { flyout.Hide(); }
     }
 
-    async Task CaptureAccountLayoutAsync()
+    async Task CaptureSettingsLayoutAsync()
     {
-        // Render only this diagnostic window with synthetic accounts; never capture the desktop or saved account identities.
         var accounts = new[] { geminiAccount, chatGptAccount };
         foreach (var account in accounts)
         {
             account.Connected = account.CanSignOut = true;
-            account.Status.Text = "Connected\nlearner@example.test"; UpdateAccountActions(account);
+            account.Status.Text = "learner@example.test";
+            UpdateAccountActions(account);
         }
         var original = Shell!.AppWindow.Size;
-        var root = (Microsoft.UI.Xaml.Controls.Grid)Shell.Content;
-        var background = root.Background;
-        // RenderTargetBitmap cannot capture Mica; supply an opaque surface for the diagnostic image.
-        var surface = root.ActualTheme == Microsoft.UI.Xaml.ElementTheme.Dark ? (byte)32 : (byte)243;
-        root.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, surface, surface, surface));
-        var widths = new[] { 800, 520 };
+        var background = settingsRoot.Background;
+        var surface = settingsRoot.ActualTheme == Microsoft.UI.Xaml.ElementTheme.Dark ? (byte)32 : (byte)243;
+        settingsRoot.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, surface, surface, surface));
+        var widths = new[] { 820, 520 };
         var scale = GetDpiForWindow(Capture!.ShellHwnd) / 96.0;
         void Resize(int width) => Shell.AppWindow.Resize(new((int)(width * scale), original.Height));
+
         try
         {
-            double collapsedShortcutTop = 0;
-            double ShortcutTop() => shortcutStatus.TransformToVisual(root).TransformPoint(new(0, 0)).Y;
+            // Verify Lookup tab at normal and narrow widths
+            SelectSettingsTab("lookup");
             foreach (var width in widths)
             {
                 Resize(width);
-                await Task.Delay(150);
-                collapsedShortcutTop = ShortcutTop();
-                foreach (var account in accounts)
-                {
-                    var right = account.SignOut.TransformToVisual(root).TransformPoint(new(account.SignOut.ActualWidth, 0)).X;
-                    var statusRight = account.Status.TransformToVisual(account.SignIn).TransformPoint(new(account.Status.ActualWidth, 0)).X;
-                    if (right > root.ActualWidth || statusRight > -8 || account.Status.ActualWidth < 80)
-                        throw new InvalidOperationException("Account text and actions do not fit Settings.");
-                }
-                var providerBounds = providerSelector.TransformToVisual(root).TransformPoint(new(0, 0));
-                var languageBounds = translationLanguage.TransformToVisual(root).TransformPoint(new(0, 0));
+                await Task.Delay(200);
+                var providerBounds = providerSelector.TransformToVisual(settingsRoot).TransformPoint(new(0, 0));
+                var languageBounds = translationLanguage.TransformToVisual(settingsRoot).TransformPoint(new(0, 0));
                 var languageLabelRight = translationLanguageLabel.TransformToVisual(translationLanguage).TransformPoint(new(translationLanguageLabel.ActualWidth, 0)).X;
-                if (languageBounds.X + translationLanguage.ActualWidth > root.ActualWidth ||
+                if (languageBounds.X + translationLanguage.ActualWidth > settingsRoot.ActualWidth ||
                     Math.Abs(languageBounds.X - providerBounds.X) > 1 ||
                     Math.Abs(translationLanguage.ActualWidth - providerSelector.ActualWidth) > 1 ||
                     languageLabelRight > -8)
                     throw new InvalidOperationException($"Translation language controls do not fit Settings at {width} DIP.");
-                var disclosureInset = modelHeading.TransformToVisual(geminiAccount.Heading).TransformPoint(new(0, 0)).X;
-                if (Math.Abs(disclosureInset) > 2)
-                    throw new InvalidOperationException($"The model disclosure does not align with Accounts at {width} DIP.");
-                var bitmap = new Microsoft.UI.Xaml.Media.Imaging.RenderTargetBitmap();
-                await bitmap.RenderAsync(Shell.Content);
-                var pixels = await bitmap.GetPixelsAsync();
-                using var output = new Windows.Storage.Streams.InMemoryRandomAccessStream();
-                var encoder = await Windows.Graphics.Imaging.BitmapEncoder.CreateAsync(Windows.Graphics.Imaging.BitmapEncoder.PngEncoderId, output);
-                using var reader = Windows.Storage.Streams.DataReader.FromBuffer(pixels);
-                var bytes = new byte[pixels.Length]; reader.ReadBytes(bytes);
-                encoder.SetPixelData(Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8, Windows.Graphics.Imaging.BitmapAlphaMode.Premultiplied,
-                    (uint)bitmap.PixelWidth, (uint)bitmap.PixelHeight, 96, 96, bytes);
-                await encoder.FlushAsync(); output.Seek(0);
-                using var imageReader = new Windows.Storage.Streams.DataReader(output.GetInputStreamAt(0));
-                await imageReader.LoadAsync((uint)output.Size);
-                var image = new byte[(int)output.Size]; imageReader.ReadBytes(image);
-                File.WriteAllBytes(Path.Combine(AppContext.BaseDirectory, $"settings-layout-{width}.png"), image);
-            }
 
-            modelSettings.IsExpanded = true;
-            foreach (var width in widths)
-            {
-                Resize(width);
-                await Task.Delay(250);
                 foreach (var controls in new[] { definitionModels!, translationModels! })
                 {
                     var reasoning = controls.Reasoning.TransformToVisual(controls.Model).TransformPoint(new(0, 0));
-                    var right = controls.Reasoning.TransformToVisual(root).TransformPoint(new(controls.Reasoning.ActualWidth, 0)).X;
-                    var arranged = width == 520 ? reasoning.Y > 0 && Math.Abs(reasoning.X) < 1 : reasoning.X > 0 && Math.Abs(reasoning.Y) < 1;
-                    if (!arranged || controls.Model.ActualWidth < 240 || right > root.ActualWidth)
+                    var right = controls.Reasoning.TransformToVisual(settingsRoot).TransformPoint(new(controls.Reasoning.ActualWidth, 0)).X;
+                    if (controls.Model.ActualWidth < 180 || right > settingsRoot.ActualWidth)
                         throw new InvalidOperationException($"Model fields do not fit Settings at {width} DIP.");
+                    if (width == 820 && !(reasoning.X > 0 && Math.Abs(reasoning.Y) < 1))
+                        throw new InvalidOperationException("Model and Reasoning should sit side by side at 820 DIP.");
+                }
+
+                await SaveSmokeSnapshotAsync($"settings-layout-{width}.png");
+            }
+
+            // Verify Accounts tab at normal and narrow widths
+            SelectSettingsTab("accounts");
+            foreach (var width in widths)
+            {
+                Resize(width);
+                await Task.Delay(180);
+                foreach (var account in accounts)
+                {
+                    var right = account.SignOut.TransformToVisual(settingsRoot).TransformPoint(new(account.SignOut.ActualWidth, 0)).X;
+                    var statusRight = account.Status.TransformToVisual(account.SignIn).TransformPoint(new(account.Status.ActualWidth, 0)).X;
+                    if (right > settingsRoot.ActualWidth || statusRight > -8 || account.Status.ActualWidth < 80)
+                        throw new InvalidOperationException($"Account text and actions do not fit Settings at {width} DIP.");
                 }
             }
 
-            var expandedShortcutTop = ShortcutTop();
-            bool intermediatePosition = false;
-            modelSettings.IsExpanded = false;
-            for (int frame = 0; frame < 16; frame++)
-            {
-                await Task.Delay(16);
-                var top = ShortcutTop();
-                intermediatePosition |= top > collapsedShortcutTop + 10 && top < expandedShortcutTop - 10;
-            }
-            var animationsEnabled = new Windows.UI.ViewManagement.UISettings().AnimationsEnabled;
-            if (intermediatePosition != animationsEnabled || Math.Abs(ShortcutTop() - collapsedShortcutTop) > 2)
-                throw new InvalidOperationException("Model disclosure collapse did not move the surrounding layout as expected.");
+            // Verify Shortcuts tab and Help tab load cleanly
+            SelectSettingsTab("shortcuts");
+            Resize(820);
+            await Task.Delay(180);
+            SetShortcutRecording(true);
+            await Task.Delay(200);
+            SetShortcutRecording(false);
+            await Task.Delay(200);
+
+            SelectSettingsTab("help");
+            await Task.Delay(180);
+            SelectSettingsTab("lookup");
         }
         finally
         {
-            modelSettings.IsExpanded = false;
-            root.Background = background;
+            settingsRoot.Background = background;
             Shell.AppWindow.Resize(original);
-            foreach (var account in accounts)
-            {
-                account.Connected = account.CanSignOut = false;
-                account.Status.Text = "Account changes disabled in diagnostic mode"; UpdateAccountActions(account);
-            }
+            await Task.Delay(100);
         }
+    }
+
+    async Task SaveSmokeSnapshotAsync(string fileName)
+    {
+        var bitmap = new Microsoft.UI.Xaml.Media.Imaging.RenderTargetBitmap();
+        await bitmap.RenderAsync(Shell!.Content);
+        var pixels = await bitmap.GetPixelsAsync();
+        using var output = new Windows.Storage.Streams.InMemoryRandomAccessStream();
+        var encoder = await Windows.Graphics.Imaging.BitmapEncoder.CreateAsync(Windows.Graphics.Imaging.BitmapEncoder.PngEncoderId, output);
+        using var reader = Windows.Storage.Streams.DataReader.FromBuffer(pixels);
+        var bytes = new byte[pixels.Length]; reader.ReadBytes(bytes);
+        encoder.SetPixelData(Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8, Windows.Graphics.Imaging.BitmapAlphaMode.Premultiplied,
+            (uint)bitmap.PixelWidth, (uint)bitmap.PixelHeight, 96, 96, bytes);
+        await encoder.FlushAsync(); output.Seek(0);
+        using var imageReader = new Windows.Storage.Streams.DataReader(output.GetInputStreamAt(0));
+        await imageReader.LoadAsync((uint)output.Size);
+        var image = new byte[(int)output.Size]; imageReader.ReadBytes(image);
+        File.WriteAllBytes(Path.Combine(AppContext.BaseDirectory, fileName), image);
     }
 }

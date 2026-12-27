@@ -23,9 +23,9 @@ Setup is unsigned, so Windows can show a SmartScreen warning. No build tools, de
 
 ## Use Lexnip
 
-1. Open Lexnip and sign in under **Settings → Accounts**. Choose Gemini or ChatGPT as your provider. Gemini uses the [Antigravity CLI](https://antigravity.google/docs/cli/) and defaults to Helium Low. Install `agy` and sign in to Antigravity to use Gemini. Provider access depends on your account and can change.
-2. Under **Settings → Accounts → Translation language**, type a language name or code and choose a suggestion. Vietnamese is the default. This setting applies to word and context translations for both providers.
-3. Point at an English word and press **Ctrl + mouse Forward**. For selection mode, press the same shortcut away from text. Click a word or drag across a phrase like "bite the bullet". Release to look it up, or press **Esc** while dragging to cancel. You can select up to 15 words across lines in the same paragraph. Mouse lookup keeps the original app focused.
+1. Open Lexnip and sign in under **Settings → Accounts**. Under **Settings → Lookup**, choose Gemini or ChatGPT as your provider. Gemini uses the [Antigravity CLI](https://antigravity.google/docs/cli/) and defaults to Helium Low. Install `agy` and sign in to Antigravity to use Gemini. Provider access depends on your account and can change.
+2. Under **Settings → Lookup → Translation language**, type a language name or code and choose a suggestion. Vietnamese is the default. This setting applies to word and context translations for both providers.
+3. Point at an English word and press **Ctrl + Mouse Forward**. For selection mode, press the same shortcut away from text. Click a word or drag across a phrase like "bite the bullet". Release to look it up, or press **Esc** while dragging to cancel. You can select up to 15 words across lines in the same paragraph. Mouse lookup keeps the original app focused.
 4. Select **Reveal Vietnamese meaning** to see the word translation in the default language, or switch to **Usage & examples** for usage tips and example sentences. Both use the current lookup. Press **Esc** to dismiss the lookup, or use the shortcut again to capture fresh text.
 
 Closing Settings keeps Lexnip in the system tray. Use **Quit** in the tray menu to exit. You can change the shortcut, provider and model in Settings.

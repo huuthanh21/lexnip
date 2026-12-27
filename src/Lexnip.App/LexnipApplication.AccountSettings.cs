@@ -1,6 +1,8 @@
 using Lexnip.Connection;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 
 namespace Lexnip.App;
 
@@ -10,48 +12,81 @@ public sealed partial class LexnipApplication
     {
         internal readonly string Name = name;
         internal readonly TextBlock Heading = SettingsDesign.Heading(name, 14);
-        internal readonly TextBlock Status = SettingsDesign.Text("Checking connection…", secondary: true);
+        internal readonly Border ActiveBadge = new()
+        {
+            Background = (Brush)Application.Current.Resources["SubtleFillColorSecondaryBrush"],
+            BorderBrush = (Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"],
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(4),
+            Padding = new Thickness(6, 1, 6, 2),
+            VerticalAlignment = VerticalAlignment.Center,
+            Visibility = Visibility.Collapsed,
+            Child = SettingsDesign.Text("Active", 11, secondary: true)
+        };
+        internal readonly TextBlock Status = SettingsDesign.Text("Checking connection…", 12, secondary: true);
         internal readonly Button SignIn = new() { Content = "Sign in" };
         internal readonly Button SignOut = new() { Content = "Sign out", Visibility = Visibility.Collapsed };
         internal bool Busy, Connected, CanSignOut;
         internal int Revision;
     }
+
     AccountControls geminiAccount = null!, chatGptAccount = null!;
     bool AccountChangesDisabled => uiPreview || smoke || settingsSmoke;
 
-    void InitializeAccountSettings(StackPanel panel)
+    void InitializeAccountSettings(StackPanel page)
     {
-        var content = new StackPanel { Spacing = 16 };
-        content.Children.Add(SettingsDesign.Row("\uE77B", "Accounts"));
-        geminiAccount = new("Gemini"); chatGptAccount = new("ChatGPT");
-        InitializeProviderSettings(content);
+        geminiAccount = new("Gemini");
+        chatGptAccount = new("ChatGPT");
         UpdateSelectedAccount();
+
         foreach (var account in new[] { geminiAccount, chatGptAccount })
         {
-            var row = new Grid { ColumnSpacing = 16 };
-            row.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
-            row.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
-            var labels = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
-            labels.Children.Add(account.Heading); labels.Children.Add(account.Status);
-            row.Children.Add(labels);
-            var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
-            actions.Children.Add(account.SignIn); actions.Children.Add(account.SignOut);
-            Grid.SetColumn(actions, 1); row.Children.Add(actions); content.Children.Add(row);
+            var headerRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            account.Heading.VerticalAlignment = VerticalAlignment.Center;
+            headerRow.Children.Add(account.Heading);
+            headerRow.Children.Add(account.ActiveBadge);
+
+            var info = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+            info.Children.Add(headerRow);
+            info.Children.Add(account.Status);
+
+            var actions = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 8,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            actions.Children.Add(account.SignIn);
+            actions.Children.Add(account.SignOut);
+
+            var grid = new Grid { ColumnSpacing = 14 };
+            grid.ColumnDefinitions.Add(new() { Width = new(24) });
+            grid.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+
+            grid.Children.Add(SettingsDesign.ProviderIcon(account.Name, 20));
+            Grid.SetColumn(info, 1);
+            grid.Children.Add(info);
+            Grid.SetColumn(actions, 2);
+            grid.Children.Add(actions);
+
+            page.Children.Add(SettingsDesign.CardSurface(grid, new Thickness(16, 14, 16, 14)));
+
             account.SignIn.Click += async (_, _) => await ChangeAccountAsync(account, signOut: false);
             account.SignOut.Click += async (_, _) => await ChangeAccountAsync(account, signOut: true);
             if (AccountChangesDisabled) account.Status.Text = "Account changes disabled in diagnostic mode";
             UpdateAccountActions(account);
         }
-        InitializeModelSettings(content);
-        panel.Children.Add(SettingsDesign.Card(content));
+
         if (!AccountChangesDisabled) _ = RefreshConnectionAsync();
     }
 
     void UpdateSelectedAccount()
     {
+        if (geminiAccount is null || chatGptAccount is null) return;
         bool chatGptSelected = providerChoice.Provider == "ChatGPT";
-        geminiAccount.Heading.Text = chatGptSelected ? geminiAccount.Name : geminiAccount.Name + " (selected)";
-        chatGptAccount.Heading.Text = chatGptSelected ? chatGptAccount.Name + " (selected)" : chatGptAccount.Name;
+        geminiAccount.ActiveBadge.Visibility = chatGptSelected ? Visibility.Collapsed : Visibility.Visible;
+        chatGptAccount.ActiveBadge.Visibility = chatGptSelected ? Visibility.Visible : Visibility.Collapsed;
     }
 
     void UpdateAccountActions(AccountControls account)
@@ -62,17 +97,17 @@ public sealed partial class LexnipApplication
         account.SignIn.IsEnabled = !AccountChangesDisabled && !account.Busy;
         account.SignOut.IsEnabled = !AccountChangesDisabled && !account.Busy && account.CanSignOut;
         account.SignOut.Visibility = account.CanSignOut ? Visibility.Visible : Visibility.Collapsed;
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(account.SignIn,
-            $"{account.SignIn.Content} {account.Name}");
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(account.SignOut, $"{account.SignOut.Content} {account.Name}");
+        AutomationProperties.SetName(account.SignIn, $"{account.SignIn.Content} {account.Name}");
+        AutomationProperties.SetName(account.SignOut, $"{account.SignOut.Content} {account.Name}");
     }
 
     async Task ChangeAccountAsync(AccountControls account, bool signOut)
     {
         if (account.Busy || quitting || AccountChangesDisabled) return;
         account.Busy = true; account.Revision++; UpdateAccountActions(account);
-        account.Status.Text = account == geminiAccount ? (signOut ? "Disconnecting…" : "Checking Antigravity sign-in…") :
-            signOut ? "Signing out…" : "Complete sign-in in your browser…";
+        account.Status.Text = account == geminiAccount
+            ? (signOut ? "Disconnecting…" : "Checking Antigravity sign-in…")
+            : (signOut ? "Signing out…" : "Complete sign-in in your browser…");
         string? failure = null;
         try
         {
@@ -136,9 +171,9 @@ public sealed partial class LexnipApplication
             }
             if (quitting || account.Busy || revision != account.Revision) return;
             account.Connected = connected; account.CanSignOut = canSignOut;
-            account.Status.Text = connected ? string.IsNullOrWhiteSpace(email) ? "Connected" : "Connected\n" + email : "Not connected";
-            if (account == geminiAccount)
-                account.Status.Text += connected ? "\nAntigravity saves lookup history." : "\nSign in with agy login, then select Connect.";
+            account.Status.Text = connected
+                ? (string.IsNullOrWhiteSpace(email) ? "Connected" : email)
+                : (account == geminiAccount ? "Not connected — sign in with agy login" : "Not connected");
             UpdateAccountActions(account);
         }
         catch (OperationCanceledException) { }

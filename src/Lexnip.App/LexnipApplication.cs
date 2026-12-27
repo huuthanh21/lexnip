@@ -24,31 +24,100 @@ public sealed partial class LexnipApplication : Application
     internal DefinitionOverlay? Overlay;
     internal DesktopCapture? Capture;
     internal TrayIcon? Tray;
+    Grid settingsRoot = null!;
+    NavigationView settingsNav = null!;
+    readonly Dictionary<string, UIElement> settingsPages = new();
     bool quitting;
     SmokeDefinitions? smokeDefinitions;
     SmokeTranslations? smokeTranslations;
     string startupStage = "resources";
+
+    static NavigationViewItem CreateNavItem(string tag, string label, string glyph) => new()
+    {
+        Tag = tag,
+        Content = label,
+        Icon = new FontIcon { Glyph = glyph }
+    };
+
+    void SelectSettingsTab(string tag)
+    {
+        if (!settingsPages.TryGetValue(tag, out var page)) return;
+        CancelShortcutRecording();
+        settingsNav.Content = page;
+        var item = settingsNav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(i => (string?)i.Tag == tag)
+            ?? settingsNav.FooterMenuItems.OfType<NavigationViewItem>().FirstOrDefault(i => (string?)i.Tag == tag);
+        if (item is not null && !ReferenceEquals(settingsNav.SelectedItem, item)) settingsNav.SelectedItem = item;
+    }
+
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         if (selectionSmoke) { _ = SelectionSmokeAsync(); return; }
         if (settingsSmoke) UnhandledException += (_, e) => File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "settings-smoke.txt"), "FAIL UI at " + startupStage + ": " + e.Exception);
         Shell = new Window { Title = AppProfile.Name + " Settings", SystemBackdrop = new Microsoft.UI.Xaml.Media.MicaBackdrop() };
         Shell.AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "Lexnip.ico"));
-        var panel = new StackPanel { Spacing = 24, Padding = new Thickness(32, 24, 32, 24), MaxWidth = 880, HorizontalAlignment = HorizontalAlignment.Stretch };
-        panel.Children.Add(SettingsDesign.Heading("Settings", 28));
-        var status = SettingsDesign.Text("", secondary: true); status.Visibility = Visibility.Collapsed;
-        panel.Children.Add(status);
-        var root = new Grid();
-        root.RowDefinitions.Add(new() { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new() { Height = new(1, GridUnitType.Star) });
-        var titleBar = new TitleBar { Title = AppProfile.Name, IconSource = new ImageIconSource { ImageSource = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri("ms-appx:///Assets/logo.png")) } };
-        root.Children.Add(titleBar);
-        var scroll = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
-        Grid.SetRow(scroll, 1); root.Children.Add(scroll);
-        Shell.Content = root; Shell.ExtendsContentIntoTitleBar = true; Shell.SetTitleBar(titleBar);
+
+        settingsRoot = new Grid();
+        settingsRoot.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        settingsRoot.RowDefinitions.Add(new() { Height = new(1, GridUnitType.Star) });
+
+        var titleBar = new TitleBar
+        {
+            Title = AppProfile.Name,
+            IconSource = new ImageIconSource { ImageSource = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri("ms-appx:///Assets/logo.png")) }
+        };
+        settingsRoot.Children.Add(titleBar);
+
+        settingsNav = new NavigationView
+        {
+            PaneDisplayMode = NavigationViewPaneDisplayMode.Auto,
+            OpenPaneLength = 208,
+            CompactModeThresholdWidth = 480,
+            ExpandedModeThresholdWidth = 680,
+            IsBackButtonVisible = NavigationViewBackButtonVisible.Collapsed,
+            IsPaneToggleButtonVisible = false,
+            IsSettingsVisible = false
+        };
+        settingsNav.MenuItems.Add(CreateNavItem("lookup", "Lookup", "\uE8C1"));
+        settingsNav.MenuItems.Add(CreateNavItem("accounts", "Accounts", "\uE77B"));
+        settingsNav.MenuItems.Add(CreateNavItem("shortcuts", "Shortcuts", "\uE962"));
+#if !LEXNIP_DEV && !LEXNIP_INSTALLER
+        settingsNav.MenuItems.Add(CreateNavItem("startup", "Startup", "\uE7F4"));
+#endif
+        settingsNav.FooterMenuItems.Add(CreateNavItem("help", "Help", "\uE897"));
+        var quitItem = CreateNavItem("quit", "Quit " + AppProfile.Name, "\uE7E8");
+        quitItem.SelectsOnInvoked = false;
+        settingsNav.FooterMenuItems.Add(quitItem);
+
+        settingsNav.ItemInvoked += (_, e) =>
+        {
+            if (e.InvokedItemContainer is NavigationViewItem { Tag: string tag })
+            {
+                if (tag == "quit") { Quit(); return; }
+                SelectSettingsTab(tag);
+            }
+        };
+
+        var status = SettingsDesign.Text("", secondary: true);
+        status.Visibility = Visibility.Collapsed;
+        status.Margin = new Thickness(28, 12, 28, 0);
+
+        var bodyHost = new Grid();
+        bodyHost.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        bodyHost.RowDefinitions.Add(new() { Height = new(1, GridUnitType.Star) });
+        bodyHost.Children.Add(status);
+        Grid.SetRow(settingsNav, 1);
+        bodyHost.Children.Add(settingsNav);
+
+        Grid.SetRow(bodyHost, 1);
+        settingsRoot.Children.Add(bodyHost);
+
+        Shell.Content = settingsRoot;
+        Shell.ExtendsContentIntoTitleBar = true;
+        Shell.SetTitleBar(titleBar);
+
         void UpdateCaptionColors()
         {
-            var dark = root.ActualTheme == ElementTheme.Dark;
+            var dark = settingsRoot.ActualTheme == ElementTheme.Dark;
             var caption = Shell.AppWindow.TitleBar;
             caption.ButtonBackgroundColor = caption.ButtonInactiveBackgroundColor = Microsoft.UI.Colors.Transparent;
             caption.ButtonForegroundColor = dark ? Microsoft.UI.Colors.White : Microsoft.UI.Colors.Black;
@@ -56,13 +125,16 @@ public sealed partial class LexnipApplication : Application
             caption.ButtonHoverBackgroundColor = Windows.UI.Color.FromArgb(32, 128, 128, 128);
             caption.ButtonHoverForegroundColor = caption.ButtonForegroundColor;
         }
-        root.ActualThemeChanged += (_, _) => UpdateCaptionColors(); UpdateCaptionColors();
+        settingsRoot.ActualThemeChanged += (_, _) => UpdateCaptionColors();
+        UpdateCaptionColors();
+
         var shellHwnd = WinRT.Interop.WindowNative.GetWindowHandle(Shell);
         var scale = GetDpiForWindow(shellHwnd) / 96.0;
         var work = Microsoft.UI.Windowing.DisplayArea.GetFromWindowId(Shell.AppWindow.Id, Microsoft.UI.Windowing.DisplayAreaFallback.Nearest).WorkArea;
-        Shell.AppWindow.Resize(new Windows.Graphics.SizeInt32(Math.Min((int)(800 * scale), work.Width - 32), Math.Min((int)(760 * scale), work.Height - 32)));
+        Shell.AppWindow.Resize(new Windows.Graphics.SizeInt32(Math.Min((int)(820 * scale), work.Width - 32), Math.Min((int)(660 * scale), work.Height - 32)));
         if (Shell.AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter settingsPresenter)
             settingsPresenter.PreferredMinimumWidth = Math.Min((int)(520 * scale), work.Width - 32);
+
         try
         {
             startupStage = "connection and capture";
@@ -77,24 +149,24 @@ public sealed partial class LexnipApplication : Application
             Capture.Overlay = Overlay; Capture.ShellHwnd = WinRT.Interop.WindowNative.GetWindowHandle(Shell);
             Overlay.Start();
             startupStage = "settings controls";
-            InitializeTranslation(); InitializeSettings(panel);
+            InitializeTranslation();
+            InitializeSettings();
             if (uiPreview) Controller.TranslationProvider = new PreviewTranslation();
             if (smoke) Controller.TranslationProvider = smokeTranslations = new(languageProvider);
-            var quit = new Button { Content = "Quit " + AppProfile.Name, VerticalAlignment = VerticalAlignment.Center }; quit.Click += (_, _) => Quit();
-            quit.HorizontalAlignment = HorizontalAlignment.Right;
-            panel.Children.Add(quit);
+            SelectSettingsTab("lookup");
             startupStage = "tray"; Tray = new(ShowSettings, Quit); startupStage = "ready";
             StartModelDiscovery();
         }
         catch (Exception error)
         { status.Text = error.Message; status.Visibility = Visibility.Visible; AppEvidence.Write("startup-prerequisite-failure", error.GetType().Name); Environment.ExitCode = 1; }
-        Shell.AppWindow.Closing += (_, eventArgs) => { if (!quitting && Tray is { Added: true }) { eventArgs.Cancel = true; Shell.AppWindow.Hide(); } };
+        Shell.AppWindow.Closing += (_, eventArgs) => { if (!quitting && Tray is { Added: true }) { CancelShortcutRecording(); eventArgs.Cancel = true; Shell.AppWindow.Hide(); } };
         Shell.Closed += (_, _) => Cleanup();
         if (Tray is null) Shell.Activate();
         if (smoke) _ = SmokeAsync();
         if (settingsSmoke) _ = SettingsSmokeAsync();
         if (uiPreview || showSettings) ShowSettings();
     }
+
     internal void ShowSettings() { if (quitting) return; Shell!.Activate(); _ = RefreshStartupAsync(); if (!uiPreview) _ = RefreshConnectionAsync(); }
     internal void Quit()
     {
@@ -116,7 +188,7 @@ public sealed partial class LexnipApplication : Application
         finally { languageProvider?.Dispose(); Connection?.Dispose(); Tray?.Dispose(); }
     }
     partial void InitializeTranslation();
-    partial void InitializeSettings(StackPanel panel);
+    partial void InitializeSettings();
     partial void CloseSettings();
     async Task SelectionSmokeAsync()
     {
