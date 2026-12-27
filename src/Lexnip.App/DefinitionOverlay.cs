@@ -152,6 +152,17 @@ internal sealed partial class DefinitionOverlay : IDisposable
             PostMessage(Hwnd, CancelPressMessage, 0, 0);
         return route.Consume ? 1 : CallNextHookEx(mouseHook, code, wp, lp);
     }
+    internal Func<Point?>? CursorPosition;
+    bool TryGetCursorPos(out Point cursor)
+    {
+        if (CursorPosition is not null)
+        {
+            var value = CursorPosition();
+            cursor = value ?? default;
+            return value.HasValue;
+        }
+        return GetCursorPos(out cursor);
+    }
     internal nint KeyHook(int code, nint wp, nint lp)
     {
         if (code >= 0 && Marshal.PtrToStructure<KeyData>(lp).Vk == 0x1B)
@@ -159,7 +170,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
             bool active = router.Active;
             bool inputAvailable = GamepadOwnsFocus() ||
                 (!freezeEnding && gameFreeze is { IsReleased: false } && GetForegroundWindow() == sourceWindow) ||
-                !GetCursorPos(out var cursor) || OwnsInput(cursor);
+                !TryGetCursorPos(out var cursor) || OwnsInput(cursor);
             bool consume = router.Escape((uint)wp is 0x100 or 0x104, (uint)wp is 0x101 or 0x105, inputAvailable);
             if (active && !router.Active)
             {
@@ -262,7 +273,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
                     }
                     break;
                 case 0x0020: // WM_SETCURSOR, client area
-                    if (((long)lp & 0xffff) == 1 && GetCursorPos(out var cursor))
+                    if (((long)lp & 0xffff) == 1 && TryGetCursorPos(out var cursor))
                     {
                         UpdateCursor(new(cursor.X - Monitor.Left, cursor.Y - Monitor.Top));
                         return 1;
@@ -346,7 +357,7 @@ internal sealed partial class DefinitionOverlay : IDisposable
         else InvalidateRect(hwnd, 0, false);
         // Showing/updating a no-activate overlay need not send WM_SETCURSOR.
         // Replace any inherited busy cursor even when the mouse stays still.
-        if (gamepadPhase == GamepadPhase.Idle && GetCursorPos(out var cursor) && Monitor.Contains(cursor))
+        if (gamepadPhase == GamepadPhase.Idle && TryGetCursorPos(out var cursor) && Monitor.Contains(cursor))
             UpdateCursor(new(cursor.X - Monitor.Left, cursor.Y - Monitor.Top));
     }
     Rect TabBounds(DefinitionTab tab)

@@ -154,7 +154,9 @@ public sealed partial class LexnipApplication : Application
             if (uiPreview) Controller.TranslationProvider = new PreviewTranslation();
             if (smoke) Controller.TranslationProvider = smokeTranslations = new(languageProvider);
             SelectSettingsTab("lookup");
-            startupStage = "tray"; Tray = new(ShowSettings, Quit); startupStage = "ready";
+            startupStage = "tray";
+            if (!settingsSmoke || FindWindow("Shell_TrayWnd", null) != 0) Tray = new(ShowSettings, Quit);
+            startupStage = "ready";
             StartModelDiscovery();
         }
         catch (Exception error)
@@ -167,7 +169,7 @@ public sealed partial class LexnipApplication : Application
         if (uiPreview || showSettings) ShowSettings();
     }
 
-    internal void ShowSettings() { if (quitting) return; Shell!.Activate(); _ = RefreshStartupAsync(); if (!uiPreview) _ = RefreshConnectionAsync(); }
+    internal void ShowSettings() { if (quitting) return; Shell!.AppWindow.Show(); Shell.Activate(); _ = RefreshStartupAsync(); if (!uiPreview) _ = RefreshConnectionAsync(); }
     internal void Quit()
     {
         if (quitting) return;

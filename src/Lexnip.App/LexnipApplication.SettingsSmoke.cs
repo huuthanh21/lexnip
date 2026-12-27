@@ -42,9 +42,13 @@ public sealed partial class LexnipApplication
             report += "PASS the language list renders visible text before and after filtering.\n";
             await CaptureSettingsLayoutAsync();
             report += "PASS Lookup, Accounts, and Shortcuts fit the normal and minimum Settings widths.\n";
-            if (Tray is not { Added: true } || Capture is null || Overlay is null) throw new InvalidOperationException("Tray startup failed.");
+            var hasShellTray = FindWindow("Shell_TrayWnd", null) != 0;
+            if (Capture is null || Overlay is null || (hasShellTray && Tray is not { Added: true }))
+                throw new InvalidOperationException("Tray startup failed.");
             if (!IsWindowVisible(Capture.ShellHwnd)) throw new InvalidOperationException("Manual startup did not show Settings.");
-            report += "PASS manual startup creates native tray icon and shows Settings.\n";
+            report += hasShellTray
+                ? "PASS manual startup creates native tray icon and shows Settings.\n"
+                : "PASS manual startup shows Settings (hidden desktop without Explorer tray).\n";
 #if !LEXNIP_INSTALLER
             var expectedPackage = AppProfile.DefaultShift ? "Lexnip.Dev" : "Lexnip.Prototype";
             if (Windows.ApplicationModel.Package.Current.Id.Name != expectedPackage)
@@ -57,37 +61,47 @@ public sealed partial class LexnipApplication
             report += "PASS startup toggle reflects Windows startup-task state without changing it.\n";
 #endif
 #endif
-            Shell!.AppWindow.Hide();
-            using (var startup = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!, "--startup") { UseShellExecute = false, CreateNoWindow = true })!)
+            if (hasShellTray)
             {
-                await startup.WaitForExitAsync();
-                if (startup.ExitCode != 0 || IsWindowVisible(Capture.ShellHwnd)) throw new InvalidOperationException("Duplicate login startup showed Settings or failed.");
+                Shell!.AppWindow.Hide();
+                using (var startup = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!, "--startup") { UseShellExecute = false, CreateNoWindow = true })!)
+                {
+                    await startup.WaitForExitAsync();
+                    if (startup.ExitCode != 0 || IsWindowVisible(Capture.ShellHwnd)) throw new InvalidOperationException("Duplicate login startup showed Settings or failed.");
+                }
+                using (var relaunch = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false, CreateNoWindow = true })!)
+                {
+                    await relaunch.WaitForExitAsync(); await Task.Delay(100);
+                    if (relaunch.ExitCode != 0 || !IsWindowVisible(Capture.ShellHwnd)) throw new InvalidOperationException("Second launch did not open existing Settings.");
+                }
+                report += "PASS duplicate login startup stays hidden; a second manual launch opens existing Settings.\n";
+                Shell!.AppWindow.Hide();
+                SendMessage(Tray!.Hwnd, TrayIcon.Callback, 1, 0x205);
+                await Task.Delay(250);
+                if (!Tray.IsMenuOpen) throw new InvalidOperationException("Tray right-click did not open the WinUI menu.");
+                CheckScreenshotAvailability();
+                report += "PASS the open tray menu allows Windows screenshots.\n";
+                Tray.HideMenu(); await Task.Delay(100);
+                if (Tray.IsMenuOpen || IsWindowVisible(Capture.ShellHwnd)) throw new InvalidOperationException("Closing the tray menu unexpectedly opened Settings.");
+                report += "PASS tray right-click opens a WinUI MenuFlyout and dismisses independently of Settings.\n";
+                SendMessage(Tray.Hwnd, TrayIcon.Callback, 1, 0x203);
+                await Task.Delay(250);
+                if (!IsWindowVisible(Capture.ShellHwnd)) throw new InvalidOperationException("Tray Settings action did not show window.");
+                report += "PASS native tray callback opens Settings.\n";
+                SendMessage(Capture.ShellHwnd, 0x0010, 0, 0); await Task.Delay(250);
+                if (!IsWindow(Capture.ShellHwnd) || IsWindowVisible(Capture.ShellHwnd) || !Tray.Added)
+                    throw new InvalidOperationException("Closing Settings failed to hide to tray.");
+                ShowSettings(); await Task.Delay(100);
+                if (!IsWindowVisible(Capture.ShellHwnd)) throw new InvalidOperationException("Settings did not reopen after close.");
+                report += "PASS Settings closes to tray and reopens.\n";
             }
-            using (var relaunch = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false, CreateNoWindow = true })!)
+            else
             {
-                await relaunch.WaitForExitAsync(); await Task.Delay(100);
-                if (relaunch.ExitCode != 0 || !IsWindowVisible(Capture.ShellHwnd)) throw new InvalidOperationException("Second launch did not open existing Settings.");
+                Shell!.AppWindow.Hide(); await Task.Delay(100);
+                ShowSettings(); await Task.Delay(100);
+                if (!IsWindowVisible(Capture.ShellHwnd)) throw new InvalidOperationException("Settings did not reopen after hide.");
+                report += "PASS Settings hides and reopens (tray/relaunch checks skipped on hidden desktop without Explorer).\n";
             }
-            report += "PASS duplicate login startup stays hidden; a second manual launch opens existing Settings.\n";
-            Shell!.AppWindow.Hide();
-            SendMessage(Tray.Hwnd, TrayIcon.Callback, 1, 0x205);
-            await Task.Delay(250);
-            if (!Tray.IsMenuOpen) throw new InvalidOperationException("Tray right-click did not open the WinUI menu.");
-            CheckScreenshotAvailability();
-            report += "PASS the open tray menu allows Windows screenshots.\n";
-            Tray.HideMenu(); await Task.Delay(100);
-            if (Tray.IsMenuOpen || IsWindowVisible(Capture.ShellHwnd)) throw new InvalidOperationException("Closing the tray menu unexpectedly opened Settings.");
-            report += "PASS tray right-click opens a WinUI MenuFlyout and dismisses independently of Settings.\n";
-            SendMessage(Tray.Hwnd, TrayIcon.Callback, 1, 0x203);
-            await Task.Delay(250);
-            if (!IsWindowVisible(Capture.ShellHwnd)) throw new InvalidOperationException("Tray Settings action did not show window.");
-            report += "PASS native tray callback opens Settings.\n";
-            SendMessage(Capture.ShellHwnd, 0x0010, 0, 0); await Task.Delay(250);
-            if (!IsWindow(Capture.ShellHwnd) || IsWindowVisible(Capture.ShellHwnd) || !Tray.Added)
-                throw new InvalidOperationException("Closing Settings failed to hide to tray.");
-            ShowSettings(); await Task.Delay(100);
-            if (!IsWindowVisible(Capture.ShellHwnd)) throw new InvalidOperationException("Settings did not reopen after close.");
-            report += "PASS Settings closes to tray and reopens.\n";
             using (var process = System.Diagnostics.Process.GetCurrentProcess())
                 if (Capture.Count != 0 || process.Modules.Cast<System.Diagnostics.ProcessModule>().Any(module =>
                     module.ModuleName.Equals("onnxruntime.dll", StringComparison.OrdinalIgnoreCase) ||
@@ -96,7 +110,7 @@ public sealed partial class LexnipApplication
                     throw new InvalidOperationException("Startup or tray/Settings loaded the OCR runtime or captured the desktop.");
             report += "PASS startup and repeated tray/Settings use made no capture and loaded no ONNX Runtime, DirectML or OpenCV native OCR module.\n";
             Quit();
-            if (Tray.Added || IsWindow(Tray.Hwnd) || !Overlay.HooksRemoved || IsWindow(Overlay.Hwnd)) throw new InvalidOperationException("Quit cleanup incomplete.");
+            if ((Tray is not null && (Tray.Added || IsWindow(Tray.Hwnd))) || !Overlay.HooksRemoved || IsWindow(Overlay.Hwnd)) throw new InvalidOperationException("Quit cleanup incomplete.");
             report += "PASS explicit Quit removes tray, overlay and hooks. Saved user grant unchanged; no browser or inference.\n";
         }
         catch (Exception error) { Environment.ExitCode = 1; report += "FAIL " + error.Message; }
@@ -128,6 +142,8 @@ public sealed partial class LexnipApplication
     static extern bool EnumWindows(EnumerateWindow callback, nint parameter);
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern uint GetWindowThreadProcessId(nint hwnd, out uint processId);
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    static extern nint FindWindow(string? className, string? windowName);
 
     async Task CheckLanguagePickerAsync()
     {

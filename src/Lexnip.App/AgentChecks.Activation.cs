@@ -6,8 +6,10 @@ internal static partial class AgentChecks
 {
     internal static async Task<int> RunActivationOnlyAsync()
     {
+        var hasInputDesktop = GetCursorPos(out _);
         await RunActivationChecksAsync();
-        RunGameFreezeWorkerChecks();
+        if (hasInputDesktop) RunGameFreezeWorkerChecks();
+        else assertions.Add("SKIP game freeze foreground-window worker checks (hidden desktop)");
         File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "activation-checks.txt"),
             $"PASS {count} activation assertions\n" + string.Join("\n", assertions) + "\n");
         return 0;
@@ -15,8 +17,9 @@ internal static partial class AgentChecks
 
     static async Task RunActivationChecksAsync()
     {
-        Require(GetCursorPos(out var direct), "activation fixture cursor");
-        var monitor = MonitorBounds(direct);
+        var hasCursor = GetCursorPos(out var direct);
+        var monitor = MonitorBounds(hasCursor ? direct : new Point(0, 0));
+        if (!hasCursor) direct = new Point(monitor.Left + monitor.Width / 2, monitor.Top + monitor.Height / 2);
         var away = new Point(direct.X < monitor.Left + monitor.Width / 2 ? monitor.Right - 30 : monitor.Left + 30,
             direct.Y < monitor.Top + monitor.Height / 2 ? monitor.Bottom - 30 : monitor.Top + 30);
         // Keep the real cursor still over the fixture word: direct reveal needs
@@ -30,7 +33,8 @@ internal static partial class AgentChecks
         using var overlay = new DefinitionOverlay(controller)
         {
             FreezeForeground = () => simulatedForeground,
-            StartGameFreeze = freeze.Start
+            StartGameFreeze = freeze.Start,
+            CursorPosition = hasCursor ? null : () => direct
         };
         overlay.Start(installHooks: false);
         var failures = new List<string>();
@@ -201,13 +205,25 @@ internal static partial class AgentChecks
 
         overlay.InvokeOnThread(() =>
         {
-            var source = GetForegroundWindow();
-            Require(source != 0, "gamepad capture failure fixture foreground window");
-            overlay.BeginGamepadLookup(source, 0);
-            Require(controller.State.Error is not null, "gamepad capture failure before freeze");
-            SendMessage(overlay.Hwnd, DefinitionOverlay.StateMessage, 0, 0);
-            Check(!controller.State.IsOpen && !IsWindowVisible(overlay.Hwnd) && GetForegroundWindow() == source,
-                "gamepad capture failure before the freeze dismisses without requesting focus or revealing Retry");
+            nint tempForeground = 0;
+            try
+            {
+                var foregroundBefore = GetForegroundWindow();
+                var source = foregroundBefore;
+                if (source == 0)
+                {
+                    tempForeground = CreateWindowEx(0, "Static", "Lexnip foreground fixture", 0x00CF0000,
+                        100, 100, 300, 200, 0, 0, 0, 0);
+                    source = tempForeground;
+                }
+                Require(source != 0, "gamepad capture failure fixture foreground window");
+                overlay.BeginGamepadLookup(source, 0);
+                Require(controller.State.Error is not null, "gamepad capture failure before freeze");
+                SendMessage(overlay.Hwnd, DefinitionOverlay.StateMessage, 0, 0);
+                Check(!controller.State.IsOpen && !IsWindowVisible(overlay.Hwnd) && GetForegroundWindow() == foregroundBefore,
+                    "gamepad capture failure before the freeze dismisses without requesting focus or revealing Retry");
+            }
+            finally { if (tempForeground != 0) DestroyWindow(tempForeground); }
         });
     }
 
