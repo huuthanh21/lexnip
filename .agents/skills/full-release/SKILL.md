@@ -11,7 +11,6 @@ End-to-end release workflow for Lexnip: verify, bump version, tag and push, wait
    - Confirm `git status` is clean on `main` and `gh auth status` succeeds.
    - Read `<Version>` in `src/Lexnip.App/Lexnip.App.csproj` and list recent tags (`git tag -l --sort=-v:refname`).
    - Choose the next semver (`PATCH` for fixes, `MINOR` for compatible features, `MAJOR` for breaking changes) based on commits since the previous tag (`git log <prev-tag>..HEAD --oneline`). If the target tag is already pushed and has a draft release, jump to step 4.
-   - Confirm `docs/opencv-third-party-notices.txt` has no unresolved redistribution blockers before publishing.
 
 2. **Verify locally**
    Run the full offline verification suite (all checks run on a hidden desktop by default):

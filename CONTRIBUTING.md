@@ -44,8 +44,6 @@ git push origin v1.1.0
 
 The **Windows release** workflow builds Setup on Windows x64, checks installation and uninstall, and attaches the EXE to a draft GitHub Release. It rejects a tag that does not match the project version. Use **Actions → Windows release → Run workflow** to download a preview artifact without creating a release.
 
-Before publishing the draft, resolve the redistribution items under **Unresolved** in the [OpenCV runtime notices](docs/opencv-third-party-notices.txt).
-
 To build Setup locally, install Inno Setup 6.7 and Visual Studio or Build Tools with **Desktop development with C++**. Run:
 
 ```powershell
