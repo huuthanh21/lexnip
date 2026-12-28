@@ -1,12 +1,16 @@
-<img src="src/Lexnip.App/Assets/logo.targetsize-96.png" alt="" width="72" height="72" align="right">
+<div align="center">
+
+<img src="src/Lexnip.App/Assets/logo.targetsize-96.png" alt="Lexnip" width="72" height="72">
 
 # Lexnip
 
 **Look up English words and phrases without leaving your game.**
 
-Point at text in any windowed or borderless Windows game or app. Lexnip runs OCR locally on your device, keeps your game focused, and shows an English definition plus a translation in your chosen language—using your existing Gemini or ChatGPT account with no API key required.
-
 **[Windows downloads](https://github.com/huuthanh21/lexnip/releases)** · [How to use](#use-lexnip) · [Build from source](CONTRIBUTING.md#build-and-run)
+
+</div>
+
+Point at text in any windowed or borderless Windows game or app. Lexnip runs OCR locally on your device, keeps your game focused, and shows an English definition plus a translation in your chosen language—using your existing Gemini or ChatGPT account with no API key required.
 
 ![Lexnip highlights "eyrie" in dialogue from The Battle for Wesnoth and shows its English definition and Vietnamese meaning.](docs/images/lookup.webp)
 
