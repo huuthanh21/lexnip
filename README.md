@@ -2,13 +2,15 @@
 
 <img src="src/Lexnip.App/Assets/logo.targetsize-96.png" alt="Lexnip" width="72" height="72">
 
-# Lexnip
+### Lexnip
 
 **Look up English words and phrases without leaving your game.**
 
 **[Windows downloads](https://github.com/huuthanh21/lexnip/releases)** · [How to use](#use-lexnip) · [Build from source](CONTRIBUTING.md#build-and-run)
 
 </div>
+
+---
 
 Point at text in any windowed or borderless Windows game or app. Lexnip runs OCR locally on your device, keeps your game focused, and shows an English definition plus a translation in your chosen language—using your existing Gemini or ChatGPT account with no API key required.
 
