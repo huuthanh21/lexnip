@@ -37,7 +37,6 @@ The product name is Lexnip. The shipped icon appears in the executable, title ba
 
 ## Evidence on Hand
 
-- [`docs/v1-release.md`](docs/v1-release.md) records V1 acceptance and the verified windowed or borderless Disco Elysium setup. It does not establish support for exclusive fullscreen or other games.
 - [`src/Lexnip.App/README.md`](src/Lexnip.App/README.md) documents the native preview and test fixtures. The preview uses synthetic definitions and translations and does not capture the desktop or call a provider.
 
 ## Product Principles

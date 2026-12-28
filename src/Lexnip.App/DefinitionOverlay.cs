@@ -40,7 +40,6 @@ internal sealed partial class DefinitionOverlay : IDisposable
     const int OverlayExtendedStyle = 0x08080088, MouseTransparent = 0x20, ExtendedStyleIndex = -20;
     // Native rendering checks sample the presented frame while its replacement is being drawn.
     internal Action<nint>? BackgroundPainted;
-    internal Action? FrameRevealed;
     OverlayPalette palette = null!;
     nint backDc, backBitmap, backOriginal;
     int backWidth, backHeight;
@@ -352,7 +351,6 @@ internal sealed partial class DefinitionOverlay : IDisposable
             ShowWindow(hwnd, 8);
             InvalidateRect(hwnd, 0, false); UpdateWindow(hwnd);
             Require(SetLayeredWindowAttributes(hwnd, 0x00FF00FF, 255, 1), "overlay presentation reveal");
-            FrameRevealed?.Invoke();
         }
         else InvalidateRect(hwnd, 0, false);
         // Showing/updating a no-activate overlay need not send WM_SETCURSOR.

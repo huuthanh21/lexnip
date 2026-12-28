@@ -20,7 +20,6 @@ with native Win32 overlays and input handling.
 - **Regression checks:** app checks and native diagnostic modes live alongside
   the app source; isolated connection checks live in
   `tests/Lexnip.Connection.Checks/`. Use the READMEs to select relevant checks.
-- **Accepted V1 scope or release evidence:** read `docs/v1-release.md`.
 
 ## Documentation hygiene
 

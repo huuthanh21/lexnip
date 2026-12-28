@@ -26,7 +26,7 @@ The local daily-use build installs for the current Windows user and registers a 
 
 From the checkout, run `Install.ps1` to build and install Lexnip for daily use. Run it again to update after development. `Install.ps1 -NoBuild` installs the existing release build. Add `-NoLaunch` to leave it stopped. These are local build and install tools, not a public download.
 
-`Run.ps1` builds and runs development. It gracefully quits only the dev instance in its output folder before rebuilding. `Run.ps1 -NoBuild` reuses that build; a second launch opens Settings in the existing instance. `scripts/lexnip.ps1` forwards its legacy diagnostic flags to this entry point. Debug XAML files and the merged `resources.pri` are included in the published dev app.
+`Run.ps1` builds and runs development. It gracefully quits only the dev instance in its output folder before rebuilding. `Run.ps1 -NoBuild` reuses that build; a second launch opens Settings in the existing instance. Debug XAML files and the merged `resources.pri` are included in the published dev app.
 
 Use Installed apps in Windows Settings, or root `Uninstall.ps1`, to uninstall daily use. The installer uses the current user's Programs folder, Start menu, package registration, and uninstall registry key. Ordinary installation does not request elevation. Local certificate trust is the separate elevated prerequisite below.
 

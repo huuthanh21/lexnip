@@ -46,7 +46,7 @@ Production diagnostics are in `%USERPROFILE%\.lexnip\logs` (dev: `.lexnip-dev\lo
 
 `--activation-checks` runs 54 native activation assertions in a separate process. The `-AgentChecks` launch/build scripts run it after the main checks. It holds capture/OCR pending to verify that first activation and refresh in both modes stay hidden until a complete frame can be revealed, with the first paint at zero opacity. Each reveal replaces inherited wait/loading cursors with the appropriate arrow or selection hand even without mouse movement. Dismissal during capture, capture-error Retry guidance and screenshot availability in both modes are covered too. Native input checks block clicks to the captured source window while allowing other windows to receive screenshot drags and Escape, preserving the visible lookup and balanced press/release pairs. A gamepad capture failure before the freeze leaves focus unchanged. Freeze checks cover capture ordering, dismissal, late frame callbacks, and real suspension and resume of a synthetic foreground process on release or owner exit. No desktop capture or inference is made.
 
-`--ocr-lifetime-checks <absolute-fixture-image> <absolute-report-path>` observes real screenshot operations (`--engine cpu|gpu|auto`, default `auto`), cancellation, subsequent fresh operations and an empty result. Its opt-in JSON includes cleanup timing and process memory/handles/threads/CPU observations, with no recognized text. Timed cancellation does not establish exactly which native stage was active; CLR/native allocator caches can remain after session disposal. `Run.ps1 -NoBuild -SelectionSmoke` now uses the production GPU/CPU path and synthetic providers, checking frozen glyphs/positions, hover and selection reuse, fresh capture, own-overlay exclusion, cancellation on dismissal/replacement/Quit and snapshot release. No real game or provider acceptance is claimed by these fixtures.
+`Run.ps1 -NoBuild -SelectionSmoke` uses the production GPU/CPU path and synthetic providers, checking frozen glyphs/positions, hover and selection reuse, fresh capture, own-overlay exclusion, cancellation on dismissal/replacement/Quit and snapshot release. No real game or provider acceptance is claimed by these fixtures.
 
 `--ui-preview` opens the same settings, overlay and tray UI with synthetic definition/translation providers. Sign-in, sign-out and saving shortcuts are disabled. No desktop capture or inference is made. Quit the running app first, then run `dist/Lexnip/app/Lexnip.exe --ui-preview` after building and registering the portable app.
 
@@ -54,7 +54,7 @@ Settings uses a WinUI `NavigationView` (Lookup, Accounts, Shortcuts, Startup in 
 
 The merged WinUI resource index is published as `resources.pri` beside the executable. This filename works around [App SDK 1.8's resource discovery under sparse identity](https://github.com/microsoft/WindowsAppSDK/issues/6375); it is required for native control styles and localized strings.
 
-The connection checks live under `tests/Lexnip.Connection.Checks` and run with `scripts/check-connection.ps1`. See the root README for commands and `docs/v1-release.md` for the accepted V1 scope.
+The connection checks live under `tests/Lexnip.Connection.Checks` and run with `scripts/check-connection.ps1`. See the root README for commands.
 
 Native layout fixtures dispatch their geometry changes to the overlay's owning thread. Changing those fields from the check runner can race an in-progress paint, move Retry/scroll targets, and produce intermittent false failures.
 

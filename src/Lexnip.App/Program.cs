@@ -14,18 +14,6 @@ internal static class Program
         if (args.Length > 0 && args[0] == Platform.GamepadFocusHandoff.Command)
             return Platform.GamepadFocusHandoff.Run(args);
         if (args.Contains("--ocr-checks")) return AgentChecks.RunOcrOnlyAsync().GetAwaiter().GetResult();
-        if ((args.Length == 2 || args.Length == 3 && args[2] == "--warm") && args[0] == "--activation-latency")
-        {
-            WinRT.ComWrappersSupport.InitializeComWrappers();
-            return AgentChecks.RunActivationLatency(args[1], args.Length == 3);
-        }
-        if ((args.Length == 3 || args.Length == 5 && args[3] == "--engine" ||
-            args.Length == 7 && args[3] == "--engine" && args[5] == "--gpu-failure") && args[0] == "--ocr-lifetime-checks")
-        {
-            WinRT.ComWrappersSupport.InitializeComWrappers();
-            return AgentChecks.RunOcrLifetimeAsync(args[1], args[2], args.Length >= 5 ? args[4] : "auto",
-                args.Length == 7 ? args[6] : null).GetAwaiter().GetResult();
-        }
         if (args.Length >= 3 && args[0] == "--ocr-image")
         {
             WinRT.ComWrappersSupport.InitializeComWrappers();

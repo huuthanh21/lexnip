@@ -6,7 +6,7 @@ The frozen PNGs retain their exact 2560 × 1440 native pixels. No fixed interpre
 - `ordinary.png`: generated from the literal text in `generate.ps1` before preparation changes. Covers an ordinary wrapped paragraph with sentence punctuation, two occurrences of `detective`, contraction, internal hyphen, slash/path components, separated paragraphs, dark/light text and points outside text. The original bitmap is frozen; regeneration is optional and font rasterization may vary by Windows version.
 - `paragraphs.png`: generated from the independent literal text in `generate-paragraphs.ps1` and frozen before grouping changes. `paragraphs.annotations.json` records five complete paragraphs and eight selected occurrences across interleaved columns, wrapped numbered choices and a paragraph with varying line lengths. Sentence punctuation, contractions and path text remain exact.
 - `geometry.png`: frozen before boundary tuning, with `geometry-annotations.json` covering 23 direct/selection clicks, narrow repeated words, punctuation, compounds, italic text, textured background, a 7-degree line and negative monitor origins. `alignmentBaselineBounds` preserves the noisy-background extents from the ticket02 full-image replay. Pixel inspection corrected two whitespace clicks and physical highlight margins before tuning; regeneration is optional.
-- `three-columns.png` and `three-columns-long.png`: frozen final-review regressions for three short prose columns with two and three wrapped lines. Independent annotations cover complete paragraphs and 15 direct/selection clicks. [Column regression instructions](review-fix/README.md) describe the expected grouping.
+- `three-columns.png` and `three-columns-long.png`: frozen final-review regressions for three short prose columns with two and three wrapped lines. Independent annotations cover complete paragraphs and 15 direct/selection clicks.
 
 Run after a development build and its normal package registration, with no other desktop checks running:
 
@@ -28,5 +28,3 @@ $exe = "$PWD/dist/Lexnip.Dev/app/Lexnip.Dev.exe"
 & tests/ocr-corpus/check.ps1 -Executable $exe -Engine auto -RequireReportedSuccess -ReportDirectory "$PWD/.artifacts/ocr-auto"
 & tests/ocr-corpus/check-cursor.ps1 -Executable $exe -Engine auto -ReportDirectory "$PWD/.artifacts/cursor-auto"
 ```
-
-See [GPU recovery and resources](gpu/README.md), [offline bundle checks](release/README.md), [column regression](review-fix/README.md) and the [final benchmark summary](latency/README.md).
