@@ -41,7 +41,7 @@ public sealed partial class LexnipApplication
             await CheckLanguagePickerAsync();
             report += "PASS the language list renders visible text before and after filtering.\n";
             await CaptureSettingsLayoutAsync();
-            report += "PASS Lookup, Accounts, and Shortcuts fit the normal and minimum Settings widths.\n";
+            report += "PASS Lookup, Accounts, and Shortcuts fit wide, normal, and minimum Settings widths.\n";
             var hasShellTray = FindWindow("Shell_TrayWnd", null) != 0;
             if (Capture is null || Overlay is null || (hasShellTray && Tray is not { Added: true }))
                 throw new InvalidOperationException("Tray startup failed.");
@@ -188,13 +188,17 @@ public sealed partial class LexnipApplication
         var background = settingsRoot.Background;
         var surface = settingsRoot.ActualTheme == Microsoft.UI.Xaml.ElementTheme.Dark ? (byte)32 : (byte)243;
         settingsRoot.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, surface, surface, surface));
-        var widths = new[] { 820, 520 };
+        var work = Microsoft.UI.Windowing.DisplayArea.GetFromWindowId(Shell.AppWindow.Id, Microsoft.UI.Windowing.DisplayAreaFallback.Nearest).WorkArea;
         var scale = GetDpiForWindow(Capture!.ShellHwnd) / 96.0;
+        var maxDip = (int)((work.Width - 32) / scale);
+        var wide = Math.Min(1360, maxDip);
+        var medium = Math.Min(1060, maxDip);
+        var widths = new[] { wide, medium, 820, 520 }.Distinct().ToArray();
         void Resize(int width) => Shell.AppWindow.Resize(new((int)(width * scale), original.Height));
 
         try
         {
-            // Verify Lookup tab at normal and narrow widths
+            // Verify Lookup tab at wide, medium, normal, and narrow widths
             SelectSettingsTab("lookup");
             foreach (var width in widths)
             {
@@ -207,14 +211,14 @@ public sealed partial class LexnipApplication
                     Math.Abs(languageBounds.X - providerBounds.X) > 1 ||
                     Math.Abs(translationLanguage.ActualWidth - providerSelector.ActualWidth) > 1 ||
                     languageLabelRight > -8)
-                    throw new InvalidOperationException($"Translation language controls do not fit Settings at {width} DIP.");
+                    throw new InvalidOperationException($"Translation language controls do not fit Settings at {width} DIP (langX={languageBounds.X:F1}, langW={translationLanguage.ActualWidth:F1}, rootW={settingsRoot.ActualWidth:F1}).");
 
                 foreach (var controls in new[] { definitionModels!, translationModels! })
                 {
                     var reasoning = controls.Reasoning.TransformToVisual(controls.Model).TransformPoint(new(0, 0));
                     var right = controls.Reasoning.TransformToVisual(settingsRoot).TransformPoint(new(controls.Reasoning.ActualWidth, 0)).X;
                     if (controls.Model.ActualWidth < 180 || right > settingsRoot.ActualWidth)
-                        throw new InvalidOperationException($"Model fields do not fit Settings at {width} DIP.");
+                        throw new InvalidOperationException($"Model fields do not fit Settings at {width} DIP (right={right:F1}, rootW={settingsRoot.ActualWidth:F1}).");
                     if (width == 820 && !(reasoning.X > 0 && Math.Abs(reasoning.Y) < 1))
                         throw new InvalidOperationException("Model and Reasoning should sit side by side at 820 DIP.");
                 }

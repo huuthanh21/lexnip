@@ -22,12 +22,18 @@ public sealed partial class LexnipApplication
     InfoBar mouseShortcutFeedback = null!;
     bool recordingShortcut;
 
-    static ScrollViewer WrapPage(UIElement content) => new()
+    static ScrollViewer WrapPage(UIElement content)
     {
-        Content = content,
-        VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-        HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
-    };
+        var host = new Grid { HorizontalAlignment = HorizontalAlignment.Stretch };
+        host.Children.Add(content);
+        return new ScrollViewer
+        {
+            Content = host,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            HorizontalScrollMode = ScrollMode.Disabled
+        };
+    }
 
     partial void InitializeSettings()
     {
