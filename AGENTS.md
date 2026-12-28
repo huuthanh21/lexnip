@@ -21,6 +21,13 @@ with native Win32 overlays and input handling.
   the app source; isolated connection checks live in
   `tests/Lexnip.Connection.Checks/`. Use the READMEs to select relevant checks.
 
+## Local verification
+
+After finishing app changes, run `Run.ps1` to build and launch the dev app so
+the user can verify right away. For the release build, ask whether the user
+wants it installed and run `Install.ps1` yourself on confirmation rather than
+asking them to run install commands.
+
 ## Documentation hygiene
 
 After behavior, UX, or architecture changes, update `AGENTS.md`, `PRODUCT.md`,
